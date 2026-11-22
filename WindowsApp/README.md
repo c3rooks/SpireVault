@@ -42,6 +42,28 @@ WindowsApp/src-tauri/target/release/bundle/
 └── msi/The-Vault_<VERSION>_x64_en-US.msi    ← built but not released
 ```
 
+## Test it
+
+The run reader lives in `src-tauri/src/` (`save_folder.rs` finds the saves,
+`run_history.rs` reads finished runs, `run_owner.rs` picks the local player
+of a co-op save, `save_reader.rs` reads the live save). Keep build output out
+of the iCloud folder:
+
+```bash
+cd WindowsApp/src-tauri
+export CARGO_TARGET_DIR=~/Library/Caches/spirevault-desktop-build/cargo-target
+cargo test --lib
+# Read every run in a real or demo save folder and print what came out:
+VAULT_SAVE_DIR="$HOME/Library/Application Support/SlayTheSpire2" \
+  cargo test --release --lib reads_every_run -- --ignored --nocapture
+```
+
+The app also runs on a Mac, where it reads the game's saves from
+`~/Library/Application Support/SlayTheSpire2` (or `VAULT_SAVE_DIR`) the way
+the Windows build reads `%APPDATA%\SlayTheSpire2`. It logs what it reads and
+every message the page sends it (`[Vault] read 730 runs …`,
+`[VaultBridge] main says: ready`).
+
 ## CI / Releases
 
 `.github/workflows/desktop-release.yml` is the source of truth. It

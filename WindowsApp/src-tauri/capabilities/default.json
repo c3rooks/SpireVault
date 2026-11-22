@@ -31,6 +31,19 @@
     "process:allow-exit",
     "global-shortcut:allow-register",
     "global-shortcut:allow-unregister",
-    "global-shortcut:allow-is-registered"
+    "global-shortcut:allow-is-registered",
+    "allow-vault-host-message",
+    "allow-get-save-folder",
+    "allow-set-save-folder",
+    "allow-get-runs",
+    "allow-get-live-snapshot",
+    "allow-set-api-key",
+    "allow-get-api-key",
+    "allow-clear-api-keys",
+    "allow-show-overlay",
+    "allow-resize-overlay",
+    "allow-set-overlay-position",
+    "allow-show-main-window",
+    "allow-app-version"
   ]
 }
