@@ -9,7 +9,7 @@
  * an old Mac installer, none of which the page needs. This script publishes
  * by whitelist instead:
  *
- *   index.html, boot.js, script.js, _headers, _redirects
+ *   index.html, sync-privacy.html, boot.js, script.js, _headers, _redirects
  *   css/*.css
  *   assets/**   except assets/screenshots/ (README pictures) and any installer
  *
@@ -33,7 +33,7 @@ const SITE_ROOT = join(REPO_ROOT, "Site");
 const CACHE_ROOT = join(homedir(), "Library", "Caches", "spirevault-site");
 const DEFAULT_OUT = join(CACHE_ROOT, "stage");
 
-const TOP_LEVEL_FILES = Object.freeze(["index.html", "boot.js", "script.js", "_headers", "_redirects"]);
+const TOP_LEVEL_FILES = Object.freeze(["index.html", "sync-privacy.html", "boot.js", "script.js", "_headers", "_redirects"]);
 const CSS_DIR = "css";
 const ASSETS_DIR = "assets";
 /** Under assets/, left out on purpose. */
