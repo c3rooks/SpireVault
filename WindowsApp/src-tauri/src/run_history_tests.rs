@@ -299,6 +299,29 @@ fn ids_written_as_strings_match_the_folder_too() {
 }
 
 #[test]
+fn a_custom_run_is_marked_for_the_page_and_a_standard_one_is_not() {
+    let standard = coop_save(&[ANA], &[ANA], &[]);
+    let json = web_json(&parse(&standard, Some(ME)));
+    assert!(
+        json.get("isCustom").is_none(),
+        "an ordinary run carries no isCustom"
+    );
+
+    // v0.113+: the flag, with the mode still "standard".
+    let flagged = standard.replace(
+        "\"game_mode\":\"standard\"",
+        "\"game_mode\":\"standard\",\"is_custom_game\":true",
+    );
+    let json = web_json(&parse(&flagged, Some(ME)));
+    assert_eq!(json["isCustom"], true);
+    assert_eq!(json["raw"]["is_custom_game"], true);
+
+    // Older builds: no flag, the mode says it.
+    let older = standard.replace("\"game_mode\":\"standard\"", "\"game_mode\":\"Custom\"");
+    assert!(parse(&older, Some(ME)).is_custom);
+}
+
+#[test]
 fn a_profile_or_settings_save_is_not_a_run() {
     assert!(parse_run_json(
         r#"{"schema_version": 1, "unlocks": []}"#,

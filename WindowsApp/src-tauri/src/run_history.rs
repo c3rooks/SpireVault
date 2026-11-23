@@ -23,8 +23,10 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 use std::path::Path;
 
-/// Keys of the save kept verbatim under `raw`, as the Mac reader keeps them.
-const RAW_KEYS: [&str; 8] = [
+/// Keys of the save kept verbatim under `raw`: the Mac reader's, plus
+/// `is_custom_game`, which the page also reads.
+const RAW_KEYS: [&str; 9] = [
+    "is_custom_game",
     "was_abandoned",
     "build_id",
     "game_mode",
@@ -90,6 +92,10 @@ pub struct RunRecord {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub game_mode: Option<String>,
     pub was_abandoned: bool,
+    /// A run from the game's Custom Run screen, which the page keeps out of
+    /// win streaks. Sent only when true, as the web reader sends it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub is_custom: bool,
     pub modifiers: Vec<String>,
     pub path_by_act: Vec<ActPath>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -208,6 +214,7 @@ pub fn parse_run_json(json: &str, path: &Path) -> Option<RunRecord> {
             .and_then(Value::as_str)
             .and_then(normalize_game_mode),
         was_abandoned: flag(save.get("was_abandoned")) == Some(true),
+        is_custom: is_custom_run(&save),
         modifiers: modifiers(save.get("modifiers")),
         path_by_act: walk.path_by_act,
         build_id: text(&save, "build_id"),
@@ -451,6 +458,17 @@ fn run_id(start: Option<i64>, path: &Path) -> String {
             format!("sts2-{stem}")
         }
     }
+}
+
+/// Whether a save is a Custom Run, by the web reader's rule (`isCustomRun`):
+/// since v0.113 the game writes `is_custom_game` (such a run can still say
+/// `game_mode: "standard"`); older builds wrote `game_mode: "custom"`.
+fn is_custom_run(save: &Value) -> bool {
+    let mode_is_custom = save
+        .get("game_mode")
+        .and_then(Value::as_str)
+        .is_some_and(|mode| mode.trim().eq_ignore_ascii_case("custom"));
+    flag(save.get("is_custom_game")) == Some(true) || mode_is_custom
 }
 
 /// The web reader's game mode: lower-cased, Blitz and Dread folded to their
