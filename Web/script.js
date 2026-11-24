@@ -13,9 +13,9 @@
 //   Co-op (presence + canned-message invite system + Steam deep-links)
 // =========================================================================
 
-import * as Stats from "/lib/stats-engine.js?v=10";
+import * as Stats from "/lib/stats-engine.js?v=11";
 import * as RunOwner from "/lib/run-owner.js?v=1";
-import * as Filters from "/lib/stat-filters.js?v=4";
+import * as Filters from "/lib/stat-filters.js?v=5";
 import * as HistoryStore from "/lib/history-store.js?v=9";
 import * as InviteAPI from "/lib/invites.js?v=4";
 import * as HighlightsAPI from "/lib/highlights.js?v=1";
@@ -25,6 +25,7 @@ import * as CharInfo from "/lib/character-info.js?v=3";
 import * as RelicInfo from "/lib/relic-info.js?v=4";
 import * as OverlayEngine from "/lib/overlay-engine.js?v=1";
 import * as SyncBridge from "/lib/sync-bridge.js?v=2";
+import * as LiveRun from "/lib/live-run.js?v=1";
 import * as CloudWire from "/lib/cloud-run-wire.js?v=4";
 // Co-op is one-tap Play (lib/coop-play.js). The Play module is loaded on demand, for signed-in players only: it draws
 // the inked climbers from /lib/ui/, and signed-out visitors (classic look by
@@ -92,7 +93,7 @@ const STS2_APP_ID = "2868840";
  * on an old client — instruct hard refresh. If it DOES match, the
  * bug is real and we can stop chasing cache ghosts.
  */
-const VAULT_BUILD = "v265-2026-11-22-custom-runs-a10-climbers-solo-coop";
+const VAULT_BUILD = "v956-2026-11-24-live-run-local-only";
 
 /** True on wrangler pages dev / local loopback — not production hostnames. */
 function isLocalDevHost() {
@@ -3181,6 +3182,10 @@ async function boot() {
   // SpireVault Sync: pulls the Steam copy again by itself (tab shown, every
   // few minutes), and takes new runs from the browser extension when it is
   // installed (lib/sync-bridge.js).
+  // The run in progress on Overview (lib/live-run.js): the "Climbing now"
+  // strip, its run view and the run-over recap, fed by SpireVault Sync.
+  startLiveRun();
+
   SyncBridge.start({
     getSteamId: () => session?.steamID || "",
     isSignedIn: () => Boolean(session?.steamID),
@@ -9363,7 +9368,9 @@ function renderStatsTab(tab) {
   // right now?", but it's now an always-actionable status block
   // instead of a passive warning the user couldn't do anything with.
   // Suppressed in demo mode (no real save folder, so no live game).
-  const liveCard = (!isDemoMode && tab === "overview" && currentRun) ? renderCurrentRunCard(currentRun) : "";
+  const liveCard = tab === "overview"
+    ? (LiveRun.hostHtml() || ((!isDemoMode && currentRun) ? renderCurrentRunCard(currentRun) : ""))
+    : "";
   const prefix = banner + liveCard;
   switch (tab) {
     case "overview":   $body.innerHTML = prefix + (UI ? renderOverviewNext(report) : renderOverview(report)); break;
@@ -9375,6 +9382,7 @@ function renderStatsTab(tab) {
   }
   if (UI) UI.Motion.afterRender($body);
   else if (tab === "overview") fitClassicCharts($body);
+  if (tab === "overview") LiveRun.paint();
   // First time on the customizable Overview: the step-by-step tour.
   if (UI && tab === "overview") UI.Overview.maybeStartTour();
   // Demo banner CTAs route to the existing scan/upload flow.
@@ -9885,7 +9893,7 @@ function renderDemoBanner() {
 let cachedKnownSchemas = null;
 async function loadKnownSchemas() {
   if (cachedKnownSchemas) return cachedKnownSchemas;
-  const mod = await import("./lib/sts2-run-parser.js?v=5");
+  const mod = await import("./lib/sts2-run-parser.js?v=6");
   cachedKnownSchemas = mod.KNOWN_SCHEMA_VERSIONS || new Set();
   return cachedKnownSchemas;
 }
@@ -9909,6 +9917,45 @@ loadKnownSchemas().catch(() => { /* non-fatal */ });
  * a user who collapsed the card stays collapsed across auto-refresh
  * repaints.
  */
+/** The game's run parser, loaded once for the live run (same module and token the importer uses). */
+let liveRunParser = null;
+
+/** Hands lib/live-run.js the app's own names, art and run windows, so the strip matches the rest of the app. */
+function startLiveRun() {
+  void import("./lib/sts2-run-parser.js?v=6").then((mod) => { liveRunParser = mod.parseSTS2Run; });
+  const words = (id) => String(id || "").toLowerCase().split("_").map((w) => (w ? w[0].toUpperCase() + w.slice(1) : "")).join(" ");
+  LiveRun.start({
+    parse: (raw) => (liveRunParser ? liveRunParser(raw, "current_run.save") : null),
+    runs: () => (isDemoMode ? [] : parsedRuns),
+    steamId: () => session?.steamID || "",
+    isLadder: isLadderRun,
+    deck: buildDeckNext,
+    relic: (id) => ({ label: relicLabel(id), src: relicImageSrc(id) }),
+    potion: (id) => {
+      const core = String(id || "").replace(/^POTION\./i, "");
+      const slug = core.toLowerCase().replace(/_/g, "");
+      return { label: words(core), src: assetManifest.potions.has(slug) ? `${ASSET_BASE}/potions/${slug}.webp` : null };
+    },
+    boss: (slug) => ({ label: bossLabel(slug), src: bossImageSrc(slug) }),
+    killerName: bossLabel,
+    portrait: (character) => {
+      const key = String(character || "").toLowerCase();
+      if (UI) {
+        const art = runArtNext(key);
+        return art.artSrc ? `<img src="${esc(art.artSrc)}" alt="" class="${art.isArtInked ? "is-inked" : ""}" loading="lazy" decoding="async">` : art.iconHtml;
+      }
+      return charPortraitOrIcon(key, charTheme(key));
+    },
+    charName: (character) => (character ? prettifyCharacterName(character) : "Unknown"),
+    ascText: runAscText,
+    fate: runFateNext,
+    playTime: formatPlayTime,
+    openRun: (run) => openRunDetailModal(run),
+    share: (run) => openShareModal(run),
+    onAppear: () => { if (activeTab === "overview") renderActiveTab(); },
+  });
+}
+
 function renderCurrentRunCard(run) {
   if (!run) return "";
   const charKey = String(run.character || "").toLowerCase();
