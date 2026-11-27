@@ -189,7 +189,7 @@
           '@import url("/styles.mobile.css?v=4") layer(legacy) (max-width: 880px);' +
           '@import url("/lib/coop-play.css?v=11") layer(legacy);' +
         '</style>' +
-        '<link rel="stylesheet" href="/styles.next.css?v=30">' +
+        '<link rel="stylesheet" href="/styles.next.css?v=31">' +
         // The header is drawn by lib/ui, which script.js only imports once it
         // has itself loaded and run, and whose stage code sits four imports
         // deep: on a phone network each level was another round trip before
@@ -197,10 +197,10 @@
         // flattens that to one. The tokens must match the imports exactly
         // (check-asset-versions fails the build when one file is referenced
         // at two tokens).
-        '<link rel="modulepreload" href="/script.js?v=957">' +
+        '<link rel="modulepreload" href="/script.js?v=958">' +
         '<link rel="modulepreload" href="/lib/stats-engine.js?v=11">' +
         '<link rel="modulepreload" href="/lib/history-store.js?v=9">' +
-        '<link rel="modulepreload" href="/lib/ui/index.js?v=23">' +
+        '<link rel="modulepreload" href="/lib/ui/index.js?v=24">' +
         '<link rel="modulepreload" href="/lib/ui/stage.js?v=7">' +
         '<link rel="modulepreload" href="/lib/ui/stage-scenes.js?v=2">' +
         '<link rel="modulepreload" href="/lib/ui/stage-life.js?v=2">' +
@@ -495,10 +495,12 @@
             <span class="nav-label">News</span>
             <span class="nav-badge nav-badge--new" id="nav-news-count" hidden>NEW</span>
           </button>
-          <button class="nav-row" data-tab="beta" id="nav-beta-btn" data-steam-lock>
-            <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 2v6.586L3.293 14.293A1 1 0 004 16h16a1 1 0 00.707-1.707L15 8.586V2H9zm2 2h2v5.414l4.293 4.293L17 14H7l-.293.293L11 9.414V4z"/></svg></span>
-            <span class="nav-label">Beta</span>
-            <span class="nav-lock"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 9V7a5 5 0 00-10 0v2H5v12h14V9h-2zm-8-2a3 3 0 016 0v2H9V7zm3 10.5a2 2 0 110-4 2 2 0 010 4z"/></svg><span class="nav-lock-text">Locked. Sign in with Steam to open.</span></span>
+          <!-- Settings took Beta's place in the sidebar (2026-11-27): how runs get in,
+               the look, save data, account. Run Coach, the one beta feature, is a card
+               in Settings that opens its own page (data-tab="beta"). -->
+          <button class="nav-row" data-tab="settings" id="nav-settings-btn">
+            <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.43 12.98c.04-.32.07-.64.07-.98s-.03-.66-.07-.98l2.11-1.65a.5.5 0 00.12-.64l-2-3.46a.5.5 0 00-.61-.22l-2.49 1a7.3 7.3 0 00-1.69-.98l-.38-2.65A.49.49 0 0014 2h-4a.49.49 0 00-.49.42l-.38 2.65c-.61.25-1.17.58-1.69.98l-2.49-1a.5.5 0 00-.61.22l-2 3.46a.49.49 0 00.12.64l2.11 1.65c-.04.32-.07.65-.07.98s.03.66.07.98l-2.11 1.65a.5.5 0 00-.12.64l2 3.46a.5.5 0 00.61.22l2.49-1c.52.4 1.08.73 1.69.98l.38 2.65c.03.24.24.42.49.42h4c.25 0 .46-.18.49-.42l.38-2.65c.61-.25 1.17-.58 1.69-.98l2.49 1a.5.5 0 00.61-.22l2-3.46a.5.5 0 00-.12-.64l-2.11-1.65zM12 15.5a3.5 3.5 0 110-7 3.5 3.5 0 010 7z"/></svg></span>
+            <span class="nav-label">Settings</span>
           </button>
           <!-- Old "Overlay" sidebar row was removed in v0.9. The Run
                Coach overlay now lives inside the Beta tab so it sits
@@ -2485,8 +2487,8 @@
         <div class="panel-head">
           <div class="panel-head-coop-row">
             <div>
-              <h2 id="tab-beta-title">Beta features</h2>
-              <p class="panel-sub">Experimental tools — your feedback shapes what ships.</p>
+              <h2 id="tab-beta-title">Run Coach</h2>
+              <p class="panel-sub">Beta. A floating coach for Slay the Spire 2; your feedback shapes what ships.</p>
             </div>
           </div>
         </div>
@@ -2504,7 +2506,7 @@
           <div class="panel-head-coop-row">
             <div>
               <h2 id="tab-settings-title">Settings</h2>
-              <p class="panel-sub">Save data, preferences, account.</p>
+              <p class="panel-sub">How your runs get in, the look, your data and your account.</p>
             </div>
           </div>
         </div>
@@ -2730,6 +2732,6 @@
   })();
   </script>
   <script src="/run-coach.js?v=5" defer></script>
-  <script src="/script.js?v=957" type="module"></script>
+  <script src="/script.js?v=958" type="module"></script>
 </body>
 </html>

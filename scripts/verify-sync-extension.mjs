@@ -44,6 +44,10 @@ const OTHER_ACCOUNT = "76561190000000002";
 const SESSION = Object.freeze({ steamID: ACCOUNT, personaName: "TestClimber", sessionToken: "test-token", signedInAt: "2026-11-01T00:00:00.000Z" });
 const PILL = '.tab-panel[data-tab="overview"] [data-sync-pill]';
 const SETUP_BUTTON = '.tab-panel[data-tab="overview"] [data-action="sync-setup"]';
+/** "Your runs" at the top of Settings, where setup is done (lib/sync-settings.js). */
+const CARD = "#settings-sync";
+const cardIsOn = (page, timeout = SYNC_TIMEOUT_MS) =>
+  page.waitForFunction(() => document.querySelector("#settings-sync .sset-chip")?.dataset.tone === "ok", null, { timeout });
 /** Builds from v249 on send the Steam copy only what it lacks; older ones re-sent the merged set after a pull that brought runs in. */
 const SENDS_ONLY_WHAT_COPY_LACKS = existsSync(join(WEB_ROOT, "lib", "cloud-run-wire.js"));
 const NAME_FILTER = process.env.VERIFY_SYNC_MATCH ? new RegExp(process.env.VERIFY_SYNC_MATCH) : null;
@@ -293,24 +297,26 @@ async function main() {
       assert.equal(await button.evaluate((node) => node.classList.contains("is-attention")), true);
       assert.doesNotMatch(await pillText(page), /Synced/, "the status line no longer claims sync");
       await button.click();
-      const dialog = page.locator("dialog.svs-dialog");
-      await dialog.waitFor({ state: "visible" });
-      assert.equal(await dialog.locator('[data-step="install"]').getAttribute("data-state"), "done");
-      assert.equal(await dialog.locator('[data-step="allow"]').getAttribute("data-state"), "now");
-      assert.match(await dialog.locator('[data-step="allow"]').innerText(), /Allow access to file URLs/);
+      // The button opens Settings at "Your runs", with the step to do in focus.
+      const card = page.locator(CARD);
+      await card.waitFor({ state: "visible" });
+      assert.equal(await page.evaluate(() => window.SpireVault.activeTab()), "settings");
+      assert.equal(await card.locator('[data-step="install"]').getAttribute("data-state"), "done");
+      assert.equal(await card.locator('[data-step="allow"]').getAttribute("data-state"), "now");
+      assert.match(await card.locator('[data-step="allow"]').innerText(), /Allow access to file URLs/);
+      await page.waitForFunction(() => document.activeElement?.dataset?.focusKey === "action:open-switch", null, { timeout: 5_000 });
 
       const [settings] = await Promise.all([
         context.waitForEvent("page", { timeout: SYNC_TIMEOUT_MS }),
-        dialog.getByRole("button", { name: "Open the switch" }).click(),
+        card.getByRole("button", { name: "Open the switch" }).click(),
       ]);
       await settings.waitForURL(`chrome://extensions/?id=${extensionId}`);
 
       // The player flips the switch on that page: the extension restarts and the open tab reconnects by itself.
       await toggle.set(true);
-      await page.waitForFunction(() => document.querySelector('dialog.svs-dialog [data-step="sync"]')?.dataset.state === "done", null, { timeout: SYNC_TIMEOUT_MS });
-      assert.match(await dialog.locator('[data-step="sync"]').innerText(), /Synced just now · 6 runs/);
-      await dialog.getByRole("button", { name: "Done" }).click();
-      assert.equal(await dialog.isVisible(), false);
+      await cardIsOn(page);
+      assert.match(await card.innerText(), /Synced just now · 6 runs/);
+      await page.evaluate(() => window.SpireVault.switchTab("overview"));
       assert.equal(await page.locator(SETUP_BUTTON).isVisible(), false);
     });
 
@@ -341,11 +347,12 @@ async function main() {
       assert.equal(await page.evaluate(() => Object.keys(localStorage).some((key) => key.startsWith("vault.sync.known"))), false);
 
       await page.locator(SETUP_BUTTON).click();
-      const dialog = page.locator("dialog.svs-dialog");
-      assert.match(await dialog.locator('[data-step="sync"]').innerText(), /Auto-sync is off because you cleared your runs/);
-      await dialog.getByRole("button", { name: "Turn auto-sync back on" }).click();
-      await page.waitForFunction(() => document.querySelector('dialog.svs-dialog [data-step="sync"]')?.dataset.state === "done", null, { timeout: SYNC_TIMEOUT_MS });
-      await dialog.getByRole("button", { name: "Done" }).click();
+      const card = page.locator(CARD);
+      await card.waitFor({ state: "visible" });
+      assert.match(await card.innerText(), /Auto-sync is off because you cleared your runs/);
+      await card.getByRole("button", { name: "Turn auto-sync back on" }).click();
+      await cardIsOn(page);
+      await page.evaluate(() => window.SpireVault.switchTab("overview"));
       await waitForPill(page, /Synced just now ?· 7 runs/);
     });
 
@@ -383,6 +390,20 @@ async function main() {
       live.setHp(9);
       await page.waitForFunction(() => /^9\s*\/\s*87$/.test(document.querySelector("[data-live-run] .lr-stat-hp .lr-num")?.textContent.trim() || ""), null, { timeout: 10_000 });
       process.stdout.write(`      (after ${((Date.now() - started) / 1000).toFixed(1)} s)\n`);
+    });
+
+    await check("the run you're on can be turned off in Settings, and comes straight back on", async () => {
+      await page.evaluate(() => window.SpireVault.switchTab("settings"));
+      const toggle = page.locator('#settings-sync [data-focus-key="live-toggle"]');
+      await toggle.waitFor({ state: "attached", timeout: SYNC_TIMEOUT_MS });
+      assert.equal(await toggle.isChecked(), true);
+      await toggle.click({ force: true });
+      await page.evaluate(() => window.SpireVault.switchTab("overview"));
+      await page.waitForFunction(() => !document.querySelector("[data-live-run]") && !/^Floor \d+/.test(document.title), null, { timeout: 5_000 });
+      await page.evaluate(() => window.SpireVault.switchTab("settings"));
+      await page.locator('#settings-sync [data-focus-key="live-toggle"]').click({ force: true });
+      await page.evaluate(() => window.SpireVault.switchTab("overview"));
+      await strip.waitFor({ timeout: 10_000 });
     });
 
     await check("the run ends: the strip becomes its recap, naming what ended it", async () => {
@@ -433,7 +454,10 @@ async function main() {
       await waitForPhase(page, ["no-account"]);
       assert.equal(await page.evaluate(() => Object.keys(localStorage).some((key) => key.startsWith("vault.sync.known"))), false);
       await page.locator(SETUP_BUTTON).click();
-      assert.match(await page.locator('dialog.svs-dialog [data-step="sync"]').innerText(), /no saves for the Steam account/);
+      const card = page.locator(CARD);
+      await card.waitFor({ state: "visible" });
+      assert.equal(await card.locator(".sset-chip").innerText(), "Another Steam account");
+      assert.match(await card.locator('[data-step="done"]').innerText(), /no saves for the Steam account/);
     });
     await context.close();
   }
@@ -461,24 +485,28 @@ async function main() {
     await check("when the save folder is not found, pasting its path connects", async () => {
       await waitForPhase(page, ["no-folder"]);
       await page.locator(SETUP_BUTTON).click();
-      const dialog = page.locator("dialog.svs-dialog");
-      const input = dialog.locator(".svs-input");
+      const card = page.locator(CARD);
+      const input = card.locator(".sset-input");
       await input.waitFor({ state: "visible" });
-      assert.match(await dialog.locator('[data-step="sync"]').innerText(), /couldn't find your Slay the Spire 2 saves/);
+      assert.match(await card.locator('[data-step="done"]').innerText(), /couldn't find your saves/);
       assert.equal(await input.getAttribute("placeholder"), "~/Library/Application Support/SlayTheSpire2");
+      // The card is drawn again every few seconds: a half-typed path stays.
+      await input.fill("/half/typed");
+      await page.waitForTimeout(6_000);
+      assert.equal(await input.inputValue(), "/half/typed");
 
       await input.fill("/definitely/not/here");
-      await dialog.getByRole("button", { name: "Use this folder" }).click();
-      await dialog.locator(".svs-error").filter({ hasText: /isn't a SlayTheSpire2 folder/ }).waitFor();
+      await card.getByRole("button", { name: "Use this folder" }).click();
+      await card.locator(".sset-error").filter({ hasText: /isn't a SlayTheSpire2 folder/ }).waitFor();
       await input.fill("/definitely/not/here/SlayTheSpire2");
-      await dialog.getByRole("button", { name: "Use this folder" }).click();
-      await dialog.locator(".svs-error").filter({ hasText: /No Slay the Spire 2 saves found there/ }).waitFor();
+      await card.getByRole("button", { name: "Use this folder" }).click();
+      await card.locator(".sset-error").filter({ hasText: /No Slay the Spire 2 saves found there/ }).waitFor();
 
       // Any path inside the game folder will do.
       await input.fill(join(saves.root, "steam", ACCOUNT, "profile1", "saves", "history"));
-      await dialog.getByRole("button", { name: "Use this folder" }).click();
-      await page.waitForFunction(() => document.querySelector('dialog.svs-dialog [data-step="sync"]')?.dataset.state === "done", null, { timeout: SYNC_TIMEOUT_MS });
-      assert.match(await dialog.locator('[data-step="sync"]').innerText(), /Synced just now · 4 runs/);
+      await card.getByRole("button", { name: "Use this folder" }).click();
+      await cardIsOn(page);
+      assert.match(await card.innerText(), /Synced just now · 4 runs/);
     });
     await context.close();
   }
@@ -495,12 +523,13 @@ async function main() {
     const button = page.locator(SETUP_BUTTON);
     await button.waitFor({ state: "visible", timeout: SYNC_TIMEOUT_MS });
     await button.click();
-    const dialog = page.locator("dialog.svs-dialog");
-    await dialog.waitFor({ state: "visible" });
-    assert.match(await dialog.innerText(), /Free in the Chrome Web Store/);
-    const link = dialog.locator('a[href="https://chromewebstore.google.com/detail/bddnnhbbkhjchdnnknfndjfmojabgnfh"]');
-    assert.equal(await link.count(), 1);
+    const card = page.locator(CARD);
+    await card.waitFor({ state: "visible" });
+    assert.match(await card.innerText(), /Free in the Chrome Web Store/);
+    const link = card.getByRole("link", { name: "Add to Chrome" });
+    assert.equal(await link.getAttribute("href"), "https://chromewebstore.google.com/detail/bddnnhbbkhjchdnnknfndjfmojabgnfh");
     assert.equal(await link.isVisible(), true);
+    await page.waitForFunction(() => document.activeElement?.dataset?.focusKey === "action:link", null, { timeout: 5_000 });
     await context.close();
   });
 
@@ -539,15 +568,15 @@ async function main() {
     const { page } = await openApp(context, "/?ui=classic");
     await waitForPhase(page, ["absent"]);
     await page.locator(SETUP_BUTTON).click();
-    const dialog = page.locator("dialog.svs-dialog");
-    await dialog.waitFor({ state: "visible" });
-    assert.match(await dialog.innerText(), /Free in the Chrome Web Store/);
-    assert.equal(await dialog.locator('a[href^="https://chromewebstore.google.com/detail/"]').count(), 1);
+    const card = page.locator(CARD);
+    await card.waitFor({ state: "visible" });
+    assert.match(await card.innerText(), /Free in the Chrome Web Store\. One click, and it works in Edge/);
+    assert.equal(await card.getByRole("link", { name: "Get it from the Chrome Web Store" }).getAttribute("href"), "https://chromewebstore.google.com/detail/bddnnhbbkhjchdnnknfndjfmojabgnfh");
     await context.close();
   });
 
   for (const [look, path] of [["classic", "/?ui=classic&sync=1"], ["new", "/?sync=1"]]) {
-    await check(`${look} look: the setup card opens from the toolbar and starts at step one`, async () => {
+    await check(`${look} look: Auto-sync in the toolbar opens Settings at "Your runs", starting at step one`, async () => {
       const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
       await prepare(context);
       const { page, errors } = await openApp(context, path);
@@ -555,17 +584,17 @@ async function main() {
       await button.waitFor({ state: "visible", timeout: SYNC_TIMEOUT_MS });
       assert.equal(await button.innerText(), "Auto-sync");
       await button.click();
-      const dialog = page.locator("dialog.svs-dialog");
-      await dialog.waitFor({ state: "visible" });
-      assert.deepEqual(await dialog.locator(".svs-step").evaluateAll((steps) => steps.map((step) => step.dataset.state)), ["now", "todo", "todo"]);
-      assert.equal(await dialog.locator(".svs-title").innerText(), "Auto-sync your runs");
-      // Inside the window at a laptop size, with the look's own colors.
-      const box = await dialog.boundingBox();
-      assert.ok(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= 1440 && box.y + box.height <= 900, "the card fits the window");
-      const background = await dialog.evaluate((node) => getComputedStyle(node).backgroundColor);
+      const card = page.locator(CARD);
+      await card.waitFor({ state: "visible" });
+      assert.equal(await page.evaluate(() => window.SpireVault.activeTab()), "settings");
+      assert.equal(await page.locator('.sidebar-nav .nav-row[data-tab="settings"]').getAttribute("aria-current"), "page", "the Settings row in the sidebar is lit");
+      assert.deepEqual(await card.locator(".sset-step").evaluateAll((steps) => steps.map((step) => step.dataset.state)), ["now", "todo", "todo"]);
+      assert.equal(await card.locator("h3").innerText(), "Your runs, by themselves");
+      // The card's top is on screen, with the look's own colors.
+      const box = await card.boundingBox();
+      assert.ok(box && box.y >= 0 && box.y < 900, `the card is in view (top at ${box && Math.round(box.y)}px)`);
+      const background = await card.evaluate((node) => getComputedStyle(node).backgroundColor);
       assert.notEqual(background, "rgba(0, 0, 0, 0)");
-      await page.keyboard.press("Escape");
-      assert.equal(await dialog.isVisible(), false);
       assert.deepEqual(errors, []);
       await context.close();
     });
@@ -579,7 +608,8 @@ async function main() {
       await nudge.waitFor({ state: "visible", timeout: SYNC_TIMEOUT_MS });
       assert.match(await nudge.innerText(), /skip the folder/i);
       await nudge.getByRole("button", { name: "Set up auto-sync" }).click();
-      await page.locator("dialog.svs-dialog").waitFor({ state: "visible" });
+      await page.locator(CARD).waitFor({ state: "visible" });
+      assert.equal(await page.evaluate(() => window.SpireVault.activeTab()), "settings");
       await context.close();
     });
   }

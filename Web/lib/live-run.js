@@ -14,6 +14,8 @@ import { stripHtml, recapHtml } from "/lib/live-run-view.js?v=2";
 
 const STYLESHEET = "/lib/live-run.css?v=2";
 const STORAGE_OPEN = "vault.live.open.v1";
+/** "0" when the player turned the run-in-progress strip off in Settings. */
+const STORAGE_ENABLED = "vault.live.enabled.v1";
 const TICK_MS = 5_000;
 
 /** @type {null | {
@@ -131,7 +133,21 @@ function setTitle() {
 
 /** The markup that goes at the top of Overview, or "" when there is no run to show. */
 export function hostHtml() {
-  return live || recap ? '<div class="lr-host" data-live-run></div>' : "";
+  return isEnabled() && (live || recap) ? '<div class="lr-host" data-live-run></div>' : "";
+}
+
+/** Whether the strip shows at all (Settings, "The run you're on"). On unless turned off. */
+export function isEnabled() {
+  try { return localStorage.getItem(STORAGE_ENABLED) !== "0"; } catch { return true; }
+}
+
+/** Turns the strip on or off for this browser; off also forgets the run on screen. */
+export function setEnabled(isOn) {
+  try {
+    if (isOn) localStorage.removeItem(STORAGE_ENABLED);
+    else localStorage.setItem(STORAGE_ENABLED, "0");
+  } catch { /* storage blocked: the choice lasts this visit */ }
+  if (!isOn) clear();
 }
 
 /** Fills the host on Overview, if it is on the page. */

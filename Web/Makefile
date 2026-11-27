@@ -114,6 +114,9 @@ preflight:
 	@# The run in progress on Overview: nothing the game does not show reaches
 	@# the page, the act map, the "From your runs" lines, co-op's own climber.
 	@node scripts/verify-live-run.mjs || { echo "✘ live run check failed"; exit 1; }
+	@# "Your runs" at the top of Settings: the way in for each device and what
+	@# the card says at each point of setting up SpireVault Sync.
+	@node scripts/verify-sync-settings.mjs || { echo "✘ Settings sync card check failed"; exit 1; }
 	@# Game-data drift guard. Cross-references labels.json, relic-info.js,
 	@# ascension-info.js, demo-runs.js, script.js's boss/roster enums and
 	@# the Swift AI glossary so a tooltip can never describe a card the

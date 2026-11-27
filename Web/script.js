@@ -24,8 +24,8 @@ import * as RunDates from "/lib/run-dates.js?v=1";
 import * as CharInfo from "/lib/character-info.js?v=3";
 import * as RelicInfo from "/lib/relic-info.js?v=4";
 import * as OverlayEngine from "/lib/overlay-engine.js?v=1";
-import * as SyncBridge from "/lib/sync-bridge.js?v=3";
-import * as LiveRun from "/lib/live-run.js?v=2";
+import * as SyncBridge from "/lib/sync-bridge.js?v=4";
+import * as LiveRun from "/lib/live-run.js?v=3";
 import * as CloudWire from "/lib/cloud-run-wire.js?v=4";
 // Co-op is one-tap Play (lib/coop-play.js). The Play module is loaded on demand, for signed-in players only: it draws
 // the inked climbers from /lib/ui/, and signed-out visitors (classic look by
@@ -93,7 +93,7 @@ const STS2_APP_ID = "2868840";
  * on an old client — instruct hard refresh. If it DOES match, the
  * bug is real and we can stop chasing cache ghosts.
  */
-const VAULT_BUILD = "v957-2026-11-27-live-run-local-only";
+const VAULT_BUILD = "v958-2026-11-27-settings-sync-local-only";
 
 /** True on wrangler pages dev / local loopback — not production hostnames. */
 function isLocalDevHost() {
@@ -1488,7 +1488,7 @@ let UI = null;
  *  below happens once per tab session, never in a loop. */
 const UI_RETRY_KEY = "vault.web.ui.retry";
 const uiReady = IS_UI_NEXT
-  ? import("/lib/ui/index.js?v=23")
+  ? import("/lib/ui/index.js?v=24")
       .then((mod) => {
         mod.bootUI({
           stageTabs: STAGE_TABS,
@@ -2691,11 +2691,7 @@ async function boot() {
           <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-9.96 9.04l5.35 2.21a2.83 2.83 0 0 1 1.6-.49l2.39-3.46v-.05a3.78 3.78 0 1 1 3.78 3.78h-.09l-3.4 2.43a2.84 2.84 0 0 1-5.62.6L2.3 14.5A10 10 0 1 0 12 2Zm-4.73 15.17-1.23-.51a2.13 2.13 0 1 0 1.17-2.9l1.27.52a1.57 1.57 0 1 1-1.2 2.9Zm10.04-7.72a2.52 2.52 0 1 0-2.52 2.52 2.52 2.52 0 0 0 2.52-2.52Zm-4.4 0a1.89 1.89 0 1 1 1.89 1.89 1.89 1.89 0 0 1-1.9-1.89Z"/></svg>
           <span>Sign in with Steam</span>
         </button>
-        <p class="me-pill-guest-note">${esc(guestNoteText())}</p>
-        <button class="me-pill-guest-settings" type="button" data-action="open-settings-guest" title="Open Settings">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
-          <span>Settings</span>
-        </button>`;
+        <p class="me-pill-guest-note">${esc(guestNoteText())}</p>`;
     }
     const $mobileSign = document.getElementById("me-pill-name-mobile");
     if ($mobileSign) $mobileSign.textContent = "Guest";
@@ -2855,13 +2851,7 @@ async function boot() {
   // for the markup. Lives outside the popover (which is gated on a
   // Steam session) so first-time visitors who land in guest mode can
   // still link a save folder, import history, and toggle prefs.
-  document.addEventListener("click", (e) => {
-    const btn = e.target.closest('[data-action="open-settings-guest"]');
-    if (!btn) return;
-    e.preventDefault();
-    e.stopPropagation();
-    switchTab("settings");
-  });
+  // (The guest's own Settings link went when Settings got a sidebar row, 2026-11-27.)
 
   // Companion avatar — see renderCompanion() for details. Wired once
   // on boot; the actual render happens when Overview becomes active.
@@ -3193,13 +3183,14 @@ async function boot() {
     ingest: (files, from) => ingestHistoryFiles(files, { silent: true, merge: true, owner: from?.owner || "" }),
     pullCloud: () => hydrateFromCloudIfAvailable(),
     toast,
-    onChange: () => { renderSyncPill(); renderToolbarEmptyPill(); },
+    onChange: () => { renderSyncPill(); renderToolbarEmptyPill(); renderSyncSettingsCard(); },
     isDesktopHost: IS_DESKTOP_HOST,
     live: LiveRun,
     // The Auto-sync button lands in the toolbar after the header was laid
     // out (once the page knows the extension is not there): lay the scene
     // out again, or the balloon can end up under the wider toolbar.
     onToolbarChange: () => { if (UI) UI.Stage.fitStages(); },
+    openSetup: openSyncSetup,
   });
 
   // Cross-device sync. Two paths feed this same call:
@@ -3578,7 +3569,6 @@ function switchTab(tab) {
   });
   // Settings has no rail row: it opens from the account card, so that card
   // carries the "you are here" mark while Settings is showing.
-  document.getElementById("me-pill")?.classList.toggle("is-here", tab === "settings");
   // On a classic phone or tablet the account card is hidden; the gear in the
   // account row (mountClassicSettingsButton) carries the mark instead.
   markClassicSettingsButton(tab);
@@ -4128,8 +4118,9 @@ function renderActiveTab() {
   } else if (activeTab === "overlay") {
     renderOverlayTab();
   } else if (activeTab === "beta") {
+    // Run Coach's page, opened from its card in Settings. The look switch it
+    // used to carry lives in Settings, Appearance.
     if (window.RunCoach?.renderBetaTab) window.RunCoach.renderBetaTab();
-    mountUiBetaTabCard();
   } else if (activeTab === "settings") {
     renderSettingsTab();
   }
@@ -11881,6 +11872,33 @@ function isTouchOnly() {
   catch { return false; }
 }
 
+/** The "Your runs" card at the top of Settings (lib/sync-settings.js), when Settings is drawn. */
+function renderSyncSettingsCard() {
+  const $card = document.getElementById("settings-sync");
+  if ($card) SyncBridge.renderSettings($card);
+}
+
+/**
+ * Where the toolbar's Auto-sync button and the import screen's offer lead:
+ * Settings, scrolled to "Your runs", with the step to do in focus.
+ */
+function openSyncSetup() {
+  switchTab("settings");
+  let frames = 0;
+  const land = () => {
+    const $card = document.getElementById("settings-sync");
+    if (!$card || !$card.firstChild) {
+      if (frames++ < 30) requestAnimationFrame(land);
+      return;
+    }
+    const isCalm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    $card.scrollIntoView({ block: "start", behavior: isCalm ? "auto" : "smooth" });
+    const $next = $card.querySelector('.sset-step[data-state="now"] .sset-btn, .sset-step[data-state="now"] input, [data-focus-key="action:sign-in"]');
+    if ($next instanceof HTMLElement) $next.focus({ preventScroll: true });
+  };
+  requestAnimationFrame(land);
+}
+
 function renderSettingsTab() {
   const $body = document.getElementById("settings-body");
   if (!$body) return;
@@ -11901,6 +11919,8 @@ function renderSettingsTab() {
 
   $body.innerHTML = `
     <div class="settings-grid">
+      <!-- How runs get here on this device: filled by SyncBridge.renderSettings(). -->
+      <section class="settings-card settings-card--sync" id="settings-sync" aria-labelledby="settings-sync-title"></section>
       ${UI ? renderAppearanceCard() : renderUiBetaSettingsCard()}
       <!-- ───────── Save Data card ───────── -->
       <section class="settings-card">
@@ -12045,6 +12065,19 @@ function renderSettingsTab() {
         </div>`}
       </section>
 
+      <!-- ───────── Beta: Run Coach (its own page, data-tab="beta") ───────── -->
+      <section class="settings-card settings-card--beta">
+        <header class="settings-card-head">
+          <h3>Run Coach <span class="settings-beta-tag">Beta</span></h3>
+          <p class="settings-card-sub">A floating coach over Slay the Spire 2 that answers what to play next. Bring your own OpenAI or Anthropic key.</p>
+        </header>
+        <div class="settings-action-row">
+          ${isAuthed
+            ? `<button class="btn-ghost" type="button" data-action="open-run-coach">Open Run Coach</button>`
+            : `<button class="btn-ghost" type="button" data-action="signin-cta">Sign in with Steam to try it</button>`}
+        </div>
+      </section>
+
       <!-- ───────── Danger / advanced card ───────── -->
       <section class="settings-card settings-card--danger">
         <header class="settings-card-head">
@@ -12073,6 +12106,8 @@ function renderSettingsTab() {
       </section>
     </div>
   `;
+  renderSyncSettingsCard();
+  $body.querySelector('[data-action="open-run-coach"]')?.addEventListener("click", () => switchTab("beta"));
 
   // Wire this card's buttons. Disconnect is delegated at the document
   // level; Re-pick folder and Refresh now are not (the toolbar's copies
@@ -15128,7 +15163,7 @@ function renderProfilePopover() {
       </button>
       <button class="profile-pop-link" type="button" data-pop-action="open-beta">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v6.5L3.5 16A2 2 0 005 19h14a2 2 0 001.5-3L15 8.5V2"/><path d="M9 2h6"/></svg>
-        <span>Beta features</span>
+        <span>Run Coach</span>
       </button>
       <button class="profile-pop-link" type="button" data-pop-action="open-coop">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>

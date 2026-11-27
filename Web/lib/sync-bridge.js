@@ -19,17 +19,18 @@ import {
   mergeWithLoaded, updateKnown, parseKnown, readableFiles, isRecordStale,
   isSupportedBrowser, storeFor, statusLine, nextPullAt,
 } from "/lib/sync-bridge-core.js?v=1";
-import { createView } from "/lib/sync-bridge-view.js?v=2";
+import { createView } from "/lib/sync-bridge-view.js?v=3";
+import { platformFor, browserName, cardModel, render as renderSettingsCard } from "/lib/sync-settings.js?v=1";
 
 export { mergeWithLoaded };
 
 // ── Settings ──────────────────────────────────────────────────────────────
 
-/** The extension's store pages. Empty until it is published; setup is then offered
- *  only where the extension is already installed or with ?sync=1 (for testing). */
+/** The extension's store pages. With none (a fork, say), setup is offered only
+ *  where the extension is already installed or with ?sync=1 (for testing). */
 const STORE_URLS = Object.freeze({ chrome: "https://chromewebstore.google.com/detail/bddnnhbbkhjchdnnknfndjfmojabgnfh", edge: "" });
 
-const STYLESHEET = "/lib/sync-bridge.css?v=3";
+const STYLESHEET = "/lib/sync-bridge.css?v=4";
 
 /** How often an open tab asks the extension for new runs. */
 const EXT_SYNC_VISIBLE_MS = 45_000;
@@ -80,7 +81,7 @@ const SYNC_EPOCH = 1;
  * "paused" (the player cleared their runs here) · "reading" · "connected" ·
  * "no-folder" · "no-account"
  */
-const state = { phase: "unknown", os: "", version: "", lastOkAt: 0, features: /** @type {string[]} */ ([]) };
+const state = { phase: "unknown", os: "", version: "", lastOkAt: 0, profiles: 0, features: /** @type {string[]} */ ([]) };
 
 /** The live save this tab has shown, and the run it belongs to. */
 const liveState = { known: /** @type {null | { key: string, size: number, mtime: number }} */ (null), runId: "", isActive: false, timer: 0, isAsking: false };
@@ -89,8 +90,8 @@ const liveState = { known: /** @type {null | { key: string, size: number, mtime:
  *   getSteamId: () => string, isSignedIn: () => boolean, runCount: () => number,
  *   ingest: (files: File[], from?: { owner: string }) => Promise<boolean>, pullCloud: () => Promise<{ failed?: boolean } | undefined>,
  *   toast: (message: string) => void, onChange: () => void, isDesktopHost: boolean,
- *   live?: { show: (save: any, o: { savedAt: number, owner?: string }) => boolean, endedById: (id: string) => boolean, clear: () => void },
- *   onToolbarChange?: () => void,
+ *   live?: { show: (save: any, o: { savedAt: number, owner?: string }) => boolean, endedById: (id: string) => boolean, clear: () => void, isEnabled?: () => boolean, setEnabled?: (isOn: boolean) => void },
+ *   onToolbarChange?: () => void, openSetup?: () => void,
  * }} */
 let deps = null;
 let view = null;
@@ -274,12 +275,14 @@ async function syncOnce({ everything }) {
     // The account folder the extension read: whose saves these are, which a
     // co-op save does not say for itself (lib/run-owner.js).
     let readFrom = owner;
+    let profilesRead = 0;
     let chars = 0;
     for (let pass = 0; pass < MAX_SYNC_PASSES && chars < MAX_SYNC_CHARS; pass += 1) {
       const reply = await ask("sync", { steamId: owner, known });
       if (!reply || reply.reason === "no-answer") { void probe(); return -1; }
       if (reply.ok !== true) { applyFailure(reply.reason); return -1; }
       if (typeof reply.steamId === "string" && reply.steamId) readFrom = reply.steamId;
+      if (Array.isArray(reply.profiles)) profilesRead = reply.profiles.length;
       const readable = readableFiles(reply.files);
       for (const file of readable) chars += file.text.length;
       collected.push(...readable);
@@ -305,6 +308,7 @@ async function syncOnce({ everything }) {
     saveKnown(owner, known, deps.runCount());
     retryNotBefore = 0;
     state.lastOkAt = Date.now();
+    state.profiles = profilesRead;
     const wasConnected = state.phase === "connected";
     state.phase = "connected";
     notify();
@@ -323,9 +327,10 @@ function applyFailure(reason) {
   else console.warn("[SpireVault Sync] the extension refused:", reason);
 }
 
-/** The first time sync works in this browser, say so once. */
+/** The first time sync works in this browser, say so once (and again while the player watches setup in Settings). */
 function announceOnce() {
-  if (storageGet(STORAGE_ANNOUNCED) === "1" && !view?.isOpen()) return;
+  const isSetupShowing = (document.getElementById("settings-sync")?.getClientRects().length || 0) > 0;
+  if (storageGet(STORAGE_ANNOUNCED) === "1" && !isSetupShowing) return;
   storageSet(STORAGE_ANNOUNCED, "1");
   deps.toast("Auto-sync is on. New runs show up here by themselves.");
 }
@@ -411,7 +416,7 @@ function onShown() {
 
 /** The extension can read the live save (version 0.2 and later) and this page can show it. */
 function canAskLive() {
-  return Boolean(deps?.live) && state.features.includes("live") && (state.phase === "connected" || state.phase === "reading");
+  return Boolean(deps?.live) && deps.live.isEnabled?.() !== false && state.features.includes("live") && (state.phase === "connected" || state.phase === "reading");
 }
 
 function scheduleLive(ms) {
@@ -476,6 +481,47 @@ export function runsStatus({ count }) {
   return statusLine(state, { count });
 }
 
+/**
+ * Fills the "Your runs" card at the top of Settings for this device and the
+ * current state of setup. script.js calls it when Settings draws and again on
+ * every change (onChange).
+ * @param {HTMLElement} root
+ */
+export function renderSettings(root) {
+  if (!root) return;
+  const nav = typeof navigator === "undefined" ? {} : navigator;
+  const store = storeFor(nav);
+  const model = cardModel({
+    platform: platformFor(nav, { isDesktopHost: Boolean(deps?.isDesktopHost) }),
+    phase: state.phase,
+    browser: browserName(nav),
+    storeUrl: STORE_URLS[store] || STORE_URLS.chrome,
+    lastOkAt: state.lastOkAt,
+    runCount: deps ? deps.runCount() : 0,
+    profiles: state.profiles || 0,
+    os: state.os,
+    isSignedIn: Boolean(deps?.isSignedIn()),
+    hasLive: state.features.includes("live"),
+    isLiveOn: deps?.live?.isEnabled?.() !== false,
+  });
+  renderSettingsCard(root, model, {
+    "open-switch": () => { void ask("open-settings", {}, PROBE_TIMEOUT_MS); },
+    "set-folder": async (path) => {
+      const reply = await ask("set-folder", { path }, SYNC_TIMEOUT_MS);
+      if (reply?.ok) { setPhase("reading"); void syncNow(); }
+      return { ok: Boolean(reply?.ok), reason: reply?.reason };
+    },
+    resume,
+    "sync-now": () => { void syncNow({ announce: true }); },
+    "set-live": (isOn) => {
+      deps?.live?.setEnabled?.(isOn);
+      // Off forgot the run on screen: on again, read the save in full, not "same".
+      if (isOn) { liveState.known = null; scheduleLive(100); }
+      notify();
+    },
+  });
+}
+
 /** For checks and debugging: a copy of the current state. */
 export function snapshot() {
   return { ...state };
@@ -506,6 +552,12 @@ function addStylesheet() {
 export function start(options) {
   if (deps) return;
   deps = options;
+  // "Synced 2 min ago" on the Settings card should not stand still. The card
+  // draws again only when what it says has changed (lib/sync-settings.js).
+  setInterval(() => {
+    const card = document.getElementById("settings-sync");
+    if (card && !document.hidden) renderSettings(card);
+  }, TICK_MS);
   // The Steam copy was just read at boot; the first automatic pull waits its turn.
   cloudPull.lastAt = Date.now();
   document.addEventListener("visibilitychange", onShown);
@@ -518,19 +570,13 @@ export function start(options) {
     state.phase = "unsupported";
     return;
   }
-  const store = storeFor(navigator);
-  // Edge has no listing of its own yet. It installs from the Chrome Web Store, so the card names that store.
-  const ownUrl = STORE_URLS[store];
-  const viewOptions = {
-    storeUrl: ownUrl || STORE_URLS.chrome,
-    storeName: ownUrl && store === "edge" ? "Edge Add-ons store" : "Chrome Web Store",
-  };
-  const isOffered = Boolean(viewOptions.storeUrl) || isPreview();
+  // Edge has no listing of its own yet: it installs from the Chrome Web Store (Settings says so).
+  const isOffered = Boolean(STORE_URLS[storeFor(navigator)] || STORE_URLS.chrome) || isPreview();
   window.addEventListener("message", onWindowMessage);
   void probe().then((phase) => {
     // With no store listing (a fork, say), players who do not have the extension see nothing new.
     if (phase === "absent" && !isOffered) return;
-    mountView(viewOptions);
+    mountView();
     void syncNow();
     scheduleLive(800);
   });
@@ -538,34 +584,22 @@ export function start(options) {
   window.addEventListener("message", function onHello(event) {
     if (event.source !== window || event.data?.source !== FROM_EXTENSION || event.data?.type !== "hello") return;
     window.removeEventListener("message", onHello);
-    mountView(viewOptions);
+    mountView();
   });
 }
 
-function mountView({ storeUrl, storeName }) {
+function mountView() {
   if (view) return;
   addStylesheet();
   view = createView({
     getState: () => state,
     runCount: () => deps.runCount(),
-    storeUrl,
-    storeName,
-    actions: {
-      openSettings: () => { void ask("open-settings", {}, PROBE_TIMEOUT_MS); },
-      setFolder: async (path) => {
-        const reply = await ask("set-folder", { path }, SYNC_TIMEOUT_MS);
-        if (reply?.ok) { setPhase("reading"); void syncNow(); }
-        return { ok: Boolean(reply?.ok), reason: reply?.reason };
-      },
-      recheck: () => { void probe().then(() => syncNow()); },
-      resume,
-    },
+    // Ask the extension again on the way, so the card shows where setup stands now.
+    openSetup: () => { void probe().then(() => syncNow()); deps?.openSetup?.(); },
     onToolbarChange: () => deps?.onToolbarChange?.(),
   });
   view.render();
   // The import screen is redrawn with every tab render; put the offer back when it is.
   const observer = new MutationObserver(() => view.render());
   document.querySelectorAll(".panel-body").forEach((body) => observer.observe(body, { childList: true }));
-  // "Synced 2 min ago" in the open card should not stand still.
-  setInterval(() => { if (view.isOpen()) view.render(); }, TICK_MS);
 }
