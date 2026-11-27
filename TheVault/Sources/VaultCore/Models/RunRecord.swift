@@ -38,6 +38,17 @@ public struct RunRecord: Codable, Hashable, Identifiable {
     public var currentHP: Int?
     public var gold: Int?
 
+    // Co-op only; nil on a solo run, so its record is what it always was.
+    // Same names and meaning as the web reader's (`Web/lib/sts2-run-parser.js`),
+    // which reads them from `window.SpireVault.ingestDesktopRuns`.
+    /// How many players the save lists.
+    public var partySize: Int?
+    /// Everyone's climber, in the save's order; nil where a climber is unknown.
+    public var party: [Character?]?
+    /// The local player's index in `party`. Nil on a co-op run when the save's
+    /// folder named none of its players: the record then shows the first one.
+    public var seat: Int?
+
     // Free-form passthrough so we don't lose data even if we don't model it yet
     public var raw: [String: AnyCodable]?
 
@@ -61,7 +72,10 @@ public struct RunRecord: Codable, Hashable, Identifiable {
         maxHP: Int? = nil,
         currentHP: Int? = nil,
         gold: Int? = nil,
-        raw: [String: AnyCodable]? = nil
+        raw: [String: AnyCodable]? = nil,
+        partySize: Int? = nil,
+        party: [Character?]? = nil,
+        seat: Int? = nil
     ) {
         self.id = id
         self.sourceFile = sourceFile
@@ -83,6 +97,9 @@ public struct RunRecord: Codable, Hashable, Identifiable {
         self.currentHP = currentHP
         self.gold = gold
         self.raw = raw
+        self.partySize = partySize
+        self.party = party
+        self.seat = seat
     }
 }
 

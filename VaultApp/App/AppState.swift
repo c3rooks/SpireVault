@@ -178,10 +178,12 @@ final class AppState: ObservableObject {
         // 3) Load whatever's already on disk so the UI isn't blank
         await loadHistoryFromDisk()
 
-        // 4) Decide onboarding vs auto-scan
+        // 4) Decide onboarding vs auto-scan. Saves read by an older reader are
+        // read again once (before 2026-11-22 a co-op run showed whoever the
+        // save listed first, often the friend who hosted).
         if saveFolder == nil {
             needsOnboarding = true
-        } else if runs.isEmpty {
+        } else if runs.isEmpty || Self.savedReaderRevision < STS2RunParser.readerRevision {
             await scan()
         }
 
@@ -278,6 +280,7 @@ final class AppState: ObservableObject {
         do {
             let store = HistoryStore(url: historyURL)
             _ = try store.upsert(parsed)
+            UserDefaults.standard.set(STS2RunParser.readerRevision, forKey: Self.readerRevisionKey)
             await loadHistoryFromDisk()
             status = .idle
             lastScanAt = Date()
@@ -376,6 +379,13 @@ final class AppState: ObservableObject {
         cfg.saveDir = saveFolder?.path
         cfg.historyPath = historyURL.path
         try? cfg.save()
+    }
+
+    /// The reader revision (`STS2RunParser.readerRevision`) of the last
+    /// completed scan; 0 before any build that recorded it.
+    private static let readerRevisionKey = "vault.readerRevision"
+    private static var savedReaderRevision: Int {
+        UserDefaults.standard.integer(forKey: readerRevisionKey)
     }
 
     private static func defaultHistoryURL() -> URL {
