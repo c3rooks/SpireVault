@@ -44,6 +44,8 @@ const OTHER_ACCOUNT = "76561190000000002";
 const SESSION = Object.freeze({ steamID: ACCOUNT, personaName: "TestClimber", sessionToken: "test-token", signedInAt: "2026-11-01T00:00:00.000Z" });
 const PILL = '.tab-panel[data-tab="overview"] [data-sync-pill]';
 const SETUP_BUTTON = '.tab-panel[data-tab="overview"] [data-action="sync-setup"]';
+/** Chromium keeps navigator.userAgentData under a Safari user agent; real Safari has none. */
+const SAFARI_HAS_NO_UA_DATA = () => { Object.defineProperty(Navigator.prototype, "userAgentData", { get: () => undefined, configurable: true }); };
 /** "Your runs" at the top of Settings, where setup is done (lib/sync-settings.js). */
 const CARD = "#settings-sync";
 const cardIsOn = (page, timeout = SYNC_TIMEOUT_MS) =>
@@ -572,6 +574,42 @@ async function main() {
     await card.waitFor({ state: "visible" });
     assert.match(await card.innerText(), /Free in the Chrome Web Store\. One click, and it works in Edge/);
     assert.equal(await card.getByRole("link", { name: "Get it from the Chrome Web Store" }).getAttribute("href"), "https://chromewebstore.google.com/detail/bddnnhbbkhjchdnnknfndjfmojabgnfh");
+    await context.close();
+  });
+
+  await check("Safari 18.4 or later is offered SpireVault Sync for Mac, and told how to allow it", async () => {
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Safari/605.1.15",
+    });
+    await context.addInitScript(SAFARI_HAS_NO_UA_DATA);
+    await prepare(context);
+    const { page, errors } = await openApp(context, "/");
+    await waitForPhase(page, ["absent"]);
+    await page.locator(SETUP_BUTTON).click();
+    const card = page.locator(CARD);
+    await card.waitFor({ state: "visible" });
+    assert.equal(await card.getByRole("link", { name: "Get SpireVault Sync for Mac" }).getAttribute("href"), "https://github.com/c3rooks/SpireVault/releases/latest");
+    assert.match(await card.innerText(), /Always Allow on This Website/);
+    assert.equal(await card.locator(".sset-switch").count(), 0, "no Chrome file switch in Safari");
+    assert.equal(await card.getByRole("link", { name: /Chrome/ }).count(), 0, "no Chrome store in Safari");
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+
+  await check("older Safari keeps the manual import and is told it needs 18.4", async () => {
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Safari/605.1.15",
+    });
+    await context.addInitScript(SAFARI_HAS_NO_UA_DATA);
+    await prepare(context);
+    const { page } = await openApp(context, "/");
+    await waitForPhase(page, ["unsupported"]);
+    assert.equal(await page.locator('[data-action="sync-setup"]').count(), 0);
+    await page.evaluate(() => window.SpireVault.switchTab("settings"));
+    await page.locator(`${CARD} .sset-chip`).waitFor();
+    assert.equal(await page.locator(`${CARD} .sset-chip`).innerText(), "Needs Safari 18.4");
     await context.close();
   });
 

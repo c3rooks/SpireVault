@@ -10,11 +10,10 @@
 // lib/sync-bridge.js gathers the state and calls render(); the paint for
 // both looks is in lib/sync-settings.css.
 
-import { isSupportedBrowser, agoLabel, runsLabel } from "./sync-bridge-core.js?v=1";
+import { isSupportedBrowser, isSafariDesktop, agoLabel, runsLabel } from "./sync-bridge-core.js?v=2";
 
 const STYLESHEET = "/lib/sync-settings.css?v=1";
 const PRIVACY_URL = "https://spirevault.app/sync-privacy";
-const DESKTOP_APPS_URL = "https://spirevault.app/#install";
 const SWITCH_NAME = "Allow access to file URLs";
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -29,7 +28,7 @@ const FOLDER_HINT = Object.freeze({
  * Which way runs can reach SpireVault here.
  * @param {{ userAgent?: string, userAgentData?: any, maxTouchPoints?: number }} nav
  * @param {{ isDesktopHost?: boolean }} [options]
- * @returns {"desktop-app" | "chromium" | "safari-mac" | "firefox" | "ios" | "android" | "other"}
+ * @returns {"desktop-app" | "chromium" | "safari-mac" | "safari-old" | "firefox" | "ios" | "android" | "other"}
  */
 export function platformFor(nav, { isDesktopHost = false } = {}) {
   if (isDesktopHost) return "desktop-app";
@@ -38,13 +37,14 @@ export function platformFor(nav, { isDesktopHost = false } = {}) {
   if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && Number(nav?.maxTouchPoints) > 1)) return "ios";
   if (/Android/i.test(ua)) return "android";
   if (/Firefox\/|FxiOS/i.test(ua)) return "firefox";
+  if (/Macintosh/.test(ua) && /Safari\//.test(ua) && !/Chrome\/|Chromium\/|Edg\//.test(ua)) return isSafariDesktop(nav) ? "safari-mac" : "safari-old";
   if (isSupportedBrowser(nav)) return "chromium";
-  if (/Macintosh/.test(ua) && /Safari\//.test(ua)) return "safari-mac";
   return "other";
 }
 
-/** "Chrome", "Edge", or the generic word for Brave, Arc and Opera. */
+/** "Chrome", "Edge", "Safari", or the generic word for Brave, Arc and Opera. */
 export function browserName(nav) {
+  if (isSafariDesktop(nav)) return "Safari";
   const ua = String(nav?.userAgent || "");
   const brands = (nav?.userAgentData?.brands || []).map((b) => String(b?.brand || ""));
   if (/\bEdg\//.test(ua) || brands.some((b) => /Microsoft Edge/i.test(b))) return "Edge";
@@ -66,25 +66,27 @@ export function cardModel(input) {
     os = "", isSignedIn = false, hasLive = false, isLiveOn = true, now = Date.now() } = input;
   const base = { title: "Your runs, by themselves", foot: "privacy" };
 
-  if (platform === "chromium") {
-    if (phase === "connected") {
-      return {
-        ...base, view: "connected", tone: "ok", chip: "On",
-        lead: `Synced ${agoLabel(lastOkAt, now)} · ${runsLabel(runCount)}. A finished run shows up here about a minute later.`,
-        details: [
-          { key: "folder", label: "Save folder", value: "Found by itself", foot: profiles > 1 ? `${profiles} save profiles, all read` : "Read straight from the game" },
-          { key: "often", label: "New runs", value: "Every minute", foot: "While a SpireVault tab is open" },
-          hasLive
-            ? { key: "live", label: "The run you're on", value: isLiveOn ? "Shown live" : "Hidden", foot: "At the top of Overview while you play", toggle: isLiveOn }
-            : { key: "live", label: "The run you're on", value: "Next update", foot: `${browser === "your browser" ? "Your browser" : browser} updates SpireVault Sync by itself` },
-        ],
-        actions: ["sync-now"],
-      };
-    }
-    const steps = chromiumSteps(phase, { browser, storeUrl, os });
+  // Connected looks the same in every browser that runs SpireVault Sync.
+  if ((platform === "chromium" || platform === "safari-mac") && phase === "connected") {
+    return {
+      ...base, view: "connected", tone: "ok", chip: "On",
+      lead: `Synced ${agoLabel(lastOkAt, now)} · ${runsLabel(runCount)}. A finished run shows up here about a minute later.`,
+      details: [
+        { key: "folder", label: "Save folder", value: "Found by itself", foot: profiles > 1 ? `${profiles} save profiles, all read` : "Read straight from the game" },
+        { key: "often", label: "New runs", value: "Every minute", foot: "While a SpireVault tab is open" },
+        hasLive
+          ? { key: "live", label: "The run you're on", value: isLiveOn ? "Shown live" : "Hidden", foot: "At the top of Overview while you play", toggle: isLiveOn }
+          : { key: "live", label: "The run you're on", value: "Next update", foot: platform === "safari-mac" ? "Comes with the next SpireVault Sync for Mac" : `${browser === "your browser" ? "Your browser" : browser} updates SpireVault Sync by itself` },
+      ],
+      actions: ["sync-now"],
+    };
+  }
+
+  if (platform === "chromium" || platform === "safari-mac") {
+    const steps = platform === "safari-mac" ? safariSteps(phase, { storeUrl }) : chromiumSteps(phase, { browser, storeUrl, os });
     const chip = {
       reading: ["checking", "Reading your saves…"],
-      "needs-switch": ["warn", "One step left"],
+      "needs-switch": platform === "safari-mac" ? ["warn", "Needs a look"] : ["warn", "One step left"],
       "no-folder": ["warn", "Can't find your saves"],
       "no-account": ["warn", "Another Steam account"],
       paused: ["off", "Paused"],
@@ -93,20 +95,20 @@ export function cardModel(input) {
       ...base, view: "steps", tone: chip[0], chip: chip[1],
       lead: phase === "paused"
         ? "Auto-sync is off because you cleared your runs from this browser. Your save files were not touched."
-        : "Add SpireVault Sync once: finished runs show up here by themselves, and so does the run you're on.",
+        : platform === "safari-mac"
+          ? "In Safari, SpireVault Sync is a small free Mac app. Set it up once: finished runs show up here by themselves."
+          : "Add SpireVault Sync once: finished runs show up here by themselves, and so does the run you're on.",
       steps,
     };
   }
 
-  if (platform === "safari-mac") {
+  if (platform === "safari-old") {
     return {
-      ...base, view: "steps", tone: "off", chip: "Off",
-      lead: "In Safari, SpireVault Sync comes with the Mac app. Turn it on once and your runs show up here by themselves.",
-      steps: [
-        { key: "app", state: "now", title: "Get the Mac app", text: "Free. It holds the Safari extension.", action: { kind: "link", label: "Download for Mac", href: DESKTOP_APPS_URL } },
-        { key: "enable", state: "todo", title: "Turn it on in Safari", text: "Safari, Settings, Extensions: tick SpireVault Sync. The app opens that page for you." },
-        { key: "done", state: "todo", title: "That's it", text: "Your runs load, and stay up to date after every game." },
-      ],
+      ...base, view: "note", tone: "off", chip: "Needs Safari 18.4",
+      lead: "SpireVault Sync for Safari needs Safari 18.4 or later. Update macOS to get it, or use Chrome, Edge or the Mac app, where runs show up by themselves.",
+      note: "Until then, press Refresh after a run and pick your save folder.",
+      action: { kind: "refresh", label: "Refresh now" },
+      foot: "",
     };
   }
 
@@ -169,6 +171,42 @@ function chromiumSteps(phase, { browser, storeUrl, os }) {
       key: "done", state: canRead ? (phase === "connected" ? "done" : "now") : "todo", title: "That's it",
       text: doneText,
       folderForm: phase === "no-folder" ? { placeholder: FOLDER_HINT[os] || FOLDER_HINT.win } : null,
+      action: phase === "paused" ? { kind: "resume", label: "Turn auto-sync back on" } : null,
+    },
+  ];
+}
+
+/**
+ * The three steps in Safari 18.4+ on a Mac. The extension comes in a Mac app;
+ * Safari runs it on SpireVault only once the player allows it there, and
+ * until then the page cannot tell it is installed (phase "absent"). It reads
+ * only the game's own folder, so there is no folder to paste.
+ */
+function safariSteps(phase, { storeUrl }) {
+  const isAllowed = !["absent", "unknown", "probing", "unsupported"].includes(phase);
+  const isBroken = phase === "needs-switch";
+  const doneText = {
+    reading: "Reading your saves…",
+    "no-folder": "There are no Slay the Spire 2 saves on this Mac yet. Play a run and it shows up here by itself.",
+    "no-account": "The game is here, but it has no saves for the Steam account you're signed in with. Sign in with the account you play on.",
+    paused: "Turn it back on and your runs load again.",
+  }[phase] || "Your runs load, and stay up to date after every game.";
+  return [
+    {
+      key: "install", state: isAllowed ? "done" : "now", title: "Get SpireVault Sync for Mac",
+      text: isAllowed ? "Added." : "A free Mac app. Download it, open it once, and turn on SpireVault Sync in Safari Settings, Extensions. Already have it? Click SpireVault Sync in Safari's toolbar and choose Always Allow on This Website.",
+      action: isAllowed || !storeUrl ? null : { kind: "link", label: "Get SpireVault Sync for Mac", href: storeUrl },
+    },
+    {
+      key: "allow", state: !isAllowed ? "todo" : isBroken ? "now" : "done", title: "Allow it on SpireVault",
+      text: isBroken
+        ? "SpireVault Sync can't read your save folder. Open the SpireVault Sync app; it says what to fix."
+        : isAllowed ? "Done." : "In Safari's toolbar, click SpireVault Sync, then Always Allow on This Website.",
+      action: isBroken ? { kind: "open-switch", label: "Open SpireVault Sync" } : null,
+    },
+    {
+      key: "done", state: isAllowed && !isBroken ? (phase === "connected" ? "done" : "now") : "todo", title: "That's it",
+      text: doneText,
       action: phase === "paused" ? { kind: "resume", label: "Turn auto-sync back on" } : null,
     },
   ];

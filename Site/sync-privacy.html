@@ -13,11 +13,11 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/art/crest-touch-180-v1.png" />
   <link rel="preload" href="/assets/fonts/figtree-latin-var-v1.woff2" as="font" type="font/woff2" crossorigin />
 
-  <link rel="stylesheet" href="/css/tokens.css?v=28" />
-  <link rel="stylesheet" href="/css/base.css?v=28" />
-  <link rel="stylesheet" href="/css/components.css?v=28" />
-  <link rel="stylesheet" href="/css/sections-lower.css?v=28" />
-  <link rel="stylesheet" href="/css/doc.css?v=28" />
+  <link rel="stylesheet" href="/css/tokens.css?v=29" />
+  <link rel="stylesheet" href="/css/base.css?v=29" />
+  <link rel="stylesheet" href="/css/components.css?v=29" />
+  <link rel="stylesheet" href="/css/sections-lower.css?v=29" />
+  <link rel="stylesheet" href="/css/doc.css?v=29" />
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -37,7 +37,7 @@
       <header class="doc-head">
         <span class="chip">Privacy</span>
         <h1 id="doc-title">SpireVault Sync</h1>
-        <p class="doc-lead">SpireVault Sync is a browser extension for SpireVault, a free stats tracker for Slay the Spire&nbsp;2. It reads your run files so new runs, and the run you're on, show up in SpireVault by themselves. This page says exactly what it touches.</p>
+        <p class="doc-lead">SpireVault Sync is a browser extension for SpireVault, a free stats tracker for Slay the Spire&nbsp;2: in Chrome and Edge an extension from the Chrome Web Store, in Safari a small Mac app that carries it. It reads your run files so new runs, and the run you're on, show up in SpireVault by themselves. This page says exactly what it touches.</p>
         <p class="doc-date">Last updated November 27, 2026</p>
       </header>
 
@@ -50,7 +50,8 @@
           <li>The names, sizes and dates of the files in those folders, to tell which runs are new.</li>
           <li>To find the save folder, the names of the user folders on your computer (for example <code>/Users</code> or <code>C:\Users</code>), once.</li>
         </ul>
-        <p>It can't read anything until you turn on <strong>Allow access to file URLs</strong> for it in your browser's extension settings. Turn that off and it stops reading.</p>
+        <p>In Chrome and Edge it can't read anything until you turn on <strong>Allow access to file URLs</strong> for it in your browser's extension settings. Turn that off and it stops reading.</p>
+        <p>In Safari the reading is done by the Mac app's own part, and macOS lets it open one folder only, read-only: the game's <code>~/Library/Application Support/SlayTheSpire2</code>. It reads the same files as above, and only once you've turned SpireVault Sync on in Safari and allowed it on <code>app.spirevault.app</code>.</p>
       </section>
 
       <section class="doc-section" aria-labelledby="does">
@@ -78,7 +79,7 @@
 
       <section class="doc-section" aria-labelledby="remove">
         <h2 id="remove">Removing it</h2>
-        <p>Remove it from your browser's extensions page. Nothing is left behind on your computer or on any server, and your save files are exactly as they were.</p>
+        <p>Remove it from your browser's extensions page; in Safari, delete the SpireVault Sync app. Nothing is left behind on your computer or on any server, and your save files are exactly as they were.</p>
       </section>
 
       <section class="doc-section" aria-labelledby="contact">

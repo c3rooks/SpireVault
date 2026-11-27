@@ -197,7 +197,7 @@
         // flattens that to one. The tokens must match the imports exactly
         // (check-asset-versions fails the build when one file is referenced
         // at two tokens).
-        '<link rel="modulepreload" href="/script.js?v=958">' +
+        '<link rel="modulepreload" href="/script.js?v=959">' +
         '<link rel="modulepreload" href="/lib/stats-engine.js?v=11">' +
         '<link rel="modulepreload" href="/lib/history-store.js?v=9">' +
         '<link rel="modulepreload" href="/lib/ui/index.js?v=24">' +
@@ -1112,8 +1112,9 @@
             <!-- Add the <figure class="news-post-banner"> block back once art ships.    -->
             <!-- ====== Post 017, Nov 27 2026: SpireVault Sync in the Chrome Web Store, the run you're on ====== -->
             <!-- LATEST_NEWS_POST_ID in script.js: "post-017-2026-11-27-spirevault-sync".          -->
-            <!-- Ships only once SpireVault Sync 0.2.0 (the run you're on) is live in the Chrome   -->
-            <!-- Web Store; set the date in the eyebrow and the id to the day it ships.            -->
+            <!-- Ships in the one release: SpireVault Sync 0.2.0 live in the Chrome Web Store, the -->
+            <!-- notarized Safari app on the GitHub release, the iPhone app working. Set the date  -->
+            <!-- in the eyebrow and the id to the day it ships.                                    -->
             <!-- Banner is a real screenshot of the Climbing now strip with the act map open; its  -->
             <!-- three files ship in the same deploy as this markup (see the post-007 note below). -->
             <article class="news-post" id="news-017" data-news-id="017" data-news-eyebrow="Update · November 27, 2026" data-news-tags="Update,Sync,Overview" aria-labelledby="news-017-title">
@@ -1129,21 +1130,24 @@
                 <p class="news-post-byline">
                   Corey
                   <span class="news-post-byline-sep">&middot;</span>
-                  <span class="news-post-byline-meta">~3 min read</span>
+                  <span class="news-post-byline-meta">~4 min read</span>
                 </p>
               </header>
 
               <div class="news-post-body">
                 <p class="news-lede">
-                  Last time I said I&rsquo;d post here when the extension was in the Chrome Web Store. It is. SpireVault Sync reads your Slay the Spire&nbsp;2 save folder, so finished runs show up without an import, and the run you&rsquo;re on sits at the top of Overview while you play.
+                  Last time I said I&rsquo;d post here when the extension was in the Chrome Web Store. It is, and there&rsquo;s a Safari version too. SpireVault Sync reads your Slay the Spire&nbsp;2 save folder, so finished runs show up without an import, and the run you&rsquo;re on sits at the top of Overview while you play.
                 </p>
 
                 <h4 class="news-post-section">Set it up once</h4>
                 <ul class="news-bullets">
-                  <li><strong>Add it.</strong> <a href="https://chromewebstore.google.com/detail/bddnnhbbkhjchdnnknfndjfmojabgnfh" target="_blank" rel="noopener">SpireVault Sync in the Chrome Web Store</a>. Edge can add it from the same page.</li>
-                  <li><strong>Let it read your saves.</strong> In the extension&rsquo;s details, turn on <strong>Allow access to file URLs</strong>. SpireVaultThe <strong>Auto-sync</strong> button in SpireVault walks you through it.rsquo;s <strong>Auto-sync</strong> card walks you through it.</li>
+                  <li><strong>Chrome and Edge.</strong> Add <a href="https://chromewebstore.google.com/detail/bddnnhbbkhjchdnnknfndjfmojabgnfh" target="_blank" rel="noopener">SpireVault Sync from the Chrome Web Store</a> (Edge can add it from the same page), then turn on <strong>Allow access to file URLs</strong> in its details.</li>
+                  <li><strong>Safari on a Mac.</strong> Download the free <a href="https://github.com/c3rooks/SpireVault/releases/latest" target="_blank" rel="noopener">SpireVault Sync app</a>, open it once and turn on SpireVault Sync in Safari&rsquo;s Settings, Extensions. Then click it in Safari&rsquo;s toolbar and choose <strong>Always Allow on This Website</strong>. It needs Safari 18.4 or later.</li>
                   <li><strong>Open SpireVault.</strong> Your runs load by themselves. From then on, a finished run shows up within about a minute, in every SpireVault tab you have open.</li>
                 </ul>
+                <p>
+                  <strong>Settings</strong> walks you through it. It took Beta&rsquo;s place in the sidebar and opens with <strong>Your runs</strong>: the steps for the browser you&rsquo;re in, each one ticking itself off as you go, and once it&rsquo;s on, when it last synced and how many runs it read. Run Coach lives in Settings now too.
+                </p>
 
                 <h4 class="news-post-section">The run you&rsquo;re on</h4>
                 <p>
@@ -1169,7 +1173,7 @@
 
                 <h4 class="news-post-section">Other browsers</h4>
                 <p>
-                  Safari, Firefox and phones can&rsquo;t run it, so nothing changes there. Press <strong>Refresh</strong> and pick your folder, or sign in with Steam and your runs come from your Steam copy. A Safari version is in the works.
+                  Firefox and phones can&rsquo;t run it, so nothing changes there. Press <strong>Refresh</strong> and pick your folder, or sign in with Steam and your runs come from your Steam copy.
                 </p>
               </div>
             </article>
@@ -2732,6 +2736,6 @@
   })();
   </script>
   <script src="/run-coach.js?v=5" defer></script>
-  <script src="/script.js?v=958" type="module"></script>
+  <script src="/script.js?v=959" type="module"></script>
 </body>
 </html>

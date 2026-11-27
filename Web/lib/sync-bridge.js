@@ -18,9 +18,9 @@ import {
   FROM_PAGE, FROM_EXTENSION, PROTOCOL,
   mergeWithLoaded, updateKnown, parseKnown, readableFiles, isRecordStale,
   isSupportedBrowser, storeFor, statusLine, nextPullAt,
-} from "/lib/sync-bridge-core.js?v=1";
+} from "/lib/sync-bridge-core.js?v=2";
 import { createView } from "/lib/sync-bridge-view.js?v=3";
-import { platformFor, browserName, cardModel, render as renderSettingsCard } from "/lib/sync-settings.js?v=1";
+import { platformFor, browserName, cardModel, render as renderSettingsCard } from "/lib/sync-settings.js?v=2";
 
 export { mergeWithLoaded };
 
@@ -28,7 +28,13 @@ export { mergeWithLoaded };
 
 /** The extension's store pages. With none (a fork, say), setup is offered only
  *  where the extension is already installed or with ?sync=1 (for testing). */
-const STORE_URLS = Object.freeze({ chrome: "https://chromewebstore.google.com/detail/bddnnhbbkhjchdnnknfndjfmojabgnfh", edge: "" });
+const STORE_URLS = Object.freeze({
+  chrome: "https://chromewebstore.google.com/detail/bddnnhbbkhjchdnnknfndjfmojabgnfh",
+  edge: "",
+  // SpireVault Sync for Safari is a Mac app (SafariExtension/); its notarized .dmg goes on the
+  // GitHub release beside the Mac app. Change here if it is hosted anywhere else.
+  safari: "https://github.com/c3rooks/SpireVault/releases/latest",
+});
 
 const STYLESHEET = "/lib/sync-bridge.css?v=4";
 
@@ -76,7 +82,7 @@ const SYNC_EPOCH = 1;
 // ── State ─────────────────────────────────────────────────────────────────
 
 /**
- * phase: "unknown" (not asked yet) · "unsupported" (phone, Safari, Firefox,
+ * phase: "unknown" (not asked yet) · "unsupported" (phone, old Safari, Firefox,
  * desktop app) · "absent" (no extension) · "needs-switch" (file access off) ·
  * "paused" (the player cleared their runs here) · "reading" · "connected" ·
  * "no-folder" · "no-account"
@@ -481,6 +487,12 @@ export function runsStatus({ count }) {
   return statusLine(state, { count });
 }
 
+/** Where this browser gets SpireVault Sync. Edge has no listing of its own: the Chrome Web Store. Safari: the Mac app. */
+function storeUrlFor(nav) {
+  const store = storeFor(nav);
+  return STORE_URLS[store] || (store === "safari" ? "" : STORE_URLS.chrome);
+}
+
 /**
  * Fills the "Your runs" card at the top of Settings for this device and the
  * current state of setup. script.js calls it when Settings draws and again on
@@ -490,12 +502,11 @@ export function runsStatus({ count }) {
 export function renderSettings(root) {
   if (!root) return;
   const nav = typeof navigator === "undefined" ? {} : navigator;
-  const store = storeFor(nav);
   const model = cardModel({
     platform: platformFor(nav, { isDesktopHost: Boolean(deps?.isDesktopHost) }),
     phase: state.phase,
     browser: browserName(nav),
-    storeUrl: STORE_URLS[store] || STORE_URLS.chrome,
+    storeUrl: storeUrlFor(nav),
     lastOkAt: state.lastOkAt,
     runCount: deps ? deps.runCount() : 0,
     profiles: state.profiles || 0,
@@ -566,12 +577,11 @@ export function start(options) {
   setInterval(tick, TICK_MS);
 
   if (options.isDesktopHost || !isSupportedBrowser(navigator)) {
-    // Phones, Safari, Firefox and the desktop apps keep the manual import; they still get the Steam copy pulls.
+    // Phones, older Safari, Firefox and the desktop apps keep the manual import; they still get the Steam copy pulls.
     state.phase = "unsupported";
     return;
   }
-  // Edge has no listing of its own yet: it installs from the Chrome Web Store (Settings says so).
-  const isOffered = Boolean(STORE_URLS[storeFor(navigator)] || STORE_URLS.chrome) || isPreview();
+  const isOffered = Boolean(storeUrlFor(navigator)) || isPreview();
   window.addEventListener("message", onWindowMessage);
   void probe().then((phase) => {
     // With no store listing (a fork, say), players who do not have the extension see nothing new.

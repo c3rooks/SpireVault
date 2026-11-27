@@ -117,3 +117,7 @@ Phones, Safari, Firefox and the desktop apps never see the button. They do get t
   - `onChange` also redraws the card.
 - **The Auto-sync button** takes the widest form that adds no toolbar line: label, then icon, then hidden.
 
+- **Safari 18.4+ on a Mac** runs SpireVault Sync for Safari, a Mac app carrying the extension (`SafariExtension/`, see `docs/sync-extension/safari.md`).
+  - `isSafariDesktop()` in `sync-bridge-core.js` lets the bridge start there, and `storeFor()` answers `"safari"`.
+  - `STORE_URLS.safari` points at the GitHub release that will hold the notarized `.dmg`.
+  - The card's Safari steps are: get the Mac app, then allow it on SpireVault from Safari's toolbar. There is no file switch and no folder field, since the app reads only the game's own folder. Older Safari is told it needs 18.4.

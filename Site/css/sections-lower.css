@@ -213,6 +213,11 @@
 .way-addon strong {
   color: var(--v-text);
 }
+.way-addon-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
 .way-addon p a {
   color: var(--v-text);
   font-weight: 800;

@@ -28,7 +28,8 @@ function check(label, fn) {
 const UA = {
   chromeMac: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36",
   edgeWin: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0",
-  safariMac: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+  safariMac: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Safari/605.1.15",
+  safariOld: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
   firefoxMac: "Mozilla/5.0 (Macintosh; Intel Mac OS X 14.1; rv:133.0) Gecko/20100101 Firefox/133.0",
   iphone: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1",
   android: "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Mobile Safari/537.36",
@@ -42,6 +43,7 @@ check("each device gets its own way in", () => {
   assert.equal(S.platformFor({ userAgent: UA.chromeMac }), "chromium");
   assert.equal(S.platformFor({ userAgent: UA.edgeWin }), "chromium");
   assert.equal(S.platformFor({ userAgent: UA.safariMac }), "safari-mac");
+  assert.equal(S.platformFor({ userAgent: UA.safariOld }), "safari-old", "SpireVault Sync for Safari needs 18.4");
   assert.equal(S.platformFor({ userAgent: UA.firefoxMac }), "firefox");
   assert.equal(S.platformFor({ userAgent: UA.iphone }), "ios");
   assert.equal(S.platformFor({ userAgent: UA.safariMac, maxTouchPoints: 5 }), "ios", "an iPad asks for the desktop site");
@@ -52,6 +54,7 @@ check("each device gets its own way in", () => {
 check("the browser is named the way its player calls it", () => {
   assert.equal(S.browserName({ userAgent: UA.chromeMac }), "Chrome");
   assert.equal(S.browserName({ userAgent: UA.edgeWin }), "Edge");
+  assert.equal(S.browserName({ userAgent: UA.safariMac }), "Safari");
   assert.equal(S.browserName({ userAgent: UA.chromeMac, userAgentData: { brands: [{ brand: "Brave" }, { brand: "Chromium" }] } }), "your browser");
 });
 
@@ -127,10 +130,46 @@ check("connected with the first release of the extension: no switch, it updates 
 
 // ---- everywhere else ---------------------------------------------------------------
 
-check("Safari: the Mac app first, then the switch in Safari", () => {
-  const m = S.cardModel({ platform: "safari-mac", phase: "unsupported" });
-  assert.deepEqual(m.steps.map((s) => s.key), ["app", "enable", "done"]);
-  assert.equal(m.steps[0].action.label, "Download for Mac");
+const MAC_APP = "https://github.com/c3rooks/SpireVault/releases/latest";
+
+check("Safari, not set up: the Mac app first, and how to allow it if it's already there", () => {
+  const m = S.cardModel({ platform: "safari-mac", phase: "absent", storeUrl: MAC_APP });
+  assert.deepEqual(m.steps.map((s) => s.key), ["install", "allow", "done"]);
+  assert.deepEqual(states(m), ["now", "todo", "todo"]);
+  assert.deepEqual(m.steps[0].action, { kind: "link", label: "Get SpireVault Sync for Mac", href: MAC_APP });
+  assert.match(m.steps[0].text, /Already have it\? Click SpireVault Sync in Safari's toolbar/);
+  assert.match(m.steps[1].text, /Always Allow on This Website/);
+  assert.equal(m.steps[1].showSwitch, undefined, "no Chrome switch in Safari");
+});
+
+check("Safari with no download address yet: no dead button", () => {
+  assert.equal(S.cardModel({ platform: "safari-mac", phase: "absent", storeUrl: "" }).steps[0].action, null);
+});
+
+check("Safari, the app can't read the folder: the app says what to fix", () => {
+  const m = S.cardModel({ platform: "safari-mac", phase: "needs-switch" });
+  assert.deepEqual([m.tone, m.chip], ["warn", "Needs a look"]);
+  assert.deepEqual(states(m), ["done", "now", "todo"]);
+  assert.deepEqual(m.steps[1].action, { kind: "open-switch", label: "Open SpireVault Sync" });
+});
+
+check("Safari, no saves yet: no folder to paste (it reads only the game's own folder)", () => {
+  const m = S.cardModel({ platform: "safari-mac", phase: "no-folder", os: "mac" });
+  assert.equal(m.steps[2].folderForm, undefined);
+  assert.match(m.steps[2].text, /no Slay the Spire 2 saves on this Mac yet/);
+});
+
+check("Safari, connected: the same facts as Chrome", () => {
+  const m = S.cardModel({ platform: "safari-mac", phase: "connected", runCount: 735, hasLive: false });
+  assert.equal(m.view, "connected");
+  assert.match(m.lead, /735 runs/);
+  assert.equal(m.details[2].foot, "Comes with the next SpireVault Sync for Mac");
+});
+
+check("older Safari: says it needs 18.4, and offers Refresh", () => {
+  const m = S.cardModel({ platform: "safari-old", phase: "unsupported" });
+  assert.equal(m.chip, "Needs Safari 18.4");
+  assert.deepEqual(m.action, { kind: "refresh", label: "Refresh now" });
 });
 
 check("the desktop apps need nothing", () => {
@@ -154,7 +193,7 @@ check("Firefox: says it can't, what can, and offers Refresh", () => {
 });
 
 check("every card leads with the same title and says one state", () => {
-  for (const platform of ["chromium", "safari-mac", "desktop-app", "ios", "firefox", "other"]) {
+  for (const platform of ["chromium", "safari-mac", "safari-old", "desktop-app", "ios", "firefox", "other"]) {
     const m = S.cardModel({ platform, phase: "absent" });
     assert.equal(m.title, "Your runs, by themselves");
     assert.ok(["ok", "warn", "checking", "off"].includes(m.tone), `${platform}: ${m.tone}`);
