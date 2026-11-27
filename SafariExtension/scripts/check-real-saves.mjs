@@ -38,9 +38,10 @@ try {
   const again = performance.now();
   const second = await syncOnce(deps, { steamId: "", known });
   const secondMs = performance.now() - again;
-  const reads = native.sent.filter((m) => m.op === "read").length;
+  const readMessages = native.sent.filter((m) => m.op === "read-many");
+  const reads = readMessages.reduce((sum, m) => sum + m.paths.length, 0);
   const lists = native.sent.filter((m) => m.op === "list").length;
-  console.log(`first sync: ${taken} runs taken in, ${passes} answer(s), ${Math.round(firstMs)} ms (${lists} listings, ${reads} reads)`);
+  console.log(`first sync: ${taken} runs taken in, ${passes} answer(s), ${Math.round(firstMs)} ms (${native.sent.length} native messages: ${lists} listings, ${reads} files in ${readMessages.length} reads)`);
   console.log(`next check with nothing new: ${second.files.length} files, ${Math.round(secondMs)} ms`);
 } finally {
   native.close();

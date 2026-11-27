@@ -308,6 +308,34 @@ struct EndpointTests {
         #expect(refused["text"] == nil)
     }
 
+    @Test("read-many answers each file in order, refusing the ones that may not be read")
+    func readMany() throws {
+        let reply = endpoint.handle(["v": 1, "op": "read-many", "paths": [
+            disk.history + "/1777000000.run",
+            "/etc/hosts",
+            disk.account + "/profile1/saves/current_run.save",
+            disk.account + "/profile1/saves/progress.save",
+            7,
+        ] as [Any]])
+        #expect(reply["ok"] as? Bool == true)
+        let files = try #require(reply["files"] as? [[String: Any]])
+        #expect(files.count == 5)
+        #expect(files[0]["text"] as? String == #"{"seed":"A"}"#)
+        #expect(files[1]["reason"] as? String == "outside")
+        #expect(files[1]["text"] == nil)
+        #expect(files[2]["text"] as? String == #"{"act":1}"#)
+        #expect(files[3]["reason"] as? String == "not-allowed")
+        #expect(files[4]["reason"] as? String == "bad-request")
+    }
+
+    @Test("read-many refuses an empty list or too many paths")
+    func readManyLimits() {
+        #expect(endpoint.handle(["v": 1, "op": "read-many", "paths": [String]()])["ok"] as? Bool == false)
+        let tooMany = Array(repeating: disk.history + "/1777000000.run", count: NativeEndpoint.maxPathsPerRead + 1)
+        #expect(endpoint.handle(["v": 1, "op": "read-many", "paths": tooMany])["ok"] as? Bool == false)
+        #expect(endpoint.handle(["v": 1, "op": "read-many", "paths": "x"])["ok"] as? Bool == false)
+    }
+
     /// Messages as JSON text, the way they arrive from the background script.
     @Test("rejects anything that is not a known request", arguments: [
         "null",

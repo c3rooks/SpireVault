@@ -82,8 +82,15 @@ async function openSettings() {
   return (await native.openApp()) ? { ok: true } : { ok: false, reason: "failed" };
 }
 
+/** True when the tab shows SpireVault (Safari reports a tab's URL only on sites the extension is allowed on). */
+function isAppTab(tab) {
+  try { return isAllowedOrigin(new URL(tab.url || "").origin, APP_PATTERNS); }
+  catch { return false; }
+}
+
+/** Open SpireVault tabs. Safari does not always filter tabs.query by URL, so every tab is checked here. */
 async function appTabs() {
-  try { return await api.tabs.query({ url: APP_PATTERNS }); }
+  try { return (await api.tabs.query({})).filter(isAppTab); }
   catch { return []; }
 }
 
@@ -106,7 +113,9 @@ async function handlePageRequest(request) {
   if (request.type === "status") return status();
   if (request.type === "open-settings") return openSettings();
   const folder = await native.folderStatus();
-  if (!folder.reachable || folder.state === "denied") return { ok: false, reason: "no-file-access" };
+  // Refused the folder: setup is not done. No answer at all, even after retries: try again later.
+  if (folder.reachable && folder.state === "denied") return { ok: false, reason: "no-file-access" };
+  if (!folder.reachable) return { ok: false, reason: "busy" };
   if (request.type === "set-folder") {
     const result = await setPastedFolder(await deps(), request.path);
     return result.ok ? { ok: true } : result;
@@ -157,8 +166,11 @@ api.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const request = parsePageRequest(message);
     work = request ? handlePageRequest(request) : Promise.resolve({ ok: false, reason: "bad-request" });
   }
-  work.then(sendResponse, () => sendResponse({ ok: false, reason: "failed" }));
-  return true;
+  // Safari has delivered replies either through sendResponse or through a returned promise,
+  // depending on version (Apple Developer Forums 659681, 721761): give both; the first one counts.
+  const reply = work.then((value) => value, () => ({ ok: false, reason: "failed" }));
+  reply.then(sendResponse);
+  return reply;
 });
 
 // ── Keeping open tabs connected ───────────────────────────────────────────
@@ -171,7 +183,7 @@ async function injectIntoOpenTabs() {
   for (const tab of await appTabs()) {
     if (tab.id == null) continue;
     try {
-      await api.scripting.executeScript({ target: { tabId: tab.id }, files: ["content.js"] });
+      await api.scripting.executeScript({ target: { tabId: tab.id }, files: ["safari-shim.js", "content.js"] });
     } catch {
       // Not allowed on that site yet, still loading, or just closed: its own load adds the bridge.
     }

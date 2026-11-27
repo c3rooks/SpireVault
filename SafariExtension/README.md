@@ -21,7 +21,8 @@ SpireVault tab ──postMessage──▶ content.js ──▶ background.js ─
 ```
 
 - The page protocol, `content.js` and everything in `lib/` are the Chrome extension's own files. Xcode copies them into the app as they are (`project.yml`), and the release script checks they are byte-identical. A change there reaches both browsers.
-- `WebExtension/native.js` turns `lib/sync.js`'s `readUrl(file: URL)` calls into native `list` and `read` requests, and writes folder answers in the listing format `lib/listing.js` already parses.
+- `WebExtension/native.js` turns `lib/sync.js`'s `readUrl(file: URL)` calls into native `list` and `read-many` requests (reads asked for together travel together: Safari refuses native messages for a few seconds after about 150 in a row), and writes folder answers in the listing format `lib/listing.js` already parses.
+- `WebExtension/safari-shim.js` runs before `content.js`: Safari's `chrome.runtime.sendMessage` does not hand the reply back as a promise in a content script, `browser.runtime.sendMessage` does. What Safari does differently is written up in the docs.
 - `SaveReader/` holds every rule about what may be read. It is a Swift package with its own tests, used by the extension and by the `savereader` command-line tool the tests drive.
 
 ## What it may read
@@ -76,7 +77,7 @@ Keep `MARKETING_VERSION` in `project.yml` and `version` in `WebExtension/manifes
 | `project.yml` | XcodeGen spec. `make gen` writes `SpireVaultSync.xcodeproj` (not committed). |
 | `App/` | The setup window (SwiftUI): turn it on in Safari, allow it on SpireVault. |
 | `Extension/` | `SafariWebExtensionHandler.swift` (native messages) and the sandbox entitlements. |
-| `WebExtension/` | Safari's own web files: `manifest.json`, `background.js`, `native.js`, `popup.js`. |
+| `WebExtension/` | Safari's own web files: `manifest.json`, `background.js`, `native.js` (reads through the native side, batched), `safari-shim.js` (makes `content.js`'s messages work in Safari), `popup.js`. |
 | `SaveReader/` | The read-only reader and its rules, with tests. |
 | `tests/` | Node tests for the adapter and for `lib/sync.js` through the native side. |
 | `scripts/` | `release.sh`, `release-manifest.sh` (Xcode step), `build-app-icon.mjs`, `check-real-saves.mjs`. |

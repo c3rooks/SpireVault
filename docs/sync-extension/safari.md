@@ -76,9 +76,17 @@ Changes, in order of need:
 
 5. **The `live` request**, when it ships: the Safari background (`SafariExtension/WebExtension/background.js`) needs the same three lines as the Chrome one: import `liveOnce` from `./lib/live.js`, answer `request.type === "live"` with `liveOnce(await deps(), request)` before the sync queue, and add `features: FEATURES` to `status()`. `lib/live.js` and the new `content.js` reach the app by themselves (Xcode copies `../Extension/lib` and `content.js`). The native reader already lists `saves/` and reads `current_run.save` / `current_run_mp.save`; this was run against the real save folder with the in-progress `lib/live.js` (live save found and cleaned, then `same` on the next ask).
 
+## What Safari does differently (found by running it)
+
+Three things only showed up in real Safari (26.2, macOS 26.2). Each is handled on the Safari side, without touching `content.js` or `lib/`:
+
+1. **`chrome.runtime.sendMessage` in a content script does not hand back the reply as a promise.** The page asked, the extension answered, and the page never heard it. `WebExtension/safari-shim.js` runs just before `content.js` and gives it `browser.runtime.sendMessage`, which does. The background also answers both ways (`sendResponse` and a returned promise), since Safari versions have differed on which one arrives.
+2. **Safari refuses native messages for a few seconds after about 150 in quick succession** (`SFErrorDomain error 3` in Safari's log; the native side never sees them). One message per file meant a first sync always ran into it, and the page threw the half-read sync away. `native.js` now sends the reads `lib/sync.js` asks for together (eight at a time) as one `read-many` message, keeps two messages in flight at most, and retries a refused one with waits that outlast the refusal. A first sync of 735 runs is about 125 native messages and took 1.4 s in Safari.
+3. **`tabs.query({ url })` does not find SpireVault tabs**, so after the extension was updated, an open tab kept a dead bridge until reloaded. The background now lists all tabs and filters by origin, and the open page reconnects on its own (seen twice while testing).
+
 ## What was tested, and what was not
 
-See the hand-over report for the latest; at the time of writing:
-
-- **Tested:** SaveReader's rules (37 Swift tests: system files, parent and look-alike folders, links out, `..`, backups, other save files, pipes, oversize files, depth limits, unknown or versionless messages); the Safari adapter and `lib/sync.js` through the real native rules (19 Node tests); the real save folder read-only through the same rules (734 runs in 0.4 s, nothing new in 21 ms); Debug and Release builds; the Release manifest has only `app.spirevault.app`; the release script up to the `.dmg` with an Apple Development signature.
-- **Not yet tested in this session:** the extension running inside Safari (it needs "Allow unsigned extensions", which asks for Corey's password), notarization (needs his Developer ID certificate), a Mac without Xcode, and macOS 13–15.
+- **In Safari 26.2, end to end:** a local SpireVault copy at `http://127.0.0.1:8843` (live v265 with only the Safari browser check opened up) took in all 735 runs from the real save folder through the extension, read-only, signed out, and showed "Synced just now · 735 runs"; the run Corey finished minutes before was included; the next check found nothing new. The open page reconnected by itself after each rebuild of the extension.
+- **Tests:** SaveReader's rules (39 Swift tests: system files, parent and look-alike folders, links out, `..`, backups, other save files, pipes, oversize files, depth limits, `read-many`, unknown or versionless messages); the Safari adapter, its batching and retries, and `lib/sync.js` through the real native rules (24 Node tests); the real save folder through the same rules outside Safari.
+- **Builds:** Debug and Release; the Release manifest has only `app.spirevault.app`; the release script up to a `.dmg` signed with an Apple Development certificate.
+- **Not tested:** notarization and a Developer ID install (needs Corey's Developer ID certificate), the extension on `https://app.spirevault.app` (the live page does not start the bridge in Safari until the page changes above ship), a Mac without Xcode, macOS 13–15, and Safari versions before 26.

@@ -39,6 +39,7 @@
         "https://app.spirevault.app/*"
       ],
       "js": [
+        "safari-shim.js",
         "content.js"
       ],
       "run_at": "document_start"

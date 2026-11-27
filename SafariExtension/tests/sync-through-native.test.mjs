@@ -70,7 +70,7 @@ test("the planted link to a file outside the folder is listed but never read", a
   const result = await syncOnce(await deps(), { steamId: ME, known: {} });
   assert.equal(result.runFiles, 5, "lib/sync.js sees five .run names, link included");
   assert.equal(result.files.some((f) => f.key.endsWith("1777999999.run")), false);
-  const refusedReads = native.sent.filter((m) => m.op === "read" && m.path.endsWith("1777999999.run"));
+  const refusedReads = native.sent.filter((m) => m.op === "read-many" && m.paths.some((p) => p.endsWith("1777999999.run")));
   assert.ok(refusedReads.length > 0, "it was asked for, and the native side refused it");
 });
 
@@ -80,7 +80,7 @@ test("a second sync with the page's record reads no file at all", async () => {
   const before = native.sent.length;
   const second = await syncOnce(await deps(), { steamId: ME, known });
   assert.deepEqual(second.files, []);
-  const reads = native.sent.slice(before).filter((m) => m.op === "read" && !m.path.endsWith("1777999999.run"));
+  const reads = native.sent.slice(before).filter((m) => m.op === "read-many").flatMap((m) => m.paths).filter((p) => !p.endsWith("1777999999.run"));
   assert.deepEqual(reads, []);
 });
 
@@ -101,10 +101,9 @@ test("the run in progress can be listed and read: the reader is not limited to h
 });
 
 test("every request the native side got was inside the game folder", () => {
-  for (const message of native.sent) {
-    if (message.op !== "list" && message.op !== "read") continue;
-    assert.ok(message.path === `${root}/` || message.path.startsWith(`${root}/`), message.path);
-  }
+  const paths = native.sent.flatMap((m) => (m.op === "list" ? [m.path] : m.op === "read-many" ? m.paths : []));
+  assert.ok(paths.length > 0);
+  for (const path of paths) assert.ok(path === `${root}/` || path.startsWith(`${root}/`), path);
 });
 
 test("a folder pasted from elsewhere is refused by the native side", async () => {

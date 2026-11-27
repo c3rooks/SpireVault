@@ -7,6 +7,8 @@ import Foundation
 ///     { v: 1, op: "status" }             → { ok, v, root, state: "ready" | "missing" | "denied" }
 ///     { v: 1, op: "list", path: "/…/" }  → { ok, entries: [{ name, dir, size, mtime }] }
 ///     { v: 1, op: "read", path: "/…" }   → { ok, text }
+///     { v: 1, op: "read-many", paths: ["/…", …] }
+///                                        → { ok, files: [{ ok, text } | { ok: false, reason }] } in the same order
 ///     { v: 1, op: "open-app" }           → { ok }
 ///
 /// A refusal is `{ ok: false, reason }`. The page never reaches this: it can
@@ -15,6 +17,11 @@ import Foundation
 /// checks every path again anyway.
 public struct NativeEndpoint: Sendable {
     public static let protocolVersion = 1
+    /// Files in one "read-many". Safari refuses native messages for a few seconds after about
+    /// 150 in quick succession, so reads travel together (WebExtension/native.js).
+    public static let maxPathsPerRead = 32
+    /// Text in one "read-many" answer; files past it answer "later" and are asked for again.
+    public static let maxBytesPerAnswer = 8 * 1024 * 1024
 
     public let reader: SaveFolderReader
     private let openApp: @Sendable () -> Bool
@@ -55,6 +62,25 @@ public struct NativeEndpoint: Sendable {
             case .failure(let failure):
                 return refuse(failure.rawValue)
             }
+        case "read-many":
+            guard let paths = request["paths"] as? [Any], !paths.isEmpty, paths.count <= Self.maxPathsPerRead else {
+                return refuse("bad-request")
+            }
+            var bytes = 0
+            let files: [[String: Any]] = paths.map { item in
+                guard let path = item as? String, !path.isEmpty, path.utf8.count <= SaveFolderPolicy.maxPathBytes else {
+                    return ["ok": false, "reason": "bad-request"]
+                }
+                guard bytes < Self.maxBytesPerAnswer else { return ["ok": false, "reason": "later"] }
+                switch reader.read(path) {
+                case .success(let text):
+                    bytes += text.utf8.count
+                    return ["ok": true, "text": text]
+                case .failure(let failure):
+                    return ["ok": false, "reason": failure.rawValue]
+                }
+            }
+            return ["ok": true, "files": files]
         case "open-app":
             return openApp() ? ["ok": true] : refuse("failed")
         default:
