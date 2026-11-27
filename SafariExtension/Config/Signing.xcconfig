@@ -1,0 +1,21 @@
+// Signing for builds made on this Mac.
+//
+// The default is ad-hoc ("Sign to Run Locally"): it builds anywhere, and
+// Safari loads it once Settings → Developer → "Allow unsigned extensions" is
+// on (Safari turns that off again when it quits).
+//
+// To sign with your own certificate instead, put these in Config/Local.xcconfig
+// (not committed):
+//
+//   DEVELOPMENT_TEAM = <your 10-character team ID>
+//   CODE_SIGN_IDENTITY = Apple Development
+//
+// Release builds for players are signed by scripts/release.sh with your
+// Developer ID certificate; nothing here changes that.
+
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = -
+DEVELOPMENT_TEAM =
+PROVISIONING_PROFILE_SPECIFIER =
+
+#include? "Local.xcconfig"

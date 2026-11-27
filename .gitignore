@@ -137,3 +137,11 @@ docs/screenshots/mobile-audit/
 # Review captures are local by default; the few that belong in the repo are
 # already tracked (add new ones with `git add -f` on purpose).
 docs/screenshots/
+
+# ───────────────────────────────────────────────────────────────────
+# SpireVault Sync for Safari (SafariExtension/)
+# ───────────────────────────────────────────────────────────────────
+SafariExtension/SpireVaultSync.xcodeproj/
+SafariExtension/App/Info.plist
+SafariExtension/Extension/Info.plist
+SafariExtension/Config/Local.xcconfig
