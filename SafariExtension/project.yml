@@ -1,0 +1,116 @@
+# SpireVault Sync for Safari: a small Mac app that carries the Safari web extension.
+#
+#   make gen      → SpireVaultSync.xcodeproj (generated; not committed)
+#
+# The extension's web files come from two places:
+#   WebExtension/        Safari's own: manifest, background script, native adapter, popup script
+#   ../Extension/        the Chrome extension's: content.js, lib/, popup page, icons (copied as they are)
+# so a change to the page protocol or lib/ reaches both browsers.
+
+name: SpireVaultSync
+options:
+  bundleIdPrefix: com.coreycrooks
+  deploymentTarget:
+    macOS: "13.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+  defaultConfig: Debug
+
+configFiles:
+  Debug: Config/Signing.xcconfig
+  Release: Config/Signing.xcconfig
+
+settings:
+  base:
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    MACOSX_DEPLOYMENT_TARGET: "13.0"
+    SWIFT_VERSION: "5.0"
+    ENABLE_HARDENED_RUNTIME: YES
+    DEAD_CODE_STRIPPING: YES
+    CODE_SIGN_INJECT_BASE_ENTITLEMENTS: YES
+  configs:
+    Release:
+      # No debugger entitlement in anything that ships; notarization refuses it.
+      CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
+
+packages:
+  SaveReader:
+    path: SaveReader
+
+targets:
+  SpireVaultSync:
+    type: application
+    platform: macOS
+    sources:
+      - path: App
+        excludes:
+          - "*.entitlements"
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: SpireVault Sync
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.utilities
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        NSHumanReadableCopyright: "© 2026 Corey Crooks"
+        LSMultipleInstancesProhibited: true
+    settings:
+      base:
+        PRODUCT_NAME: SpireVault Sync
+        PRODUCT_BUNDLE_IDENTIFIER: com.coreycrooks.spirevault.sync
+        CODE_SIGN_ENTITLEMENTS: App/App.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        COMBINE_HIDPI_IMAGES: YES
+        ENABLE_PREVIEWS: YES
+    dependencies:
+      - target: SpireVaultSyncExtension
+        embed: true
+
+  SpireVaultSyncExtension:
+    type: app-extension
+    platform: macOS
+    sources:
+      - path: Extension
+        excludes:
+          - "*.entitlements"
+      - path: WebExtension
+        buildPhase: resources
+      - path: ../Extension/content.js
+        buildPhase: resources
+      - path: ../Extension/popup.html
+        buildPhase: resources
+      - path: ../Extension/popup.css
+        buildPhase: resources
+      - path: ../Extension/lib
+        type: folder
+        buildPhase: resources
+      - path: ../Extension/icons
+        type: folder
+        buildPhase: resources
+    info:
+      path: Extension/Info.plist
+      properties:
+        CFBundleDisplayName: SpireVault Sync
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        NSHumanReadableCopyright: "© 2026 Corey Crooks"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.Safari.web-extension
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SafariWebExtensionHandler
+    settings:
+      base:
+        PRODUCT_NAME: SpireVault Sync Extension
+        PRODUCT_BUNDLE_IDENTIFIER: com.coreycrooks.spirevault.sync.extension
+        CODE_SIGN_ENTITLEMENTS: Extension/Extension.entitlements
+        # The release-manifest step edits the built manifest.json in place.
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+    dependencies:
+      - package: SaveReader
+        product: SaveReader
+    postBuildScripts:
+      - name: Release manifest (only app.spirevault.app)
+        script: '"${SRCROOT}/scripts/release-manifest.sh"'
+        basedOnDependencyAnalysis: false

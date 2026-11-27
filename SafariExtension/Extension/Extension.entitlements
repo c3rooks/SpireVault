@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  The extension runs in the App Sandbox, which lets it see nothing of the
+  player's files except this one folder, read-only:
+
+    ~/Library/Application Support/SlayTheSpire2/
+
+  That is the game's save folder. Reads anywhere else are refused by macOS
+  itself, before SaveReader's own rules (SaveFolderPolicy) are even asked.
+  No network, no other files, no writing.
+-->
+<plist version="1.0">
+<dict>
+	<key>com.apple.security.app-sandbox</key>
+	<true/>
+	<key>com.apple.security.temporary-exception.files.home-relative-path.read-only</key>
+	<array>
+		<string>/Library/Application Support/SlayTheSpire2/</string>
+	</array>
+</dict>
+</plist>
