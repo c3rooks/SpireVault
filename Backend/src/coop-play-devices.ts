@@ -25,16 +25,37 @@ export const MAX_DEVICES = 8;
 const LABEL_MAX = 40;
 const ID_HEX_CHARS = 16;
 
-export type DeviceKind = "webpush";
+/** A browser (Web Push) or the SpireVault iPhone app (Apple push). */
+export type DeviceKind = "webpush" | "apns";
+/** Apple's two push servers: development builds get sandbox tokens. */
+export type ApnsEnv = "sandbox" | "production";
 
 export interface Device {
   readonly id: string;
   readonly kind: DeviceKind;
-  readonly sub: PushSubscriptionRecord;
+  /** A browser's push subscription (kind "webpush"). */
+  readonly sub?: PushSubscriptionRecord;
+  /** The app's device token and which Apple server it belongs to (kind "apns"). */
+  readonly apns?: { readonly token: string; readonly env: ApnsEnv };
   /** "Chrome on Mac", "Safari on iPhone": shown in the Devices list. */
   readonly label: string;
   readonly createdAt: number;
   readonly lastSeenAt: number;
+}
+
+/** An APNs device token: hex, 64 characters today, up to 200 allowed for the future. */
+export function isApnsToken(raw: unknown): raw is string {
+  return typeof raw === "string" && /^[0-9a-f]{64,200}$/i.test(raw);
+}
+
+/** The app's device id: a hash of its token, so registering again refreshes it. */
+export function apnsDeviceIdFor(token: string): Promise<string> {
+  return deviceIdFor(`apns:${token.toLowerCase()}`);
+}
+
+/** "SpireVault app on iPhone" (or iPad); anything else the app sends becomes "iPhone". */
+export function appLabel(model: unknown): string {
+  return `SpireVault app on ${model === "iPad" ? "iPad" : "iPhone"}`;
 }
 
 /** What the browser is shown: never the endpoint or its keys. */

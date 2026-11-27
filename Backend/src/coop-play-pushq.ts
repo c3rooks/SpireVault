@@ -26,7 +26,8 @@
  * (scripts/verify-coop-play.mjs) can drive them without a Durable Object.
  */
 
-import type { PushOutcome, PushSubscriptionRecord } from "./coop-play-push";
+import type { Device } from "./coop-play-devices";
+import type { PushOutcome } from "./coop-play-push";
 
 export type PushKind = "matched" | "ended" | "looking";
 
@@ -49,11 +50,12 @@ export const PUSH_BATCH_SIZE = 40;
 export const PUSH_DRAIN_EVERY_MS = 1_000;
 
 export interface PushBatchDeps {
-  /** The subscription for that device (or, with no device, the player's most recent one). */
-  getSub(sid: string, device?: string): Promise<PushSubscriptionRecord | null | undefined>;
-  /** The push service said the subscription is gone: forget that device. */
-  deleteSub(sid: string, device?: string): Promise<void>;
-  send(sub: PushSubscriptionRecord): Promise<PushOutcome>;
+  /** That device (or, with no device id, the player's most recent one). */
+  getDevice(sid: string, device?: string): Promise<Device | null | undefined>;
+  /** The push service said the device is gone: forget it. */
+  deleteDevice(sid: string, device?: string): Promise<void>;
+  /** One ping to one device: a browser (empty Web Push) or the app (Apple push with its words). */
+  send(device: Device, entry: QueuedPush): Promise<PushOutcome>;
 }
 
 /** A target for enqueuePushes: player, kind, and the device (omitted only by old callers). */
@@ -98,18 +100,19 @@ export function takeBatch(queue: PushQueue, size: number = PUSH_BATCH_SIZE): { b
  */
 export async function sendPushBatch(batch: PushQueue, deps: PushBatchDeps): Promise<PushBatchResult> {
   const result: PushBatchResult = { sent: 0, gone: 0, skipped: 0, failed: 0 };
-  for (const { sid, device } of batch) {
-    const sub = await deps.getSub(sid, device);
-    if (!sub) {
+  for (const entry of batch) {
+    const { sid, device } = entry;
+    const target = await deps.getDevice(sid, device);
+    if (!target) {
       result.skipped++;
       continue;
     }
     try {
-      const outcome = await deps.send(sub);
+      const outcome = await deps.send(target, entry);
       if (outcome === "sent") result.sent++;
       else if (outcome === "gone") {
         result.gone++;
-        await deps.deleteSub(sid, device);
+        await deps.deleteDevice(sid, device);
       } else result.failed++;
     } catch {
       result.failed++;

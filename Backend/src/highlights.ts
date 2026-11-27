@@ -276,6 +276,11 @@ async function writeFeed(env: Env, feed: FeedBlob): Promise<void> {
 
 interface AuthorIndex { ids: string[]; }
 
+/** The ids of every highlight a player has shared (for account deletion). */
+export async function highlightIdsBy(env: Env, sid: string): Promise<string[]> {
+  return (await readAuthorIndex(env, sid)).ids;
+}
+
 async function readAuthorIndex(env: Env, sid: string): Promise<AuthorIndex> {
   const raw = await env.LOBBIES.get(`${AUTHOR_PREFIX}${sid}`);
   if (!raw) return { ids: [] };

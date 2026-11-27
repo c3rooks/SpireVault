@@ -26,6 +26,8 @@ writeFileSync(
   `export * from ${JSON.stringify(join(SRC, "coop-play-core"))};\n` +
     `export * as Push from ${JSON.stringify(join(SRC, "coop-play-push"))};\n` +
     `export * as PushQ from ${JSON.stringify(join(SRC, "coop-play-pushq"))};\n` +
+    `export * as Apns from ${JSON.stringify(join(SRC, "coop-play-apns"))};\n` +
+    `export * as Msg from ${JSON.stringify(join(SRC, "coop-play-messages"))};\n` +
     `export * as Dev from ${JSON.stringify(join(SRC, "coop-play-devices"))};\n`,
 );
 const bundle = join(workDir, "bundle.mjs");
@@ -530,9 +532,9 @@ function pushWorld(sids, goneSids = []) {
   let invocation = 0;
   const perInvocation = [];
   const deps = {
-    getSub: async (sid) => subs.get(sid) ?? null,
-    deleteSub: async (sid) => { subs.delete(sid); deleted.push(sid); },
-    send: async (sub) => {
+    getDevice: async (sid) => (subs.has(sid) ? { kind: "webpush", sub: subs.get(sid) } : null),
+    deleteDevice: async (sid) => { subs.delete(sid); deleted.push(sid); },
+    send: async ({ sub }) => {
       const sid = sub.endpoint.split("/").pop();
       sent.push(sid);
       perInvocation[invocation] = (perInvocation[invocation] ?? 0) + 1;
@@ -608,7 +610,7 @@ await check("a gone subscription is deleted and a missing one costs no request",
 
 await check("one failing push does not stop the rest of its batch", async () => {
   const w = pushWorld(["s1", "s2"]);
-  const deps = { ...w.deps, send: async (sub) => { if (sub.endpoint.endsWith("s1")) throw new Error("network"); return w.deps.send(sub); } };
+  const deps = { ...w.deps, send: async (device) => { if (device.sub.endpoint.endsWith("s1")) throw new Error("network"); return w.deps.send(device); } };
   const out = await P.PushQ.sendPushBatch(P.PushQ.enqueuePushes([], [["s1", "looking"], ["s2", "looking"]]), deps);
   assert.deepEqual(w.sent, ["s2"]);
   assert.deepEqual(out, { sent: 1, gone: 0, skipped: 0, failed: 1 });
@@ -934,14 +936,143 @@ await check("a gone subscription forgets only that device", async () => {
   const sent = [];
   const deleted = [];
   const deps = {
-    getSub: async (sid, d) => subs.get(`${sid}|${d}`) ?? null,
-    deleteSub: async (sid, d) => { subs.delete(`${sid}|${d}`); deleted.push(`${sid}|${d}`); },
-    send: async (s) => { sent.push(s.endpoint); return s.endpoint.endsWith("desk") ? "gone" : "sent"; },
+    getDevice: async (sid, d) => (subs.has(`${sid}|${d}`) ? { kind: "webpush", sub: subs.get(`${sid}|${d}`) } : null),
+    deleteDevice: async (sid, d) => { subs.delete(`${sid}|${d}`); deleted.push(`${sid}|${d}`); },
+    send: async ({ sub: s }) => { sent.push(s.endpoint); return s.endpoint.endsWith("desk") ? "gone" : "sent"; },
   };
   const out = await P.PushQ.sendPushBatch(P.PushQ.enqueuePushes([], [["a", "matched", "desk"], ["a", "matched", "phone"]]), deps);
   assert.deepEqual(out, { sent: 1, gone: 1, skipped: 0, failed: 0 });
   assert.deepEqual(deleted, ["a|desk"]);
   assert.ok(subs.has("a|phone"), "the phone still gets pings");
+});
+
+// ---- The iPhone app: Apple push (APNs) ------------------------------------
+// The app's pings travel through Apple and carry their own words, written
+// from the player's view at send time. Apple speaks only HTTP/2, which a
+// deployed Worker reaches and local wrangler dev does not, so these check
+// everything up to the wire: the words, the device, the request, the
+// signature and how Apple's answers are read.
+
+const TOKEN = "a1b2c3d4".repeat(8);
+
+await check("an app ping for a party names the others and opens the party", () => {
+  const w = world();
+  w.play("a", { push: true });
+  w.advance(2 * MIN);
+  w.play("b");
+  w.play("c");
+  const msg = P.Msg.pingMessage("matched", P.peek(w.state, "a"));
+  assert.equal(msg.title, "Party found!");
+  assert.equal(msg.body, "B and C are ready to climb. Open SpireVault to team up.");
+  assert.match(msg.url, /^\/party\/m0+\d+$/);
+  assert.equal(msg.category, "COOP_MATCHED");
+  assert.equal(msg.urgent, true);
+  const solo = P.Msg.pingMessage("matched", P.peek(w.state, "nobody"));
+  assert.equal(solo.body, "Your co-op party is ready. Open SpireVault to team up.", "no party any more: plain words, no names");
+  assert.equal(solo.url, "/coop");
+});
+
+await check("the app's other pings say the same as the browser's", () => {
+  const ended = P.Msg.pingMessage("ended", undefined);
+  assert.equal(ended.title, "Your co-op search ended");
+  assert.equal(ended.urgent, false);
+  assert.equal(ended.category, "COOP_ENDED");
+  const looking = P.Msg.pingMessage("looking", undefined);
+  assert.equal(looking.title, "Someone's looking for co-op");
+  assert.equal(looking.url, "/coop");
+});
+
+await check("an app device: hex tokens only, its id a hash of the token, and a plain name", async () => {
+  assert.equal(P.Dev.isApnsToken(TOKEN), true);
+  assert.equal(P.Dev.isApnsToken(TOKEN.toUpperCase()), true);
+  for (const bad of ["", "zz".repeat(32), "a1".repeat(10), 42, null, `${TOKEN}/../x`]) {
+    assert.equal(P.Dev.isApnsToken(bad), false, `refuses ${JSON.stringify(bad)}`);
+  }
+  const id = await P.Dev.apnsDeviceIdFor(TOKEN);
+  assert.match(id, /^[0-9a-f]{16}$/);
+  assert.equal(await P.Dev.apnsDeviceIdFor(TOKEN.toUpperCase()), id, "case does not make a second device");
+  assert.notEqual(id, await P.Dev.deviceIdFor(TOKEN), "never the same id as a browser endpoint");
+  assert.equal(P.Dev.appLabel("iPad"), "SpireVault app on iPad");
+  assert.equal(P.Dev.appLabel("<script>"), "SpireVault app on iPhone");
+});
+
+await check("pings for the app stay off until the key, team and private key are all set", () => {
+  assert.equal(P.Apns.apnsConfig({}), null);
+  assert.equal(P.Apns.apnsConfig({ APNS_KEY_ID: "ABC123DEFG", APNS_TEAM_ID: "5656G433NV" }), null, "no private key");
+  assert.equal(P.Apns.apnsConfig({ APNS_KEY_ID: "abc", APNS_TEAM_ID: "5656G433NV", APNS_PRIVATE_KEY: "-----BEGIN PRIVATE KEY-----x" }), null, "a key id is 10 capitals and digits");
+  const cfg = P.Apns.apnsConfig({ APNS_KEY_ID: "ABC123DEFG", APNS_TEAM_ID: "5656G433NV", APNS_PRIVATE_KEY: "-----BEGIN PRIVATE KEY-----\nx\n-----END PRIVATE KEY-----" }); // gitleaks:allow (a fake key for the check)
+  assert.equal(cfg.bundleId, P.Apns.DEFAULT_BUNDLE_ID);
+});
+
+/** A throwaway APNs-style key: P-256 in PKCS#8 PEM, like the .p8 file Apple gives out. */
+async function testKey() {
+  const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  const pkcs8 = new Uint8Array(await crypto.subtle.exportKey("pkcs8", pair.privateKey));
+  const b64 = Buffer.from(pkcs8).toString("base64").replace(/(.{64})/g, "$1\n");
+  return { pem: `-----BEGIN PRIVATE KEY-----\n${b64}\n-----END PRIVATE KEY-----`, publicKey: pair.publicKey };
+}
+const fromB64url = (s) => Buffer.from(s.replace(/-/g, "+").replace(/_/g, "/"), "base64");
+
+await check("the provider token is an ES256 JWT Apple can verify: key id, team, issued-at", async () => {
+  const { pem, publicKey } = await testKey();
+  const cfg = { keyId: "ABC123DEFG", teamId: "5656G433NV", privateKeyPem: pem, bundleId: "com.coreycrooks.spirevault" };
+  const jwt = await P.Apns.signApnsJwt(cfg, 1_800_000_000);
+  const [h, c, s] = jwt.split(".");
+  assert.deepEqual(JSON.parse(fromB64url(h)), { alg: "ES256", kid: "ABC123DEFG" });
+  assert.deepEqual(JSON.parse(fromB64url(c)), { iss: "5656G433NV", iat: 1_800_000_000 });
+  const ok = await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, publicKey, fromB64url(s), new TextEncoder().encode(`${h}.${c}`));
+  assert.equal(ok, true, "the signature checks out with the matching public key");
+});
+
+await check("an app ping goes to the right Apple server with the headers Apple requires", () => {
+  const cfg = { keyId: "ABC123DEFG", teamId: "5656G433NV", privateKeyPem: "", bundleId: "com.coreycrooks.spirevault" };
+  const msg = P.Msg.pingMessage("matched", undefined);
+  const dev = P.Apns.apnsRequest(cfg, { token: TOKEN, env: "sandbox" }, msg, "JWT", 1_800_000_000);
+  assert.equal(dev.url, `https://api.sandbox.push.apple.com/3/device/${TOKEN}`);
+  const prod = P.Apns.apnsRequest(cfg, { token: TOKEN, env: "production" }, P.Msg.pingMessage("looking", undefined), "JWT", 1_800_000_000);
+  assert.equal(prod.url, `https://api.push.apple.com/3/device/${TOKEN}`);
+  assert.deepEqual(dev.init.headers, {
+    authorization: "bearer JWT",
+    "apns-topic": "com.coreycrooks.spirevault",
+    "apns-push-type": "alert",
+    "apns-priority": "10",
+    "apns-expiration": String(1_800_000_000 + 600),
+    "apns-collapse-id": "coop-matched",
+    "content-type": "application/json",
+  });
+  assert.equal(prod.init.headers["apns-priority"], "5", "only a party found is sent at once");
+  const body = JSON.parse(dev.init.body);
+  assert.equal(body.aps.category, "COOP_MATCHED", "the app shows On my way and Pass on this one");
+  assert.equal(body.aps["interruption-level"], "time-sensitive");
+  assert.equal(body.url, "/coop");
+  assert.equal(JSON.parse(prod.init.body).aps["interruption-level"], "active");
+});
+
+await check("Apple's answers: a dead token forgets the device, our own setup errors never do", () => {
+  assert.equal(P.Apns.apnsOutcome(200), "sent");
+  assert.equal(P.Apns.apnsOutcome(410, "Unregistered"), "gone");
+  assert.equal(P.Apns.apnsOutcome(400, "BadDeviceToken"), "gone");
+  assert.equal(P.Apns.apnsOutcome(400, "DeviceTokenNotForTopic"), "gone");
+  assert.equal(P.Apns.apnsOutcome(400, "PayloadTooLarge"), "failed");
+  assert.equal(P.Apns.apnsOutcome(403, "InvalidProviderToken"), "failed", "a bad key is ours to fix, not the player's device");
+  assert.equal(P.Apns.apnsOutcome(429, "TooManyRequests"), "failed");
+  assert.equal(P.Apns.apnsOutcome(500), "failed");
+});
+
+await check("a batch sends browsers and the app side by side, each its own way", async () => {
+  const devices = new Map([
+    ["a|desk", { kind: "webpush", sub: { endpoint: "https://fcm.googleapis.com/fcm/send/desk" } }],
+    ["a|phone", { kind: "apns", apns: { token: TOKEN, env: "production" } }],
+  ]);
+  const seen = [];
+  const deps = {
+    getDevice: async (sid, d) => devices.get(`${sid}|${d}`) ?? null,
+    deleteDevice: async () => {},
+    send: async (device, entry) => { seen.push(`${device.kind}:${entry.kind}`); return "sent"; },
+  };
+  const out = await P.PushQ.sendPushBatch(P.PushQ.enqueuePushes([], [["a", "matched", "desk"], ["a", "matched", "phone"]]), deps);
+  assert.deepEqual(seen, ["webpush:matched", "apns:matched"]);
+  assert.deepEqual(out, { sent: 2, gone: 0, skipped: 0, failed: 0 });
 });
 
 console.log(`coop-play: ${passed} checks passed${process.exitCode ? " (with failures above)" : ""}`);

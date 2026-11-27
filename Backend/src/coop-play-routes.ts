@@ -13,8 +13,9 @@
  *   POST   /coop/play/push         {subscription, looking, branch}: pings on for this device
  *   DELETE /coop/play/push         {endpoint?}: pings off for this device (no endpoint: all devices)
  *   GET    /coop/play/devices      the devices that can ping you
+ *   POST   /coop/play/devices/apns {token, env, model?, looking?, branch?}: the iPhone app turns its pings on
  *   DELETE /coop/play/devices/:id  forget one of them
- *   POST   /coop/play/signout      {endpoint?}: forget this device; leave the line only if none is left
+ *   POST   /coop/play/signout      {endpoint? | device?}: forget this device (a browser by its endpoint, the app by its id); leave the line only if none is left
  */
 
 import type { Env } from "./types";
@@ -22,7 +23,16 @@ import { requireSession } from "./auth";
 import { getSessionProfile } from "./presence";
 import { PLAY_ACTIONS, sanitizeBranch, type PlayAction, type PlayerProfile } from "./coop-play-core";
 import type { CoopPlayDO, PlayCallResult } from "./coop-play-do";
-import { deviceIdFor, deviceLabel, isDeviceId, type Device } from "./coop-play-devices";
+import { apnsConfig } from "./coop-play-apns";
+import {
+  apnsDeviceIdFor,
+  appLabel,
+  deviceIdFor,
+  deviceLabel,
+  isApnsToken,
+  isDeviceId,
+  type Device,
+} from "./coop-play-devices";
 import { isAllowedPushEndpoint, pushConfigured, type PushSubscriptionRecord } from "./coop-play-push";
 
 const DEVICE_PATH = /^\/coop\/play\/devices\/([0-9a-f]+)$/;
@@ -164,6 +174,29 @@ export async function handleCoopPlayRoute(
     }
   }
 
+  // The iPhone app hands over its Apple device token. Development builds get
+  // sandbox tokens, App Store and TestFlight builds production ones.
+  if (method === "POST" && pathname === "/coop/play/devices/apns") {
+    if (!apnsConfig(env)) return json({ ok: false, error: "apns_disabled" }, { status: 503 });
+    const body = await readBody(req);
+    if (!isApnsToken(body.token)) return json({ ok: false, error: "invalid_token" }, { status: 400 });
+    if (body.env !== "sandbox" && body.env !== "production") {
+      return json({ ok: false, error: "invalid_env" }, { status: 400 });
+    }
+    const token = body.token.toLowerCase();
+    const now = Date.now();
+    const device: Device = {
+      id: await apnsDeviceIdFor(token),
+      kind: "apns",
+      apns: { token, env: body.env },
+      label: appLabel(body.model),
+      createdAt: now,
+      lastSeenAt: now,
+    };
+    const result = await play.addDevice(sid, device, body.looking === true, sanitizeBranch(body.branch));
+    return reply(result, { pushOn: true, deviceId: device.id });
+  }
+
   if (method === "GET" && pathname === "/coop/play/devices") {
     return json({ ok: true, devices: await play.listDevices(sid) });
   }
@@ -176,7 +209,10 @@ export async function handleCoopPlayRoute(
   }
 
   if (method === "POST" && pathname === "/coop/play/signout") {
-    const id = await deviceIdFromBody(await readBody(req));
+    const body = await readBody(req);
+    // A browser names itself by its push endpoint; the iPhone app, which
+    // has none, by its device id.
+    const id = (await deviceIdFromBody(body)) ?? (isDeviceId(body.device) ? body.device : null);
     const result = await play.signOut(sid, id);
     return reply(result, { devicesLeft: result.ok ? result.devicesLeft ?? 0 : undefined });
   }

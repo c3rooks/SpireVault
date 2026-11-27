@@ -51,6 +51,7 @@ import {
 import { steamIDForRequest } from "./auth";
 import { checkAndConsume, clientIP, hashID } from "./ratelimit";
 import { handleNotifySignup } from "./notify";
+import { deleteAccount } from "./account";
 import { handleCoopRoute } from "./coop-routes";
 import { handleCoopPlayRoute } from "./coop-play-routes";
 export { CoopPlayDO } from "./coop-play-do";
@@ -463,6 +464,15 @@ async function handle(
           // Best-effort delete; we don't care if KV says the key is gone.
           bg(ctx, env.LOBBIES.delete(`session:${token}`));
         }
+        return json({ ok: true });
+      }
+
+      // Delete everything SpireVault keeps about the caller (account.ts).
+      if (method === "DELETE" && pathname === "/account") {
+        const auth = await requireSession(req, env);
+        if (auth instanceof Response) return auth;
+        await deleteAccount(env, auth.steamID, bearerTokenFromRequest(req) ?? cookieSessionToken(req));
+        await purgePresenceFeedCache();
         return json({ ok: true });
       }
 

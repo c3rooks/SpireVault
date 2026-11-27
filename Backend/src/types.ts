@@ -226,6 +226,18 @@ export interface Env {
   VAPID_PRIVATE_JWK?: string;
 
   /**
+   * Apple push for the SpireVault iPhone app (coop-play-apns.ts). The key is
+   * an APNs auth key (.p8, "-----BEGIN PRIVATE KEY-----" text) made in the
+   * Apple Developer account; the owner sets these with `wrangler secret`.
+   * All three unset → the app's pings are unavailable (browsers unaffected).
+   */
+  APNS_KEY_ID?: string;
+  APNS_TEAM_ID?: string;
+  APNS_PRIVATE_KEY?: string;
+  /** The app's bundle id (the APNs topic). Defaults to com.coreycrooks.spirevault. */
+  APNS_BUNDLE_ID?: string;
+
+  /**
    * The fake always-on "house" rooms are off. Set to "1" (and restore the
    * cron in wrangler.toml) only to bring them back.
    */

@@ -54,6 +54,8 @@ import {
   type Device,
   type DeviceView,
 } from "./coop-play-devices";
+import { sendApns } from "./coop-play-apns";
+import { pingMessage } from "./coop-play-messages";
 import { sendPush, type PushSubscriptionRecord } from "./coop-play-push";
 import {
   enqueuePushes,
@@ -409,12 +411,12 @@ export class CoopPlayDO extends DurableObject<Env> {
 
   private pushDeps(): PushBatchDeps {
     return {
-      getSub: async (sid, device) => {
+      getDevice: async (sid, device) => {
         const list = await this.devices(sid);
         // Entries queued before device lists have no device: the most recent one.
-        return (device ? findDevice(list, device) : list[0])?.sub;
+        return device ? findDevice(list, device) : list[0];
       },
-      deleteSub: async (sid, device) => {
+      deleteDevice: async (sid, device) => {
         const list = await this.devices(sid);
         const gone = device ?? list[0]?.id;
         if (!gone) return;
@@ -427,7 +429,14 @@ export class CoopPlayDO extends DurableObject<Env> {
           await this.ctx.storage.put("state", this.state);
         }
       },
-      send: (sub) => sendPush(this.env, sub),
+      send: (device, entry) => {
+        if (device.kind === "apns" && device.apns) {
+          // The app's ping carries its words, written from the player's view
+          // now (a party may have changed since the ping was queued).
+          return sendApns(this.env, device.apns, pingMessage(entry.kind, peek(this.state, entry.sid)));
+        }
+        return device.sub ? sendPush(this.env, device.sub) : Promise.resolve("gone" as const);
+      },
     };
   }
 }

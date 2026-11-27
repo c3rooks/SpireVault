@@ -544,6 +544,11 @@ export async function putSessionProfile(
 // for a request that only carried a session bearer/cookie. Keeping reads
 // of session-profile rows centralized here makes it easier to evolve the
 // stored shape without combing through call sites.
+/** Forget the persona and avatar kept for a player (account deletion). */
+export async function deleteSessionProfile(env: Env, steamID: string): Promise<void> {
+  await env.LOBBIES.delete(`${SESSION_PROFILE_PREFIX}${steamID}`);
+}
+
 export async function getSessionProfile(env: Env, steamID: string): Promise<SessionProfile | null> {
   const raw = await env.LOBBIES.get(`${SESSION_PROFILE_PREFIX}${steamID}`);
   if (!raw) return null;
