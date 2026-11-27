@@ -164,8 +164,18 @@ check("desktop Chrome, Edge and other Chromium browsers are offered the extensio
   assert.equal(Core.isSupportedBrowser({ userAgent: UA.chromeMac, userAgentData: { mobile: false, brands: [{ brand: "Chromium" }, { brand: "Brave" }] } }), true);
 });
 
-check("Safari, Firefox and phones keep the manual import", () => {
-  assert.equal(Core.isSupportedBrowser({ userAgent: UA.safariMac }), false);
+check("Safari 18.4 or later on a Mac runs SpireVault Sync for Safari", () => {
+  assert.equal(Core.isSupportedBrowser({ userAgent: UA.safariMac }), true);
+  assert.equal(Core.isSafariDesktop({ userAgent: UA.safariMac.replace("Version/19.1", "Version/18.4") }), true);
+  assert.equal(Core.isSafariDesktop({ userAgent: UA.safariMac.replace("Version/19.1", "Version/26.2") }), true);
+  assert.equal(Core.isSafariDesktop({ userAgent: UA.safariMac.replace("Version/19.1", "Version/18.3") }), false, "18.3 cannot load it");
+  assert.equal(Core.isSafariDesktop({ userAgent: UA.safariMac, maxTouchPoints: 5 }), false, "an iPad asking for the desktop site");
+  assert.equal(Core.isSafariDesktop({ userAgent: UA.chromeMac }), false);
+  assert.equal(Core.storeFor({ userAgent: UA.safariMac }), "safari");
+});
+
+check("older Safari, Firefox and phones keep the manual import", () => {
+  assert.equal(Core.isSupportedBrowser({ userAgent: UA.safariMac.replace("Version/19.1", "Version/17.6") }), false);
   assert.equal(Core.isSupportedBrowser({ userAgent: UA.firefox }), false);
   assert.equal(Core.isSupportedBrowser({ userAgent: UA.chromeAndroid }), false);
   assert.equal(Core.isSupportedBrowser({ userAgent: UA.chromeIphone }), false);

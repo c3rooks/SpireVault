@@ -1,6 +1,7 @@
 /* ==========================================================================
-   SpireVault Sync: the "Auto-sync" toolbar button, the setup card (a dialog)
-   and the one-line offer on the import screen (lib/sync-bridge-view.js).
+   SpireVault Sync: the "Auto-sync" toolbar button and the one-line offer on
+   the import screen (lib/sync-bridge-view.js). Both open Settings at "Your
+   runs" (lib/sync-settings.css), where setup itself is done.
 
    Loaded on demand by lib/sync-bridge.js, in both looks, and only in desktop
    Chromium browsers. Structure is shared; each look only re-points the
@@ -62,6 +63,8 @@ html[data-ui="next"] .svs {
 /* ── Toolbar button ─────────────────────────────────────────────────────── */
 
 .svs-toolbar-btn[hidden] { display: none; }
+/* No room on the row for the label: the icon alone (the button keeps its name for screen readers). */
+.svs-toolbar-btn.is-compact > span { display: none; }
 
 /* The extension is in but cannot read yet: a gold dot says "unfinished". */
 .svs-toolbar-btn.is-attention { position: relative; }
@@ -77,145 +80,7 @@ html[data-ui="next"] .svs {
 }
 html[data-ui="next"] .svs-toolbar-btn.is-attention::after { background: var(--v-gold, #d4af37); }
 
-/* ── Setup card ─────────────────────────────────────────────────────────── */
-
-.svs-dialog {
-  width: min(480px, calc(100vw - 32px));
-  max-height: calc(100dvh - 32px);
-  overflow: auto;
-  margin: auto;
-  padding: 28px 28px 22px;
-  border: var(--svs-border) solid var(--svs-line);
-  border-radius: var(--svs-radius);
-  background: var(--svs-card);
-  color: var(--svs-text);
-  font-family: var(--svs-font);
-  box-shadow: var(--svs-shadow);
-}
-
-.svs-dialog::backdrop {
-  background: rgba(6, 4, 10, 0.72);
-}
-
-.svs-dialog[open] {
-  animation: svs-rise var(--svs-dur) var(--svs-ease);
-}
-
-@keyframes svs-rise {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.svs-close {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  width: 44px;
-  height: 44px;
-  border: 0;
-  border-radius: var(--svs-radius-sm);
-  background: transparent;
-  color: var(--svs-text-2);
-  font-size: 24px;
-  line-height: 1;
-  cursor: pointer;
-  transition: color var(--svs-dur) var(--svs-ease);
-}
-.svs-close:hover { color: var(--svs-text); }
-
-.svs-title {
-  margin: 0 40px 6px 0;
-  font-family: var(--svs-font-display);
-  font-size: 24px;
-  font-weight: var(--svs-title-weight);
-  line-height: 1.15;
-  letter-spacing: 0.01em;
-  color: var(--svs-gold);
-}
-
-.svs-lead {
-  margin: 0 0 20px;
-  font-size: 15px;
-  line-height: 1.5;
-  color: var(--svs-text-2);
-}
-
-.svs-steps {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 0;
-}
-
-.svs-step {
-  position: relative;
-  display: grid;
-  grid-template-columns: 32px 1fr;
-  column-gap: 14px;
-  padding-bottom: 18px;
-}
-
-/* The line that ties one step to the next. */
-.svs-step:not(:last-child)::before {
-  content: "";
-  position: absolute;
-  left: 15px;
-  top: 34px;
-  bottom: 2px;
-  width: 2px;
-  background: var(--svs-line-soft);
-}
-.svs-step[data-state="done"]:not(:last-child)::before { background: var(--svs-live); }
-
-.svs-step-mark {
-  width: 32px;
-  height: 32px;
-  display: grid;
-  place-items: center;
-  border: 2px solid var(--svs-line-soft);
-  border-radius: 50%;
-  background: var(--svs-raised);
-  color: var(--svs-text-3);
-  font-size: 14px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.svs-step[data-state="now"] .svs-step-mark {
-  border-color: var(--svs-accent);
-  color: var(--svs-accent-hi);
-}
-
-.svs-step[data-state="done"] .svs-step-mark {
-  border-color: var(--svs-live);
-  background: var(--svs-live);
-  color: var(--svs-on-accent);
-}
-
-.svs-step-body { min-width: 0; padding-top: 5px; }
-
-.svs-step-title {
-  margin: 0 0 2px;
-  font-family: var(--svs-font);
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 22px;
-  color: var(--svs-text);
-}
-
-.svs-step[data-state="todo"] .svs-step-title { color: var(--svs-text-3); }
-
-.svs-step-text {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--svs-text-2);
-}
-.svs-step-text strong { color: var(--svs-text); font-weight: 700; }
-.svs-step[data-state="todo"] .svs-step-text { color: var(--svs-text-3); }
-.svs-step[data-state="todo"] .svs-step-text strong { color: inherit; }
-.svs-step[data-step="sync"][data-state="done"] .svs-step-text { color: var(--svs-text); }
+/* ── Buttons (the import screen's offer) ─────────────────────────────── */
 
 .svs-btn {
   display: inline-flex;
@@ -247,49 +112,9 @@ html[data-ui="next"] .svs-toolbar-btn.is-attention::after { background: var(--v-
   color: var(--svs-text);
 }
 
-.svs-btn:focus-visible,
-.svs-close:focus-visible,
-.svs-input:focus-visible {
+.svs-btn:focus-visible {
   outline: 2px solid var(--svs-gold);
   outline-offset: 2px;
-}
-
-.svs-folder {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 8px;
-  margin-top: 10px;
-}
-.svs-folder[hidden] { display: none; }
-.svs-folder .svs-btn { margin-top: 0; }
-
-.svs-input {
-  min-width: 0;
-  min-height: 44px;
-  padding: 10px 12px;
-  border: var(--svs-border) solid var(--svs-line);
-  border-radius: var(--svs-radius-sm);
-  background: var(--svs-raised);
-  color: var(--svs-text);
-  font: 16px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-}
-.svs-input::placeholder { color: var(--svs-text-3); }
-
-.svs-error {
-  grid-column: 1 / -1;
-  margin: 0;
-  font-size: 13px;
-  color: var(--svs-trouble);
-}
-.svs-error:empty { display: none; }
-
-.svs-foot {
-  margin: 4px 0 0;
-  padding-top: 14px;
-  border-top: 1px solid var(--svs-line-soft);
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--svs-text-3);
 }
 
 /* ── The offer on the import screen ─────────────────────────────────────── */
@@ -321,6 +146,5 @@ html[data-ui="next"] .svs-toolbar-btn.is-attention::after { background: var(--v-
 .svs-nudge .svs-btn { margin-top: 0; }
 
 @media (prefers-reduced-motion: reduce) {
-  .svs-dialog[open] { animation: none; }
-  .svs-btn, .svs-close { transition: none; }
+  .svs-btn { transition: none; }
 }

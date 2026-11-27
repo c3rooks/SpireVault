@@ -785,11 +785,6 @@
   .me-pill.is-here:not(.me-pill-guest) .me-pill-caret {
     color: color-mix(in srgb, var(--v-ink) 72%, var(--v-title));
   }
-  .me-pill-guest.is-here .me-pill-guest-settings {
-    color: var(--v-title);
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
   .me-pill-caret svg {
     transition: transform var(--v-dur-2) var(--v-ease-out);
   }
@@ -853,23 +848,6 @@
     line-height: 1.35;
     text-align: center;
     text-wrap: balance;
-  }
-  .me-pill-guest-settings {
-    display: inline-flex;
-    align-items: center;
-    align-self: center;
-    gap: 6px;
-    padding: 2px 0;
-    border: 0;
-    background: none;
-    color: var(--v-text-2);
-    font-family: var(--v-font-text);
-    font-size: var(--v-text-xs);
-    font-weight: 700;
-    cursor: pointer;
-  }
-  .me-pill-guest-settings:hover {
-    color: var(--v-title);
   }
   .sidebar-status-row {
     display: flex;
@@ -18286,12 +18264,16 @@
     .settings-grid {
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
       grid-template-areas:
+        "sync    sync"
         "look    look"
         "save    prefs"
         "account prefs"
+        "beta    beta"
         "reset   about";
       gap: var(--v-space-5);
     }
+    .settings-card--sync { grid-area: sync; }
+    .settings-card--beta { grid-area: beta; }
     .settings-card.v-appearance { grid-area: look; }
     .settings-card:has([data-action="upload"]) { grid-area: save; }
     .settings-card:has([data-action="settings-sign-in"], [data-action="settings-sign-out"], .settings-account-row) { grid-area: account; }
@@ -18343,6 +18325,77 @@
   .settings-card--danger {
     --tone: var(--v-loss);
     --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5'/%3E%3C/svg%3E");
+  }
+  .settings-card--sync {
+    --tone: var(--v-accent);
+    --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 12a9 9 0 0 1-15.5 6.2M3 12a9 9 0 0 1 15.5-6.2M18.5 2v4h-4M5.5 22v-4h4'/%3E%3C/svg%3E");
+  }
+  .settings-card--sync[data-tone="ok"] { --tone: var(--v-win); }
+  .settings-card--sync[data-tone="warn"] { --tone: var(--v-gold); }
+  .settings-card--sync[data-tone="checking"] { --tone: var(--v-info); }
+  .settings-card-head.sset-head {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+  }
+  .sset-head > .sset-chip {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    align-self: start;
+  }
+  .settings-status-row.sset-details {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .settings-status-cell.sset-detail--toggle {
+    position: relative;
+    padding-right: 76px;
+  }
+  .sset-detail--toggle > .sset-toggle {
+    position: absolute;
+    top: 18px;
+    right: 18px;
+    margin: 0;
+  }
+  @container settings (max-width: 720px) {
+    .settings-card-head.sset-head {
+      grid-template-columns: 40px minmax(0, 1fr);
+    }
+    .sset-head > .sset-chip {
+      grid-column: 2;
+      grid-row: auto;
+      justify-self: start;
+    }
+    .settings-status-row.sset-details {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  .settings-card--beta {
+    --tone: var(--v-title);
+    --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linejoin='round'%3E%3Cpath d='M9 3h6M10 3v6l-5.5 9.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3'/%3E%3C/svg%3E");
+  }
+  .settings-card--beta > .settings-card-head {
+    grid-template-columns: 40px minmax(0, 1fr);
+  }
+  @container settings (min-width: 940px) {
+    .settings-card--beta {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .settings-card--beta > .settings-action-row { margin-top: 0; }
+  }
+  .settings-beta-tag {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 2px 8px;
+    border: var(--v-outline);
+    border-radius: var(--v-radius-pill);
+    background: var(--v-title);
+    color: var(--v-ink);
+    font-family: var(--v-font-text);
+    font-size: 0.6875rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    vertical-align: 0.25em;
   }
   .settings-card--about {
     --tone: var(--v-text-2);

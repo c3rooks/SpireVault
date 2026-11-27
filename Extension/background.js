@@ -6,8 +6,9 @@
 // It keeps no account data, holds no sign-in, runs no remote code and never
 // writes to disk. The rules for what may be read live in lib/paths.js.
 
-import { PROTOCOL, POPUP_TYPES, parsePageRequest, isAllowedOrigin } from "./lib/messages.js";
+import { PROTOCOL, POPUP_TYPES, FEATURES, parsePageRequest, isAllowedOrigin } from "./lib/messages.js";
 import { syncOnce, setPastedFolder, forgetFolders } from "./lib/sync.js";
+import { liveOnce } from "./lib/live.js";
 
 const manifest = chrome.runtime.getManifest();
 /** The SpireVault origins, exactly as the manifest lists them for the bridge. */
@@ -53,7 +54,7 @@ function hasFileAccess() {
 /** What a page is told: that the extension is here, and whether it may read files. */
 async function status() {
   const [fileAccess, platform] = await Promise.all([hasFileAccess(), chrome.runtime.getPlatformInfo()]);
-  return { ok: true, protocol: PROTOCOL, version: manifest.version, fileAccess, os: platform.os };
+  return { ok: true, protocol: PROTOCOL, version: manifest.version, features: FEATURES, fileAccess, os: platform.os };
 }
 
 /** What the popup shows on top of that: the last sync, and the folder it read. */
@@ -100,6 +101,8 @@ async function handlePageRequest(request) {
     return result.ok ? { ok: true } : result;
   }
   if (request.type === "forget-folder") return forgetFolders(await deps());
+  // The run in progress: one small file, read only when it changed. Not queued behind a long sync.
+  if (request.type === "live") return liveOnce(await deps(), request);
   return inLine(async () => {
     const result = await syncOnce(await deps(), request);
     if (!result.ok) return result;

@@ -81,6 +81,8 @@ const REQUIRED_LINKS = Object.freeze([
   "https://github.com/c3rooks/SpireVault#run-coach-beta",
   "https://coreycrooks.com",
   "https://apps.apple.com/us/app/ascension-companion/id6761977581",
+  // SpireVault Sync, from #install and the FAQ.
+  "https://chromewebstore.google.com/detail/bddnnhbbkhjchdnnknfndjfmojabgnfh",
 ]);
 /**
  * Addresses that must redirect, and where to. The last one is the Mac
@@ -93,6 +95,7 @@ const REDIRECTS = Object.freeze([
   ["/coop", "/#coop"],
   ["/github", "https://github.com/c3rooks/SpireVault"],
   ["/assets/The.Vault.dmg", "https://github.com/c3rooks/SpireVault/releases/latest"],
+  ["/safari", "https://github.com/c3rooks/SpireVault/releases/latest/download/SpireVault-Sync.dmg"],
 ]);
 const REQUIRED_IDS = Object.freeze(["main", "features", "showcase", "coop", "trust", "install", "install-web", "install-mac", "install-win", "faq", "runcoach"]);
 const FIRST_SCREEN_BUDGET = Object.freeze({ desktop: 520 * 1024, phone: 400 * 1024 });
@@ -242,7 +245,7 @@ async function checkLinks(browser, baseUrl) {
     for (const want of REQUIRED_LINKS) if (!all.includes(want)) failures.push(`link missing: ${want}`);
     for (const h of hrefs) {
       if (h.target === "_blank" && !/noopener/.test(h.rel)) failures.push(`new-tab link without rel=noopener: ${h.href}`);
-      if (/^https?:/.test(h.href || "") && !/^https:\/\/(github\.com\/c3rooks\/SpireVault|app\.spirevault\.app|coreycrooks\.com|apps\.apple\.com\/us\/app\/ascension-companion)/.test(h.href)) failures.push(`unexpected external link: ${h.href}`);
+      if (/^https?:/.test(h.href || "") && !/^https:\/\/(github\.com\/c3rooks\/SpireVault|app\.spirevault\.app|coreycrooks\.com|apps\.apple\.com\/us\/app\/ascension-companion|chromewebstore\.google\.com\/detail\/bddnnhbbkhjchdnnknfndjfmojabgnfh$)/.test(h.href)) failures.push(`unexpected external link: ${h.href}`);
     }
   } finally {
     await context.close();

@@ -23,7 +23,8 @@ const CLOSE_ANIMATION_MS = 200;
 const BAR_TABS = Object.freeze(["overview", "characters", "runs", "coop"]);
 const SHEET_GROUPS = Object.freeze([
   Object.freeze({ id: "stats", label: "Stats", tabs: Object.freeze(["ascensions", "relics", "cards"]) }),
-  Object.freeze({ id: "community", label: "Community", tabs: Object.freeze(["highlights", "news", "beta"]) }),
+  // Run Coach (data-tab="beta") opens from its card in Settings, the row below.
+  Object.freeze({ id: "community", label: "Community", tabs: Object.freeze(["highlights", "news"]) }),
 ]);
 const SHEET_TABS = Object.freeze([...SHEET_GROUPS.flatMap((group) => group.tabs), "settings"]);
 /** A bar slot is ~60–70px on a phone; "Recent Runs" does not fit. */

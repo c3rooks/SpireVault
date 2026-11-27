@@ -28,15 +28,15 @@
   <link rel="preload" href="/assets/fonts/grenze-gotisch-latin-var-v1.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="/assets/fonts/figtree-latin-var-v1.woff2" as="font" type="font/woff2" crossorigin />
 
-  <link rel="stylesheet" href="/css/tokens.css?v=25" />
-  <link rel="stylesheet" href="/css/base.css?v=25" />
-  <link rel="stylesheet" href="/css/components.css?v=25" />
-  <link rel="stylesheet" href="/css/hero.css?v=25" />
-  <link rel="stylesheet" href="/css/sections.css?v=25" />
-  <link rel="stylesheet" href="/css/sections-lower.css?v=25" />
-  <link rel="stylesheet" href="/css/world-data.css?v=25" />
-  <link rel="stylesheet" href="/css/world.css?v=25" />
-  <script src="/boot.js?v=25"></script>
+  <link rel="stylesheet" href="/css/tokens.css?v=29" />
+  <link rel="stylesheet" href="/css/base.css?v=29" />
+  <link rel="stylesheet" href="/css/components.css?v=29" />
+  <link rel="stylesheet" href="/css/hero.css?v=29" />
+  <link rel="stylesheet" href="/css/sections.css?v=29" />
+  <link rel="stylesheet" href="/css/sections-lower.css?v=29" />
+  <link rel="stylesheet" href="/css/world-data.css?v=29" />
+  <link rel="stylesheet" href="/css/world.css?v=29" />
+  <script src="/boot.js?v=29"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -402,6 +402,15 @@
               <p>Nothing to download. Windows, macOS, Linux, Chromebooks.</p>
             </div>
             <a class="btn btn--primary btn--lg" href="https://app.spirevault.app">Open SpireVault</a>
+            <!-- Ships in the one release: SpireVault Sync 0.2.0 live in the Chrome Web Store, and the
+                 notarized SpireVault Sync for Safari .dmg on the GitHub release (the Safari link). -->
+            <div class="way-addon" id="install-sync">
+              <p><strong>SpireVault Sync</strong> for Chrome, Edge and Safari. Finished runs show up on their own, and the run you're on sits at the top of Overview while you play. It only reads your saves. <a href="/sync-privacy">What it reads</a></p>
+              <div class="way-addon-actions">
+                <a class="btn btn--paper" href="https://chromewebstore.google.com/detail/bddnnhbbkhjchdnnknfndjfmojabgnfh" target="_blank" rel="noopener">Add to Chrome</a>
+                <a class="btn btn--paper" id="install-safari" href="/safari">Get it for Safari</a>
+              </div>
+            </div>
           </article>
           <article class="way" id="install-mac">
             <div class="way-text">
@@ -447,7 +456,7 @@
           </details>
           <details>
             <summary>Is it a mod? Could it get me banned?</summary>
-            <p>No, it's not a mod. It doesn't change the game, inject into the game process, load DLLs or read game memory. It only reads the <code>.run</code> files Slay the Spire 2 writes to your save folder after each run, the same files you could open in a text editor.</p>
+            <p>No, it's not a mod. It doesn't change the game, inject into the game process, load DLLs or read game memory. It only reads the files Slay the Spire 2 writes to your save folder: a <code>.run</code> file after each run and, with SpireVault Sync, the save of the run you're on. They're the same files you could open in a text editor.</p>
           </details>
           <details>
             <summary>Do I need an account?</summary>
@@ -459,7 +468,7 @@
           </details>
           <details>
             <summary>Do new runs show up on their own?</summary>
-            <p>Where the browser lets a page keep reading a folder, SpireVault re-reads yours in the background. In most browsers it can't, so click Refresh and choose the folder again.</p>
+            <p>Yes, with SpireVault Sync, which reads your save folder: <a href="https://chromewebstore.google.com/detail/bddnnhbbkhjchdnnknfndjfmojabgnfh" target="_blank" rel="noopener">an extension for Chrome and Edge</a>, and <a href="/safari">a small free Mac app for Safari</a>. A finished run shows up within about a minute, and the run you're on shows at the top of Overview while you play. In Firefox, click Refresh and choose the folder again. On a phone, sign in with Steam and your runs come from your Steam copy.</p>
           </details>
           <details>
             <summary>Do my runs sync between devices?</summary>
@@ -546,6 +555,6 @@
     </div>
   </footer>
 
-  <script src="/script.js?v=26" defer></script>
+  <script src="/script.js?v=29" defer></script>
 </body>
 </html>

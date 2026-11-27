@@ -127,12 +127,27 @@ export function readableFiles(files) {
 }
 
 /**
- * True in a desktop Chromium browser (Chrome, Edge, Brave, Arc, Opera): the
- * only place the extension can run. Phones, tablets, Safari and Firefox keep
- * the manual import.
+ * Safari on a Mac, 18.4 or later, where SpireVault Sync for Safari runs (a
+ * Mac app carrying the extension; SafariExtension/). An iPad asking for the
+ * desktop site also says "Macintosh"; its touch points give it away.
+ * @param {{ userAgent?: string, maxTouchPoints?: number }} nav
+ */
+export function isSafariDesktop(nav) {
+  const ua = String(nav?.userAgent || "");
+  if (!/Macintosh/.test(ua) || /Chrome\/|Chromium\/|Edg\/|Firefox\/|FxiOS|CriOS/.test(ua)) return false;
+  if (Number(nav?.maxTouchPoints) > 1) return false;
+  const m = /Version\/(\d+)(?:\.(\d+))?.*Safari\//.exec(ua);
+  return Boolean(m) && (Number(m[1]) > 18 || (Number(m[1]) === 18 && Number(m[2] || 0) >= 4));
+}
+
+/**
+ * True where SpireVault Sync runs: a desktop Chromium browser (Chrome, Edge,
+ * Brave, Arc, Opera) or Safari 18.4+ on a Mac. Phones, tablets, older Safari
+ * and Firefox keep the manual import.
  * @param {{ userAgent?: string, userAgentData?: { mobile?: boolean, brands?: Array<{ brand: string }> }, maxTouchPoints?: number }} nav
  */
 export function isSupportedBrowser(nav) {
+  if (isSafariDesktop(nav)) return true;
   const ua = String(nav?.userAgent || "");
   const data = nav?.userAgentData;
   if (data && Array.isArray(data.brands)) {
@@ -144,8 +159,9 @@ export function isSupportedBrowser(nav) {
   return /Chrome\/\d+/.test(ua);
 }
 
-/** "edge" in Microsoft Edge, otherwise "chrome" (Brave, Arc and Opera install from the Chrome store). */
+/** "safari" in Safari on a Mac, "edge" in Microsoft Edge, otherwise "chrome" (Brave, Arc and Opera install from the Chrome store). */
 export function storeFor(nav) {
+  if (isSafariDesktop(nav)) return "safari";
   const brands = nav?.userAgentData?.brands;
   if (Array.isArray(brands) && brands.some((entry) => /Microsoft Edge/i.test(String(entry?.brand)))) return "edge";
   return /\bEdg\//.test(String(nav?.userAgent || "")) ? "edge" : "chrome";

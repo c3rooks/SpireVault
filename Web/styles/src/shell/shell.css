@@ -331,11 +331,6 @@
 .me-pill.is-here:not(.me-pill-guest) .me-pill-caret {
   color: color-mix(in srgb, var(--v-ink) 72%, var(--v-title));
 }
-.me-pill-guest.is-here .me-pill-guest-settings {
-  color: var(--v-title);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
 .me-pill-caret svg {
   transition: transform var(--v-dur-2) var(--v-ease-out);
 }
@@ -400,23 +395,6 @@
   line-height: 1.35;
   text-align: center;
   text-wrap: balance;
-}
-.me-pill-guest-settings {
-  display: inline-flex;
-  align-items: center;
-  align-self: center;
-  gap: 6px;
-  padding: 2px 0;
-  border: 0;
-  background: none;
-  color: var(--v-text-2);
-  font-family: var(--v-font-text);
-  font-size: var(--v-text-xs);
-  font-weight: 700;
-  cursor: pointer;
-}
-.me-pill-guest-settings:hover {
-  color: var(--v-title);
 }
 /* The connection line sits centred under the account card, on the card's
    own centre line. The dot and the words take the state's colour: green

@@ -48,6 +48,8 @@ const TOUR_KEY = "vault.web.overview.tour.v1";
 const LAYOUT_KEY = "vault.web.overview.layout.v1";
 /** Tabs that need a Steam account (STEAM_LOCKED_TABS in Web/script.js). */
 const STEAM_LOCKED_TABS = ["coop", "highlights", "beta"];
+/** Locked tabs with a sidebar row: Run Coach ("beta") opens from its card in Settings. */
+const STEAM_LOCKED_ROWS = ["coop", "highlights"];
 /** A signed-in visitor, as script.js stores one (`open(..., { signedIn: true })`). */
 const TEST_SESSION = Object.freeze({
   steamID: "76561198000000001",
@@ -75,7 +77,7 @@ const BUBBLE_SETTLE_MS = 600;
 const CONTRACT = [
   "#app-shell", "#app-content", "#overview-body", "#overview-sub", "#community-pulse",
   "#h-tooltip", "#me-pill", "#status-dot", "#status-label", "#signout-btn", "#signin-btn-mobile",
-  "#nav-news-count", "#nav-beta-btn", "#nav-runs-count", "#nav-coop-count", "#nav-highlights-count",
+  "#nav-news-count", "#nav-settings-btn", "#nav-runs-count", "#nav-coop-count", "#nav-highlights-count",
   '.head-crest[data-crest="overview"]', '.tab-panel[data-tab="overview"] .companion-slot',
   '.tab-panel[data-tab="overview"] [data-action="upload"]',
   '.tab-panel[data-tab="overview"] [data-action="reload-saves"]',
@@ -955,16 +957,15 @@ async function runBetaSwitch(browser) {
   });
 
   for (const [label, path, target] of [["classic", CLASSIC_PATH, "next"], ["new look", "/", "classic"]]) {
-    await check(`the Beta tab carries the switch and keeps it through re-renders (${label})`, async () => {
-      // Beta is a Steam-only tab: signed out it shows the sign-in screen.
+    await check(`the look switch lives in Settings, not on the Run Coach page (${label})`, async () => {
+      // Settings took Beta's place in the sidebar (2026-11-27). Run Coach's page
+      // (data-tab="beta", Steam-only) is Run Coach alone now.
       const { context, page: p } = await open(browser, path, { signedIn: true });
+      await p.evaluate(() => window.SpireVault.switchTab("settings"));
+      await p.waitForSelector(`#settings-body [data-action="ui-set"][data-ui="${target}"]`);
       await p.evaluate(() => window.SpireVault.switchTab("beta"));
-      const card = `#beta-body [data-ui-beta-card] [data-action="ui-set"][data-ui="${target}"]`;
-      await p.waitForSelector(card);
-      // run-coach.js owns this tab and replaces its markup when its state changes.
-      await p.evaluate(() => window.RunCoach.renderBetaTab());
-      await p.waitForSelector(card);
-      assert.equal(await p.locator("#beta-body [data-ui-beta-card]").count(), 1);
+      await p.waitForSelector("#beta-body .beta-grid");
+      assert.equal(await p.locator('#beta-body [data-action="ui-set"]').count(), 0);
       await context.close();
     });
   }
@@ -1154,13 +1155,13 @@ async function lockState(page, tab) {
  */
 async function runLock(browser) {
   for (const [look, path] of [["classic", CLASSIC_PATH], ["new look", "/?ui=next"]]) {
-    await check(`signed out: Co-op, Highlights and Beta are locked, the rest is open (${look})`, async () => {
+    await check(`signed out: Co-op, Highlights and Run Coach are locked, the rest is open (${look})`, async () => {
       const { context, page: p, errors, requests } = await open(browser, path);
       for (const tab of STEAM_LOCKED_TABS) {
         const state = await lockState(p, tab);
         assert.equal(state.steam, "out", `${tab}: <html data-steam>`);
-        assert.deepEqual(state.lockedRows, STEAM_LOCKED_TABS, `${tab}: rows showing a lock`);
-        assert.deepEqual(state.markedRows, STEAM_LOCKED_TABS, "index.html rows marked data-steam-lock");
+        assert.deepEqual(state.lockedRows, STEAM_LOCKED_ROWS, `${tab}: rows showing a lock`);
+        assert.deepEqual(state.markedRows, STEAM_LOCKED_ROWS, "index.html rows marked data-steam-lock");
         assert.deepEqual(state.markedPanels, STEAM_LOCKED_TABS, "index.html panels marked data-steam-lock");
         assert.equal(state.badgesOnLockedRows, 0, `${tab}: a locked row shows no badge`);
         assert.equal(state.gateShown, true, `${tab}: the sign-in screen shows`);
@@ -1229,7 +1230,7 @@ async function runLock(browser) {
     const { context, page: p, errors } = await open(browser, CLASSIC_PATH, { viewport: PHONE_VIEWPORT });
     for (const tab of STEAM_LOCKED_TABS) {
       const state = await lockState(p, tab);
-      assert.deepEqual(state.lockedRows, STEAM_LOCKED_TABS, `${tab}: chips showing a lock`);
+      assert.deepEqual(state.lockedRows, STEAM_LOCKED_ROWS, `${tab}: chips showing a lock`);
       assert.equal(state.gateShown, true, `${tab}: the sign-in screen shows`);
       assert.ok(state.ctaHeight >= 44, `${tab}: sign-in button height ${state.ctaHeight}px`);
       assert.equal(state.otherChildrenShown, 0, `${tab}: nothing of the tab itself shows`);
@@ -1257,13 +1258,14 @@ async function runLock(browser) {
       )
     );
     assert.equal(tiles.highlights, "lock", "Highlights tile");
-    assert.equal(tiles.beta, "lock", "Beta tile");
+    assert.equal(tiles.beta, undefined, "no Beta tile: Run Coach opens from Settings");
     assert.notEqual(tiles.news, "lock", "News tile stays open");
-    await p.click('[data-mnav-tab="beta"]');
-    const beta = await lockState(p, "beta");
-    assert.equal(beta.gateShown, true, "tapping a locked tile opens its sign-in screen");
-    assert.equal(beta.otherChildrenShown, 0);
-    assert.equal(beta.pageScrollsSideways, false);
+    assert.equal(await p.locator('#v-mnav-sheet [data-mnav-tab="settings"]').count() > 0, true, "Settings is in the sheet");
+    await p.click('[data-mnav-tab="highlights"]');
+    const highlights = await lockState(p, "highlights");
+    assert.equal(highlights.gateShown, true, "tapping a locked tile opens its sign-in screen");
+    assert.equal(highlights.otherChildrenShown, 0);
+    assert.equal(highlights.pageScrollsSideways, false);
     assert.deepEqual(errors, []);
     await context.close();
   });
@@ -2594,7 +2596,8 @@ async function runCoop(browser) {
             assert.ok(m.room.top >= m.head.bottom - 1 && m.room.bottom <= one.top, `${when}: with the room between the heading and the steps`);
           }
           assert.deepEqual(m.spills, [], `${when}: nothing reaches the edge of its step`);
-          assert.ok(m.summary.height >= 44, `${when}: the help line is a 44px target (${Math.round(m.summary.height)}px)`);
+          // Fractional layout can land a 44px box a hair under 44: allow a hundredth.
+          assert.ok(m.summary.height >= 43.99, `${when}: the help line is a 44px target (${m.summary.height}px)`);
           assert.deepEqual(m.smallTargets, [], `${when}: every button is a 44px target`);
           assert.equal(m.sideways, false, `${when}: no sideways scroll`);
         };
@@ -3798,7 +3801,8 @@ async function runDates(browser) {
           const r = document.querySelector('#runs-body [data-action="runs-date-open"]').getBoundingClientRect();
           return { w: r.width, h: r.height };
         });
-        assert.ok(chip.h >= 44, `the Date chip is ${chip.h}px tall`);
+        // Fractional layout can land a 44px box at 43.99997px: allow a hundredth.
+        assert.ok(chip.h >= 43.99, `the Date chip is ${chip.h}px tall`);
         await page.tap('#runs-body [data-action="runs-date-open"]');
         await page.waitForSelector("#v-rcal[open] [data-rcal-day]");
         await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.target?.closest?.("#v-rcal")).map((a) => a.finished)));
