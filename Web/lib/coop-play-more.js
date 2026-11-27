@@ -8,7 +8,7 @@
 // Pure functions: (view model) → HTML string, like coop-play-view.js. Every
 // player's name goes through esc() before it reaches the page.
 
-import { esc, tieLastWords, CLIMBERS, ICON, shareButtonHtml, partySceneHtml, miniClimberHtml } from "/lib/coop-play-view.js?v=10";
+import { esc, tieLastWords, CLIMBERS, ICON, shareButtonHtml, partySceneHtml, miniClimberHtml } from "/lib/coop-play-view.js?v=11";
 import { EMBED } from "/lib/coop-play-share.js?v=5";
 
 /** A climber's name; one the app does not know is "Unknown". */

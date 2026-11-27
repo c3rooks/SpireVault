@@ -284,13 +284,13 @@ function pingAreaHtml(m) {
     <label class="cp-ping">
       <input type="checkbox" class="cp-ping-input" data-cp="ping" ${push.on ? "checked" : ""}>
       <span class="cp-ping-switch" aria-hidden="true"></span>
-      <span class="cp-ping-text">${ICON.bell}<span>Ping me when someone's looking or I'm matched, even with this tab&nbsp;closed</span></span>
+      <span class="cp-ping-text">${ICON.bell}<span>Ping me when someone's looking or I'm matched, even with ${push.native ? "the app&nbsp;closed" : "this tab&nbsp;closed"}</span></span>
     </label>`
     : push.account
       ? `<p class="cp-ping cp-ping--off">${ICON.bell}<span>${esc(tieLastWords("This browser can't show pings, but your other devices will get them."))}</span></p>`
       : `<p class="cp-ping cp-ping--off">${ICON.bell}<span>${esc(tieLastWords(push.reason || "This browser can't ping you, so keep the tab open while you wait."))}</span></p>`;
   if (!push.account) return toggle;
-  return `${toggle}${stayFieldHtml(m.prefs.stay ?? DEFAULT_STAY_MIN)}${devicesHtml(m.devices ?? [], m.thisDevice ?? "", Boolean(m.devicesOpen))}`;
+  return `${toggle}${stayFieldHtml(m.prefs.stay ?? DEFAULT_STAY_MIN)}${devicesHtml(m.devices ?? [], m.thisDevice ?? "", Boolean(m.devicesOpen), push.native ? "phone" : "browser")}`;
 }
 
 function stayFieldHtml(stay) {
@@ -304,15 +304,15 @@ function stayFieldHtml(stay) {
     </div>`;
 }
 
-/** "this browser", "this browser and Safari on iPhone", "3 devices". */
-function devicesSummary(devices, thisDevice) {
-  const names = devices.map((d) => (d.id === thisDevice ? "this browser" : d.label));
+/** "this browser", "this browser and Safari on iPhone", "3 devices" ("this phone" inside the iPhone app). */
+function devicesSummary(devices, thisDevice, here = "browser") {
+  const names = devices.map((d) => (d.id === thisDevice ? `this ${here}` : d.label));
   if (names.length === 1) return names[0];
   if (names.length === 2) return `${names[0]} and ${names[1]}`;
   return `${names.length} devices`;
 }
 
-function devicesHtml(devices, thisDevice, open) {
+function devicesHtml(devices, thisDevice, open, hereWord = "browser") {
   if (devices.length === 0) return "";
   const rows = devices
     .map((d) => {
@@ -321,15 +321,15 @@ function devicesHtml(devices, thisDevice, open) {
         <li class="cp-device">
           <span class="cp-device-who">
             <span class="cp-device-name">${esc(d.label)}</span>
-            ${here ? `<span class="cp-device-here">This browser</span>` : ""}
+            ${here ? `<span class="cp-device-here">This ${hereWord}</span>` : ""}
           </span>
-          <button type="button" class="cp-btn cp-btn--quiet cp-device-remove" data-cp="device-remove" data-device="${esc(d.id)}" aria-label="Stop pings on ${esc(here ? "this browser" : d.label)}">Remove</button>
+          <button type="button" class="cp-btn cp-btn--quiet cp-device-remove" data-cp="device-remove" data-device="${esc(d.id)}" aria-label="Stop pings on ${esc(here ? `this ${hereWord}` : d.label)}">Remove</button>
         </li>`;
     })
     .join("");
   return `
     <details class="cp-help cp-devices"${open ? " open" : ""}>
-      <summary>Pings go to ${esc(devicesSummary(devices, thisDevice))}</summary>
+      <summary>Pings go to ${esc(devicesSummary(devices, thisDevice, hereWord))}</summary>
       <ul class="cp-devices-list">${rows}</ul>
       <p>${esc(tieLastWords("Turn pings on in SpireVault on your phone or another computer and it joins this list."))}</p>
     </details>`;
@@ -359,7 +359,7 @@ export function searchingHtml(m) {
   const pinged = Boolean(t?.push);
   const stay = stayPhrase(Math.round((t?.stayMs ?? DEFAULT_STAY_MIN * 60_000) / 60_000));
   const hint = pinged
-    ? `We'll ping ${m.push.on ? "you" : "your other devices"} the moment someone joins. You can close this tab: we keep looking for ${stay} after you leave it.`
+    ? `We'll ping ${m.push.on ? "you" : "your other devices"} the moment someone joins. You can close ${m.push.native ? "the app" : "this tab"}: we keep looking for ${stay} after you leave it.`
     : "Keep this tab open. You'll hear a chime when someone joins.";
   const others = Math.max(0, (m.view.lookingByBranch?.[t?.branch ?? "stable"] ?? 1) - 1);
   return `

@@ -7,9 +7,9 @@
 // Backend/src/coop-play-core.ts. The server is the source of truth: every
 // action returns the full view, and the card is re-rendered from it.
 
-import * as View from "/lib/coop-play-view.js?v=10";
-import * as More from "/lib/coop-play-more.js?v=7";
-import * as Alerts from "/lib/coop-play-alerts.js?v=4";
+import * as View from "/lib/coop-play-view.js?v=11";
+import * as More from "/lib/coop-play-more.js?v=8";
+import * as Alerts from "/lib/coop-play-alerts.js?v=5";
 import * as Share from "/lib/coop-play-share.js?v=5";
 import { summarizeCoopClimbs } from "/lib/coop-climbs.js?v=2";
 
@@ -668,7 +668,7 @@ export function mountCoopPlay(root, deps) {
   document.body.appendChild(float);
   ctx = { root, float, deps: { ...deps } };
   const support = Alerts.pushSupport();
-  push = { supported: support.supported, on: false, here: false, account: false, reason: support.reason };
+  push = { supported: support.supported, native: Boolean(support.native), on: false, here: false, account: false, reason: support.reason };
   // Is this browser itself subscribed? The server's answer covers every device.
   if (support.supported) {
     void Alerts.pushDeviceId().then((id) => {

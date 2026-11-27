@@ -8,12 +8,16 @@
 //
 // Everything here is feature-detected. The macOS app's WKWebView and the
 // Windows shell have no Notification / Push API; they fall back to the chime
-// and the title flash.
+// and the title flash. The SpireVault iPhone app has no Web Push either, but
+// it pings natively: inside it, pings go through the app (lib/native-app.js).
+
+import { askApp, isNativeApp } from "/lib/native-app.js?v=1";
 
 const SW_URL = "/sw.js";
 
-/** @returns {{ supported: boolean, reason?: string }} */
+/** @returns {{ supported: boolean, native?: boolean, reason?: string }} */
 export function pushSupport() {
+  if (isNativeApp()) return { supported: true, native: true };
   const hasApis =
     typeof window !== "undefined" &&
     "serviceWorker" in navigator &&
@@ -44,6 +48,14 @@ function urlBase64ToUint8Array(base64) {
  * @returns {Promise<{ ok: boolean, message?: string }>}
  */
 export async function enablePush(api, branch) {
+  if (isNativeApp()) {
+    // The app asks iOS for permission, registers with Apple, and hands the
+    // Worker its device token itself.
+    const reply = await askApp("push-enable", { branch, looking: true });
+    return reply?.ok
+      ? { ok: true }
+      : { ok: false, message: reply?.message || "Couldn't turn pings on. Try again in a moment." };
+  }
   if (!pushSupport().supported) return { ok: false, message: pushSupport().reason };
   const config = await api("/coop/play/push/config");
   if (!config.ok || !config.data?.enabled || !config.data?.publicKey) {
@@ -81,6 +93,7 @@ export async function enablePush(api, branch) {
  * @returns {Promise<string | null>}
  */
 export async function pushEndpoint() {
+  if (isNativeApp()) return null; // the app pings through Apple, not Web Push
   try {
     const reg = await navigator.serviceWorker?.getRegistration(SW_URL);
     const sub = await reg?.pushManager.getSubscription();
@@ -97,6 +110,10 @@ export async function pushEndpoint() {
  * @returns {Promise<string>}
  */
 export async function pushDeviceId() {
+  if (isNativeApp()) {
+    const reply = await askApp("push-device");
+    return typeof reply?.deviceId === "string" ? reply.deviceId : "";
+  }
   const endpoint = await pushEndpoint();
   if (!endpoint || !globalThis.crypto?.subtle) return "";
   try {
@@ -113,6 +130,10 @@ export async function pushDeviceId() {
  * @param {(path: string, opts?: object) => Promise<any>} api
  */
 export async function disablePush(api) {
+  if (isNativeApp()) {
+    const reply = await askApp("push-disable");
+    return { ok: Boolean(reply?.ok), pushOn: typeof reply?.pushOn === "boolean" ? reply.pushOn : undefined };
+  }
   let endpoint = null;
   try {
     const reg = await navigator.serviceWorker?.getRegistration(SW_URL);

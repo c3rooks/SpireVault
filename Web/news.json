@@ -1,0 +1,1304 @@
+{
+ "version": 1,
+ "latest": "016",
+ "posts": [
+  {
+   "id": "016",
+   "eyebrow": "Update · November 19, 2026",
+   "title": "Arrange your own Overview, filter your stats, and find runs by date",
+   "readTime": "~4 min read",
+   "tags": [
+    "Update",
+    "Overview",
+    "Stats",
+    "Co-op"
+   ],
+   "banner": {
+    "src": "assets/news/post-016-phone-1440-v1.webp",
+    "width": 0,
+    "height": 0,
+    "alt": "The new SpireVault Overview in Arrange. The Climb calendar widget shows every day climbed this year, with All, Solo and Co-op tabs. Each widget has a grip, size buttons and a remove button, and a bar along the bottom has Add widget, Reset, Clear all and Done."
+   },
+   "blocks": [
+    {
+     "type": "lede",
+     "text": "The Overview is yours to arrange now. Your stats have new filters, Recent Runs has a calendar, and co-op pings reach every device you turn them on for. This post covers everything since November 17, and it all ships today."
+    },
+    {
+     "type": "h",
+     "text": "Make the Overview yours"
+    },
+    {
+     "type": "p",
+     "text": "**Arrange.** In the new look, Overview has an **Arrange** button. Drag a widget to move it and the others slide out of the way. Pick a size, open its settings, or remove it. **Undo** brings a widget back, **Clear all** empties the board, and **Reset** puts the default Overview back. It all works from the keyboard too. Your layout is saved on this device."
+    },
+    {
+     "type": "p",
+     "text": "**Nine new widgets.** **Add widget** opens a gallery, and every preview in it is drawn from your own climbs."
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "roadmap": false,
+     "items": [
+      "**Climb calendar.** Every day you climbed this year, your streaks and your busiest day. Switch between solo and co-⁠op.",
+      "**Solo vs co-op.** Your wins and losses climbing alone against climbing with a party.",
+      "**The gauntlet.** How far your climbs get, act by act, and what ends them: elites, bosses, monsters or quitting.",
+      "**Play clock.** The hours you climb and the hours you win, on a 24-hour dial.",
+      "**Picks that win.** The card picks that lift your win rate above your own average, and the ones that sink it.",
+      "**Relic impact.** The same for relics.",
+      "**Ascension ladder.** The next ascension to clear with each climber, and how many tries it has taken.",
+      "**Stat tile.** One number at a glance: climbs, hours, typical climb, highest win, wins this month or average floor.",
+      "**Since your last visit.** New climbs since you were last here, and this week’s wins and losses."
+     ]
+    },
+    {
+     "type": "p",
+     "text": "**A short tour.** The first time you open the new Overview, six steps point at each part. Tap **Next**, **Back** or **Skip**. **Show me how** in Arrange runs it again. Classic keeps the Overview it has today."
+    },
+    {
+     "type": "h",
+     "text": "Win streaks and filters"
+    },
+    {
+     "type": "p",
+     "text": "A player on Reddit asked for these. They work in both looks and on phones."
+    },
+    {
+     "type": "p",
+     "text": "**Win streaks.** In By character, a climber with two or more wins in a row shows it, like “9 in a row”."
+    },
+    {
+     "type": "p",
+     "text": "**Filter By character.** Pick one ascension level and the cards count only those runs. If your saves hold Blitz or Dread runs from the beta branch, a **Mode** choice appears too: All, Standard, Blitz or Dread."
+    },
+    {
+     "type": "p",
+     "text": "**Filter the spire.** On Ascensions, pick one climber. If you have Blitz runs, you can switch between the Standard and Blitz ladders."
+    },
+    {
+     "type": "p",
+     "text": "**Mode on Recent Runs.** The same Mode choice sits beside Ascension in the Runs filters."
+    },
+    {
+     "type": "h",
+     "text": "Find runs by date"
+    },
+    {
+     "type": "p",
+     "text": "In the new look, the Recent Runs filters have a **Date** chip that opens a small calendar. Days you climbed have a dot, and the dot is green if you won that day. Tap a day to see its runs, or tap a second day for a range. **Today**, **Last 7 days** and **This month** are one tap each and show how many runs they hold. The list gets a heading for each day, and the date works together with the other filters."
+    },
+    {
+     "type": "p",
+     "text": "The date isn’t kept after a reload. A range left on overnight would hide the next day’s runs."
+    },
+    {
+     "type": "h",
+     "text": "Co-⁠op pings on every device"
+    },
+    {
+     "type": "p",
+     "text": "**Every device keeps its pings.** Pings used to live in one browser. Turning them on somewhere new switched the old one off. Now every browser you turn them on in stays on, up to eight, and a match pings all of them. Queue at your desk and find out on your phone. The Co-op card lists where your pings go, with **Remove** beside each."
+    },
+    {
+     "type": "p",
+     "text": "**Step away and keep your place.** With pings on, you choose how long your search keeps going after you leave the page: 30 minutes, 1 hour or 2 hours. It was 10 minutes. When the time runs out, one ping tells you the search ended."
+    },
+    {
+     "type": "p",
+     "text": "**Matched while you were away.** You have five minutes to come back. In Chrome, in Edge and on Android, the **Party found!** ping has two buttons. **On my way** tells your party you’re coming and starts the five minutes again, once. **Pass** gives your seat back right away."
+    },
+    {
+     "type": "p",
+     "text": "**Right now, in the room.** Before a match, a sign in your room shows how many players are looking on your version, how many are in a party, and how many SpireVault players Steam shows in Slay the Spire 2, with their Steam pictures. It leaves you out of the count."
+    },
+    {
+     "type": "h",
+     "text": "Your Steam copy holds the whole run"
+    },
+    {
+     "type": "p",
+     "text": "Until November 18, the copy of your runs saved to your Steam account had no card picks. A phone, or a browser that never read your save folder, showed an empty Cards tab. The copy now carries each run’s card picks, the rooms you visited, abandoned runs, game modes and your party. Open SpireVault once on the computer that reads your saves and the copy fills in."
+    },
+    {
+     "type": "p",
+     "text": "Signed-in tabs also check that copy when you come back to them, and every five minutes while they’re open. Runs read on one device show up on the others without a reload."
+    },
+    {
+     "type": "h",
+     "text": "Smaller things"
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "roadmap": false,
+     "items": [
+      "Resting the mouse on the edge of a stat card in your hand no longer makes it bob.",
+      "In co-op, names stand under the climbers, and the host’s crown floats over the host.",
+      "The player count on spirevault.app no longer says “unavailable” after one missed answer from the server.",
+      "Fixed a server error on the online check-in that fired about once per page load.",
+      "Spelling is American throughout."
+     ]
+    },
+    {
+     "type": "h",
+     "text": "What isn’t done yet"
+    },
+    {
+     "type": "p",
+     "text": "**Refresh is still by hand.** In a browser on a Mac or Windows PC, you still press **Refresh** after a run. Browsers won’t let a web page keep reading the folder STS2 saves to, and I looked for every way around it. The one that works is a small extension for Chrome and Edge that reads new runs by itself. It is built and it works on my Mac. It is not in the Chrome Web Store yet, so there is nothing to install today. I’ll post here when there is."
+    },
+    {
+     "type": "p",
+     "text": "Arrange and the Date calendar are in the new look only. The Mode filters only appear once your saves hold Blitz or Dread runs. And a layout is saved per device, so your phone and your computer each keep their own."
+    },
+    {
+     "type": "p",
+     "text": "If something looks wrong, the report link below comes straight to me. A screenshot and which look you were on is all I need. Keep climbing."
+    },
+    {
+     "type": "signoff",
+     "text": "Corey"
+    }
+   ],
+   "links": [
+    {
+     "text": "Open Overview",
+     "href": "https://app.spirevault.app/"
+    },
+    {
+     "text": "Report an issue",
+     "href": "https://github.com/c3rooks/SpireVault/issues/new"
+    }
+   ]
+  },
+  {
+   "id": "015",
+   "eyebrow": "Update · November 17, 2026",
+   "title": "Everyone gets the new look, your sign-in lasts, and co-⁠op is one button",
+   "readTime": "~5 min read",
+   "tags": [
+    "Update",
+    "New look",
+    "Co-op",
+    "Sign-in"
+   ],
+   "banner": {
+    "src": "assets/news/post-015-phone-1440-v2.webp",
+    "width": 0,
+    "height": 0,
+    "alt": "The new SpireVault Overview. A painted library runs across the top: a row of ten torches with two burning and the rest smoking, a stone tower with its windows lit up to A9, and the Ironclad crouched facing the Architect. Below it, a fanned hand of stat cards."
+   },
+   "blocks": [
+    {
+     "type": "lede",
+     "text": "Everyone now gets the new look, and the classic look is still there. Your runs stay on screen, and your Steam sign-in lasts as long as you keep coming back. And co-op is one **Play** button. This post rolls up everything since the November 13 Fool update, and it all ships today."
+    },
+    {
+     "type": "h",
+     "text": "Everyone gets the new look"
+    },
+    {
+     "type": "p",
+     "text": "**Every tab is redrawn.** Overview leads with a win-rate ring and a hand of six stat cards, characters are banners that open a codex page, Ascensions is a tower, and every run gets a Victory, Defeat or Abandoned stamp. Open one and it draws your path as a map. Same runs, same stats, in the browser and the desktop apps."
+    },
+    {
+     "type": "p",
+     "text": "**Classic is still there.** Tap the palette button beside the logo (in the desktop apps, at the top of the Stats tabs) and choose **Classic** next to **Look**. It’s also in Settings, and on a phone under **More → Look & theme**. One reload, same tab, and it’s saved per device."
+    },
+    {
+     "type": "p",
+     "text": "**A header that keeps score.** A painted tower’s ten windows light up to your highest ascension, with a beacon at A10. Ten torches are your last ten runs: a win burns, a loss stands cold and smoking. Behind your climber and the Architect, one of 12 painted scenes is dealt as you change tabs, from the Hive to the Ossuary, each with its own motion: flickering lights, snow, a crow, lightning. Reduced motion holds it all still."
+    },
+    {
+     "type": "p",
+     "text": "**Themes and a crest.** Press `T` to cycle through eight themes, including Ember Vault, classic’s ember and gold on the new layout. A painted shield, the Spire Crest, replaces the old emblem in the app, in browser tabs and on co-⁠op pings."
+    },
+    {
+     "type": "h",
+     "text": "Your runs and your sign-⁠in stay put"
+    },
+    {
+     "type": "p",
+     "text": "Overview’s toolbar now says how old your runs are, like “Saves read 3d ago · newest run Nov 13”."
+    },
+    {
+     "type": "p",
+     "text": "**Why you still press Refresh.** In a browser on a Mac or Windows PC, SpireVault can’t re-read your save folder by itself. Chrome and Edge won’t keep a lasting link to the folders STS2 saves to, and Safari and Firefox can’t keep one at all. So after a run, press **Refresh** and pick the folder once more. Refresh now says why and copies the save path for you. The Mac and Windows apps read new runs on their own. The “Fresh runs may be on disk” pop-up that nagged Safari and Firefox players is gone."
+    },
+    {
+     "type": "p",
+     "text": "**You stay signed in.** Steam sign-in used to end 30 days after you signed in, even if you came every day. Now each visit renews it for another 30. If the old limit already signed you out, sign in once more. And if a sign-in ever lapses, this device keeps showing your runs instead of an empty guest view. Signing out yourself still clears them."
+    },
+    {
+     "type": "p",
+     "text": "**Three tabs need a sign-in now.** Co-op, Highlights and Beta used to open for guests. Now they need a Steam sign-in. Your stats, runs and News stay open to everyone."
+    },
+    {
+     "type": "p",
+     "text": "**Your Steam copy catches up.** If the server or your connection drops a save of your runs to your Steam account, SpireVault tries again after 30 seconds, 2 minutes and 10 minutes, and when you’re back online or return to the tab, then tells you when it lands. It also picks up runs this device has that the copy was missing."
+    },
+    {
+     "type": "h",
+     "text": "Co-⁠op is one button"
+    },
+    {
+     "type": "p",
+     "text": "The old lobby board is gone. The honest reason: when I checked on November 14, not one account had ever hosted, joined or finished a party through it. Now you pick a climber (or **Any**) and **Stable** or **Beta branch**, and tap **Play**. If someone is already waiting on your version, or a party is gathering on it, you’re in straight away. Otherwise you wait for the next player. A party takes up to four in its first 15 minutes, until the host taps **We’re in**, and the party card walks you through adding each other on Steam."
+    },
+    {
+     "type": "p",
+     "text": "**Bring someone.** **Share to Discord** copies a ready three-line post: who’s waiting, their climbers, the game version, open seats and a link that opens Play on your version. On a phone it opens the share sheet."
+    },
+    {
+     "type": "p",
+     "text": "**Your co-op climbs.** A new panel counts your co-op runs, wins, win rate and best floor from the save files this browser has read, and lists your three latest co-op runs. Saves read before today need one **Refresh** first. The numbers are for the party as a whole, because a save doesn’t say which player was you."
+    },
+    {
+     "type": "p",
+     "text": "**Right now, and pings.** A line under Play shows how many players are looking on **Stable**, on **Beta** and in a party. Turn on pings and your browser tells you when you’re matched, and when someone starts looking (at most once every half hour), even with the tab closed. Your place in line holds for 10 minutes after you close it. On an iPhone, add SpireVault to your Home Screen first. Where pings can’t work, including the Windows app, keep the page open and you’ll hear a chime."
+    },
+    {
+     "type": "p",
+     "text": "What Play keeps:"
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "roadmap": false,
+     "items": [
+      "In line or in a party: your Steam ID, name and avatar, climber, game version and whether you’ve added the others on Steam. A party is cleared within four hours.",
+      "When your party starts its run: one line in your co-op history saying when, and whether you hosted.",
+      "With pings on: your browser’s notification address, until you turn them off.",
+      "Daily totals for me (how many taps, matches and how long people waited), plus which accounts tapped Play that day so each person counts once. Deleted after 90 days."
+     ]
+    },
+    {
+     "type": "h",
+     "text": "Smaller things"
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "roadmap": false,
+     "items": [
+      "Milestone cards come one per import at most, so importing old runs no longer stacks a dozen.",
+      "Browser tabs name the page you’re on, like “Overview · SpireVault”.",
+      "The Fool has art in every character slot, and every new v0.113 card and relic shows its real name and art.",
+      "In the new look, the Relics tab’s top three and each relic’s page use the game’s own 256px icons, and cards open into sharp, larger faces.",
+      "On phones, nothing you tap is smaller than 44px.",
+      "Every **Sign in with Steam** button shows the Steam logo. It was the Windows logo."
+     ]
+    },
+    {
+     "type": "h",
+     "text": "What isn’t done yet"
+    },
+    {
+     "type": "p",
+     "text": "The in-game overlay and older browsers stay on classic, and the standalone pages (Watch, Race, Tournaments, Coach) keep the old look for now. The desktop apps get the crest icon with their next build, and old tab icons and link previews may linger a while."
+    },
+    {
+     "type": "p",
+     "text": "The Mac app’s Co-op tab is still its own who’s-online list; Play is in the browser and the Windows app. Your co-op climbs only counts runs a browser read from your save folder. On a phone, in the Windows app, or anywhere your runs came from your Steam account, it shows an example for now. And a shared link doesn’t hold a seat: Play puts your friend into the oldest party still gathering on that version, which right now is usually yours, as long as it’s still in its first 15 minutes."
+    },
+    {
+     "type": "p",
+     "text": "If something looks wrong, the report link below comes straight to me. A screenshot and which look you were on is all I need. Keep climbing."
+    },
+    {
+     "type": "signoff",
+     "text": "— Corey"
+    }
+   ],
+   "links": [
+    {
+     "text": "Open Co-op",
+     "href": "https://app.spirevault.app/coop"
+    },
+    {
+     "text": "Report an issue",
+     "href": "https://github.com/c3rooks/SpireVault/issues/new"
+    }
+   ]
+  },
+  {
+   "id": "014",
+   "eyebrow": "Game update · November 13, 2026",
+   "title": "The Fool, Blitz and Dread are tracked — and main just caught up to v0.111.0",
+   "readTime": "~3 min read",
+   "tags": [
+    "Game data",
+    "v0.113.0",
+    "v0.111.0",
+    "The Fool"
+   ],
+   "banner": null,
+   "blocks": [
+    {
+     "type": "lede",
+     "text": "Mega Crit shipped their biggest beta patch yet last night — v0.113.0, with the first new character, two new modes and a stack of new events — and in the same breath brought the main branch up to v0.111.0. That’s two game updates at once. Back in August I said the data checks we built were there so SpireVault could catch up within hours when the big one landed. This is the big one."
+    },
+    {
+     "type": "h",
+     "text": "If you play main (most of you)"
+    },
+    {
+     "type": "p",
+     "text": "Your game just picked up everything from the summer betas: Scare is now **Sidestep**, Silent’s poison kit is rebuilt around Outbreak and Haze, the Ancients were rebalanced across the board, the A8–A9 enemies were retuned, and Neow can now offer **Dowsing Rod** and **Neow’s Sacrifice**. SpireVault’s tooltips now describe v0.111.0 — the “beta watch” notes we’d been holding since August became the real text. Where a rework’s exact wording isn’t published, the tooltip steps aside and shows your own numbers instead of guessing."
+    },
+    {
+     "type": "h",
+     "text": "If you’re on the beta (v0.113.0)"
+    },
+    {
+     "type": "p",
+     "text": "**The Fool.** Fool runs import like any other character, and as of November 14 he stands with the other five for everyone: on the Characters tab, in the header’s climber picker (Random can roll him too) and in the Recent Runs filters. Until you’ve played him, his banner says Unplayed and his filter stays grayed out. All 90 of his cards show their real names in your decks and on the Cards tab."
+    },
+    {
+     "type": "p",
+     "text": "**Blitz and Dread.** Both get their own tag in Recent Runs, and neither counts toward your normal Ascension climb. Blitz has its own five levels shared across every character, and Dread turns every modifier on at once, so folding either into your A0–A10 numbers would make them wrong."
+    },
+    {
+     "type": "p",
+     "text": "**New things show their real names.** The relics from the new events — Wuppy, Obsidian Vice, Thumbscrew, Tormentous Collar, Mighty Wings, Bath Towel and Bath Robes — and the new cards — My Shinies, Dingy Dagger, Mighty Weapon and Mighty Shield — are labeled properly in your history. The beta’s balance changes (Expect a Fight, Expertise and Memento Mori reworked; Salvo, Phantom Blades and CHARGE!! trimmed; Speedster buffed; Brilliant Scarf moved to the 6th card; Dowsing Rod down to 4 ? rooms) are tracked, but tooltips stay on main until those changes reach it."
+    },
+    {
+     "type": "h",
+     "text": "The Fool’s cards, in short"
+    },
+    {
+     "type": "p",
+     "text": "He’s an archer and a musician, and his 90 cards pull in a few directions at once."
+    },
+    {
+     "type": "p",
+     "text": "**Arrows.** A lot of his attacks Shoot an Arrow, and an Arrow can stay stuck in the enemy (Impaled). Wrest, Uproot and Recall pull it back out for a bonus; Nail, Ki Hop and Wah Hammer hit harder while it’s in. Aim makes your Shots stronger (Nock, Archery, Brace), Quiver gives you an extra Arrow and Honing makes every Arrow hit harder."
+    },
+    {
+     "type": "p",
+     "text": "**Melodies.** The cards named Wah, Cho and Ki are his song: Wah cards hit, Cho cards block and Ki cards set up your next turn. Coda, Rhythm Strike, Melodic Shot and Harmonic Shield get stronger for every Melody you hold, and Motif, Song Path, Violent Chord and Lost Lute go off each time you gain one."
+    },
+    {
+     "type": "p",
+     "text": "**Stretch.** A second resource his cards build and spend: Yoga, Hidden Roots, Deep Stretch and Bounce give it, Blossom Shot turns damage into it, and Cho Ki gets back what you spent."
+    },
+    {
+     "type": "p",
+     "text": "**Sadness and Joy.** Vitriol, Jest, Rummage and Sorrowful Strike add Sadness to your hand. Anguish, All Is Well, Growth and Ennui pay you for it, and Punch of Joy, Ecstasy and Brighten Up turn it into Joy."
+    },
+    {
+     "type": "p",
+     "text": "**Built for co-op.** Covering Fire gives your allies Block whenever you Shoot, Ensemble makes your allies’ next cards free, Yoga and Enrapture hand out Stretch, and Self Deprecate gives the whole party Joy at the cost of a Sadness for you."
+    },
+    {
+     "type": "p",
+     "text": "**Wild cards.** Mythic Form adds a random Tarot card to your hand every turn, Simpleton plays your cheapest card for you at the end of the turn, and Coda costs 6 but gets cheaper with every Melody."
+    },
+    {
+     "type": "p",
+     "text": "Every card’s exact text, and how often players pick it, is on [Untapped.gg’s Fool page](https://sts2.untapped.gg/en/cards/fool)."
+    },
+    {
+     "type": "h",
+     "text": "What isn’t done yet"
+    },
+    {
+     "type": "p",
+     "text": "Co-op Play offers The Fool only when you pick the Beta branch, since main-branch players can’t pick him in the game. The Mac app’s run coach learns the new card text with the next desktop release; everything else in the desktop app is already updated, because it loads this same page."
+    },
+    {
+     "type": "p",
+     "text": "If you’re playing the Fool and something looks off, the report link below comes straight to me — a screenshot or a `.run` file from a Fool run is the most useful thing anyone can send right now."
+    },
+    {
+     "type": "signoff",
+     "text": "— Corey"
+    }
+   ],
+   "links": [
+    {
+     "text": "Report an issue",
+     "href": "https://github.com/c3rooks/SpireVault/issues/new"
+    }
+   ]
+  },
+  {
+   "id": "012",
+   "eyebrow": "Update · September 2, 2026",
+   "title": "Import once. Come back. Schedule a run.",
+   "readTime": "~2 min read",
+   "tags": [
+    "Update",
+    "Retention",
+    "Saves",
+    "Co-op"
+   ],
+   "banner": null,
+   "blocks": [
+    {
+     "type": "feature",
+     "title": "Co-op works differently now",
+     "text": "Scheduling is gone. In November 2026 Co-op became one Play button, and with pings on you can close the tab for up to 10 minutes while you wait in line. [Read about Play →](#news-015)",
+     "replaced": true
+    },
+    {
+     "type": "lede",
+     "text": "If you’re here from Discord: welcome. The whole product now bends around one promise — **find your save folder once, see your stats in under a minute, and never redo that dance.** Overview stays clean: your numbers live in one place, not four."
+    },
+    {
+     "type": "h",
+     "text": "Your runs stay put"
+    },
+    {
+     "type": "p",
+     "text": "On first visit, click **Find my STS2 saves** (or drag the `SlayTheSpire2` folder onto the page). We parse every `.run` file, pin them in durable browser storage, and — if you’re signed in with Steam — sync a cloud copy. Next time you open the app, your dashboard is already there. If the browser ever drops folder permission, you get a one-click **Resume**, not another full re-⁠pick."
+    },
+    {
+     "type": "h",
+     "text": "Honest numbers"
+    },
+    {
+     "type": "p",
+     "text": "Co-op used to look “busy” with lifetime sign-ups. That lied. You now see who’s actually active this week / online now, plus total climbers signed up. Empty rooms aren’t a failure — they’re why scheduling exists."
+    },
+    {
+     "type": "h",
+     "text": "Schedule co-⁠op when the board is quiet"
+    },
+    {
+     "type": "p",
+     "text": "On the Co-op tab, tap **Tonight** / **Tomorrow eve** / **Saturday**. We match your window against everyone else’s even if nobody’s online in the same five minutes. Matches toast in-app (and OS-notify if you allow it). After a good overlap, hit **Same time next week**."
+    },
+    {
+     "type": "p",
+     "text": "Overview also surfaces what changed since your last visit (only when something’s new) and a one-line “your week” digest. Small stuff. The kind that makes coming back feel like opening a place that remembers you."
+    },
+    {
+     "type": "signoff",
+     "text": "— Corey"
+    }
+   ],
+   "links": [
+    {
+     "text": "Open SpireVault",
+     "href": "https://app.spirevault.app/"
+    },
+    {
+     "text": "Report an issue",
+     "href": "https://github.com/c3rooks/SpireVault/issues/new"
+    }
+   ]
+  },
+  {
+   "id": "011",
+   "eyebrow": "Release · August 23, 2026",
+   "title": "The big one: schedule your co-op, trust every tooltip — and thank you",
+   "readTime": "~4 min read",
+   "tags": [
+    "Release",
+    "Co-op",
+    "Thank you"
+   ],
+   "banner": {
+    "src": "assets/news/post-011-banner-1x.webp",
+    "width": 0,
+    "height": 0,
+    "alt": "Painted still-life of an antique desk in an ember-lit vault library: a massive open ledger glowing golden, neat stacks of parchment cards, a brass orrery clock, a teal hourglass and a candle. Through the tall arched window behind the desk, a colossal dark spire rises into a violet-and-ember dusk sky full of drifting sparks."
+   },
+   "blocks": [
+    {
+     "type": "feature",
+     "title": "Co-op works differently now",
+     "text": "“When are you free?” is gone. In November 2026 Co-op became one Play button, and with pings on you can close the tab for up to 10 minutes while you wait in line. [Read about Play →](#news-015)",
+     "replaced": true
+    },
+    {
+     "type": "lede",
+     "text": "Today's release is the biggest one since launch, and before anything else: **thank you.** There are 84 of you now, and some of you open this thing every single day — I see the same names come back morning after morning, and honestly that's the whole reason this update exists. Everything below was built for the people who kept showing up."
+    },
+    {
+     "type": "h",
+     "text": "Where the game stands"
+    },
+    {
+     "type": "p",
+     "text": "Quick map before the features: the main branch — what most of you play — is still **v0.107.1 “Major Update #2”** from June. We read Mega Crit's **v0.108.0 through v0.111.0** beta patch notes in full; all of it lives on the optional beta branch only, and Mega Crit says v0.111.0 is the last one for a while because something big is coming. SpireVault's tooltips describe the main branch, with beta changes tracked on a watchlist so nothing sneaks into your tooltips before it actually ships to you. The short version of what's brewing in beta: Silent's poison kit got rebuilt (Scare is now Sidestep, Outbreak became a Rare skill that triggers poison immediately, Haze costs 2 and adds Weak), the Ancients got rebalanced across the board (Seal of Gold, Fur Coat, Signet Ring, Diamond Diadem, Toy Box), and Ascension 8–9 enemies got meaner. Run history renders both Scare *and* Sidestep, all sixteen beta multiplayer cards, and the Dowsing quest chain — whichever branch you're on."
+    },
+    {
+     "type": "h",
+     "text": "Schedule your co-op — nobody has to be online at the same time anymore"
+    },
+    {
+     "type": "p",
+     "text": "The oldest problem with the Co-op tab: two people who both wanted the same run would visit twenty minutes apart, each see an empty board, and each conclude nobody was here. The fix is the new **“When are you free?”** panel at the top of Co-op. One tap on “Tonight” or “Saturday” (or pick exact times) saves your window *on the server* — close the tab, shut the laptop, doesn't matter. When someone else's window overlaps yours by at least half an hour, with a compatible goal and ascension range, you both see the match: who, when, and how much overlap. Windows only match when there's genuinely time to play — a ten-minute sliver won't ping anyone."
+    },
+    {
+     "type": "h",
+     "text": "If the app shows you a game fact, it's the real one"
+    },
+    {
+     "type": "p",
+     "text": "Beyond reading the patch notes, we re-verified **every card and relic tooltip in the app against the game's own data**. Relic tooltips went from ~32 to **159**, every one with the exact in-game effect and the correct STS2 rarity tiers (including *Ancient* — fun fact, STS2 has no “boss” relics). The AI coach's card glossary grew from 72 to **279 sourced cards**, with full Regent and Necrobinder coverage for the first time. And we evicted some long-hiding ghosts: tooltips that still described *Slay the Spire 1*. If you ever hovered Snecko Eye and wondered why it mentioned random costs — that was the old game. It doesn't anymore."
+    },
+    {
+     "type": "p",
+     "text": "And this isn't a one-time cleanup: an automated check now cross-references every data source on every single deploy, so a stale tooltip literally cannot ship again."
+    },
+    {
+     "type": "h",
+     "text": "Faster for the people who come back (that's you)"
+    },
+    {
+     "type": "p",
+     "text": "Returning visitors were re-downloading about 1.5 MB of JavaScript on every single load because of an over-cautious caching rule from an old incident. Fixed properly: code is now cached for a year and updates are delivered by version-stamped URLs, so repeat visits are dramatically lighter and a deploy still reaches you instantly. The Mac app also went to **0.10.0** with all of the above baked in — grab it from the site's download button if you're on the desktop."
+    },
+    {
+     "type": "h",
+     "text": "What's coming"
+    },
+    {
+     "type": "p",
+     "text": "Mega Crit said v0.111.0 is the last beta patch for a while because something big is coming — their words, a large content update. The data ledger and deploy guard we built this cycle exist precisely so that when it lands, SpireVault syncs in hours, not weeks. Next on the co-op side: making schedule matches reach you even when the tab is closed, and letting a match turn into a lobby in one click. And yes — Aeonglass still needs her portrait in the boss diorama; art is the one thing a data pipeline can't verify into existence."
+    },
+    {
+     "type": "p",
+     "text": "If anything looks off — a tooltip, a number, a match that should have fired — the report link below goes straight to me. To the daily crew: you know who you are. Keep climbing."
+    },
+    {
+     "type": "signoff",
+     "text": "— Corey"
+    }
+   ],
+   "links": [
+    {
+     "text": "Get the Mac app (0.10.0)",
+     "href": "https://github.com/c3rooks/SpireVault/releases/tag/v0.10.0"
+    },
+    {
+     "text": "Report an issue",
+     "href": "https://github.com/c3rooks/SpireVault/issues/new"
+    }
+   ]
+  },
+  {
+   "id": "009",
+   "eyebrow": "Update · July 23, 2026",
+   "title": "New banner art, saves you never re-import, and a beta-⁠patch data pass",
+   "readTime": "~3 min read",
+   "tags": [
+    "Update",
+    "UI",
+    "Saves",
+    "Game data"
+   ],
+   "banner": null,
+   "blocks": [
+    {
+     "type": "lede",
+     "text": "A little of everything today: the five stats-tab banners got fully re-rendered art, your imported runs are now pinned so the browser can never quietly evict them, and we did a full read-through of Mega Crit's June and July newsletters plus the v0.108.0 and v0.109.0 beta patch notes to make sure everything in the app matches the game. There are 73 of you climbing with us around the world now — thank you. This one's for you."
+    },
+    {
+     "type": "h",
+     "text": "New scene art on every stats tab"
+    },
+    {
+     "type": "p",
+     "text": "Overview, Characters, Ascensions, Top Relics, and Cards each carry a brand-new 3D-rendered backdrop — the ember-lit gate hall on Overview, five class-colored alcoves on Characters, a staircase climbing into light on Ascensions, a relic vault on Top Relics, and a scriptorium with floating cards on Cards. Your climber and the boss still stand in the scene the way they always have; the stage behind them just got a serious upgrade, plus a slow ember-light pulse so the whole banner breathes. (It respects your reduced-motion setting.)"
+    },
+    {
+     "type": "h",
+     "text": "Import once. Actually once."
+    },
+    {
+     "type": "p",
+     "text": "Your runs have always been cached in the browser after an import, but browsers treat that storage as *best-effort* — under disk pressure (or Safari's seven-day rule) they're allowed to silently throw it away, which is how \"why is it asking me to re-upload?\" happens. As of today, the moment real run data lands we ask the browser to mark this site's storage **durable**, which takes eviction off the table. Signed-in users were already double-covered by cloud sync; now guests are covered too. Import once, and your history is here every time you come back — on this device, forever."
+    },
+    {
+     "type": "h",
+     "text": "The beta-⁠patch data pass"
+    },
+    {
+     "type": "p",
+     "text": "Mega Crit shipped two beta patches since Major Update #2: **v0.108.0** (July 3) and **v0.109.0** (July 17). Neither is on the main branch yet, so nothing changes for most of you — but if you play beta, your save can already contain content the app had never heard of. Now it has: we added display names for all sixteen new multiplayer cards (Midnight, Blade Symphony, The Ball, Tutor, and friends) plus the Dowsing quest chain, and hand-written tooltips for the two new Neow relics — **Dowsing Rod** and **Neow's Sacrifice** — using Mega Crit's exact wording from the patch notes. Balance changes that only exist on beta (the Diamond Diadem rework, the History Course nerf, Demon Form's buff) are tracked but deliberately *not* applied to our tooltips until they land on main, so the app never shows you numbers your own game doesn't have."
+    },
+    {
+     "type": "p",
+     "text": "And from the July Neowsletter: the giant floating hourglass that replaced Doormaker is officially here to stay — Mega Crit's animator did a whole write-up on bringing Aeonglass to life (the goo in the hourglass runs on the Living Smog's smoke shader, which is a delightful detail). Old runs that fought Doormaker keep their boss icon in your history, in the game and in the app."
+    },
+    {
+     "type": "signoff",
+     "text": "— Corey"
+    }
+   ],
+   "links": [
+    {
+     "text": "Mega Crit's news hub",
+     "href": "https://store.steampowered.com/news/app/2868840"
+    },
+    {
+     "text": "Report an issue",
+     "href": "https://github.com/c3rooks/SpireVault/issues/new"
+    }
+   ]
+  },
+  {
+   "id": "008",
+   "eyebrow": "Patch · June 19, 2026",
+   "title": "STS2 v0.107.1 “Major Update #2” is supported — Aeonglass hits the main branch",
+   "readTime": "~2 min read",
+   "tags": [
+    "Patch",
+    "Game data",
+    "v0.107.1"
+   ],
+   "banner": null,
+   "blocks": [
+    {
+     "type": "lede",
+     "text": "Mega Crit shipped Major Update #2 to the **main branch** on June 18–19 — the update that carries everything from the last two months of beta patches (v0.105.0 through v0.107.0) to every player, not just beta testers. Runs from the new build already show up correctly in SpireVault; this post is the \"what changed and what we already had covered\" rundown."
+    },
+    {
+     "type": "h",
+     "text": "What was already covered"
+    },
+    {
+     "type": "feature",
+     "title": "Aeonglass, the three new Neow relics, and the Bestiary",
+     "text": "We added label support for **Aeonglass** (the Act 3 boss replacing Doormaker) and the three new Neow relics — **Kaleidoscope**, **Fishing Rod**, **Silken Tress** — back when these were beta-only content in v0.105.0. As of this patch they're live for every player, so \"Killed by Aeonglass\" and Neow-relic tooltips should just work on your very first post-patch run. No action needed on our end.",
+     "replaced": false
+    },
+    {
+     "type": "h",
+     "text": "What we fixed for this patch"
+    },
+    {
+     "type": "feature",
+     "title": "Silken Tress picked up a downside — our tooltip now says so",
+     "text": "Between the May beta and this main-branch patch, Mega Crit swapped downsides between two Neow relics: **Neow's Scroll Boxes** lost its \"lose all gold\" clause (that's the buff in the official notes), and **Silken Tress** picked it up instead. Our Silken Tress tooltip was still showing the old, downside-free May text. It now reads \"Enchant all cards in the first card reward with Glam. Upon pickup, lose all gold.\" — matching what v0.107.1 actually shows you in-⁠game.",
+     "replaced": false
+    },
+    {
+     "type": "feature",
+     "title": "Aeonglass got its own boss-taunt lines",
+     "text": "The other main-branch bosses each have a handful of flavor lines that show up around the app; Aeonglass was missing from that list since it only existed on beta before now. It has lines of its own today.",
+     "replaced": false
+    },
+    {
+     "type": "h",
+     "text": "What's still on the list"
+    },
+    {
+     "type": "p",
+     "text": "v0.107.1 is a big patch — RNG rework (the PRNG is now xoshiro256**, fixing a real correlation bug between your run seed and things like Neow's Bones curses), official Steam Workshop support, and dozens of card and relic balance changes across every class. None of that changes how SpireVault reads your save file, and we don't have hand-written tooltips for every rebalanced relic yet (Neow's Scroll Boxes, Booming Conch, Nutritious Soup, Seal of Gold, Pael's Eye, and The Boot all changed this patch). Those relics still show up correctly in your run history and Top Relics tab — they just fall back to your personal stats instead of a hand-written blurb until we source the exact in-game text. If you spot one and want to send us the tooltip, a screenshot + one-line GitHub issue closes it out."
+    },
+    {
+     "type": "signoff",
+     "text": "— Corey"
+    }
+   ],
+   "links": [
+    {
+     "text": "Mega Crit's patch notes",
+     "href": "https://store.steampowered.com/news/app/2868840/view/710026912607505280"
+    },
+    {
+     "text": "Report a missing tooltip",
+     "href": "https://github.com/c3rooks/SpireVault/issues/new"
+    }
+   ]
+  },
+  {
+   "id": "007",
+   "eyebrow": "Update · May 26, 2026",
+   "title": "The Co-op Lobby is the default now — and it does eight things Discord can’t",
+   "readTime": "~8 min read",
+   "tags": [
+    "Update",
+    "Co-op",
+    "Beta",
+    "Reputation"
+   ],
+   "banner": {
+    "src": "assets/news/post-007-banner-1x.webp",
+    "width": 0,
+    "height": 0,
+    "alt": "Painted illustration of a glowing campfire on a high stone outpost, with four hooded travelers seated around it. In the foreground a wooden notice board pinned with parchment scraps that read like handwritten lobby listings, and a small brass hourglass on a stand beside it. Behind, a vast dark spire rises against a violet-and-ember dusk sky."
+   },
+   "blocks": [
+    {
+     "type": "feature",
+     "title": "Co-op works differently now",
+     "text": "The lobby is gone. Nobody used it, so in November 2026 Co-op became one Play button: tap it and you join a party already gathering, or the next player who taps it. [Read about Play →](#news-015)",
+     "replaced": true
+    },
+    {
+     "type": "lede",
+     "text": "Open the Co-op tab today and you’ll land on the new lobby surface instead of the live roster. Same Steam OpenID sign-in, same friend-gated invite at the end — the middle is what changed. The big bet: a co-op tool earns its real estate by doing things the Slay the Spire 2 Discord *can’t* do, not by being a prettier version of the same thing. Eight of those landed today, in two back-to-back releases (v0.10.0 and v0.11.0). The biggest of them — **verified co-op reputation** — is the first SpireVault feature that’s strictly impossible without the save data we already have, and it’s the start of the lock-⁠in."
+    },
+    {
+     "type": "h",
+     "text": "What you’ll see when you open it"
+    },
+    {
+     "type": "p",
+     "text": "Hero card with two large buttons in the same row above the fold: **Quick Play** (auto-match into the best open room) and **Host a Room** (3-step modal — goal & timing, party shape, review). Below it, four stat tiles: online now, hosting rooms, looking for group, and a new **starting soon** tile that lights up green when somebody’s countdown is ≤30 minutes out. Below the stats, your **Campfire Log** ribbon — rank, parties, hearts, friends, and an XP bar showing how close you are to the next rank. Tap it for the full personal-history sheet (friends roster, run timeline, send-a-heart). Below the log, the **Live Parties** list, sorted soonest-⁠first."
+    },
+    {
+     "type": "h",
+     "text": "The eight Discord-⁠impossible features"
+    },
+    {
+     "type": "feature",
+     "title": "1. Live-updating Discord LFG posts",
+     "text": "When you host a room with a planned start time, the “Copy Discord LFG Post” button now embeds Discord’s native `<t:UNIX:R>` timestamp tags. Paste the post into your channel and Discord renders it as “Starts in 28 minutes” — and re-renders it five minutes later as “Starts in 23 minutes” without anyone editing or re-posting the message. Each viewer also sees their own local time via `<t:UNIX:t>`. You’d have to type the message manually with a Discord bot to do this otherwise. The toast that appears after copying tells you straight up: “Discord LFG post copied — it’ll live-update in your channel.”",
+     "replaced": false
+    },
+    {
+     "type": "feature",
+     "title": "2. A synced GO moment",
+     "text": "Hosts can set a planned start (now / 15m / 30m / 1h / when full) when they post a room. Everyone in the lobby sees the same countdown badge tick down in real time. At T-60s, anyone who opted in gets a chime and a browser notification; at T-0, a green pulse + “Launch Steam now” CTA appears inline on the row, and the host sees a one-tap **“⚡ Start now”** pill if they want to fast-forward. Voice optional, voice required, no-mic-needed — doesn’t matter; the countdown is the coordination.",
+     "replaced": false
+    },
+    {
+     "type": "feature",
+     "title": "3. A play-again memory that survives the run",
+     "text": "Discord doesn’t remember who you played with last week. The Campfire Log does. Every party you join gets logged locally; every teammate becomes a friend with a count and a last-played stamp. Open *My Co-op* and you can send any of them a heart (one per teammate per 24 hours, so it stays meaningful). The XP curve is real — party joined: +10 XP, completed: +15, heart-run goal: +25, heart sent: +5 — and the bar inside the Rank tile fills smoothly as you accumulate. Two-tab open? A heart sent in tab A updates tab B inside ~250ms via `BroadcastChannel`.",
+     "replaced": false
+    },
+    {
+     "type": "feature",
+     "title": "4. Verified Co-op Reputation the lock-in feature",
+     "text": "Every host on the live-parties list now has a small tier dot next to their name. Five tiers, server-derived from *actual save data*: your uploaded run history plus a co-op event log the server keeps for every party you’ve hosted, joined, completed, or bailed on. Newcomer → Regular → Trusted → Veteran → Ascended. Up to four optional badges show alongside — Heart kill, A20 clear, Host reliable, Active recent.\n\nThe public endpoint (`/coop/reputation/:steamID`) returns a redacted shape — tier, badges, and a bucketed completion count — so the formula isn’t directly farmable. Your own `/coop/reputation/me` shows the raw counters. Newcomers render no dot — a fresh account shouldn’t wear a colored badge that reads as a downgrade.\n\nThis is the answer to “can I tell whether this person finishes runs or bails at floor 5?” Discord cannot answer that. The data lives in SpireVault. Now it shows up where it matters.",
+     "replaced": false
+    },
+    {
+     "type": "feature",
+     "title": "5. Daily Co-op Challenge",
+     "text": "Every UTC day, SpireVault picks a deterministic seed plus a suggested character and ascension. Every player in the world sees the same daily. A gold-bordered tile under the hero stats shows today’s seed; tap it and the seed is on your clipboard with a toast telling you to type it into STS2’s seed field on character select. Hosts who tag their lobby note `[daily=YYYY-MM-DD]` show up in the day’s joined count. We don’t enforce the seed (no game-side mod) and we don’t make it a leaderboard — the challenge is a coordination signal: “if you want to play the same board as someone else right now, this is it.”",
+     "replaced": false
+    },
+    {
+     "type": "feature",
+     "title": "6. Synced Ready-up + Auto-advance",
+     "text": "Extends the synced GO above: a single Ready pill on your own party row, an `X / Y ready` count visible to every member, and an auto-advance to `in_game` the moment all live members are ready *and* the planned start has passed. Frontend-only, no leader election — each client makes its own decision against observable state, so two clients arrive at the same conclusion from opposite corners of the world. When you’re the last one not-ready, the rest of the lobby sees “Waiting on *your name*” instead of guessing. Opt-out per browser: `localStorage[\"pf.readyup.autoAdvance.v1\"] = \"off\"`.",
+     "replaced": false
+    },
+    {
+     "type": "feature",
+     "title": "7. Post-run Shared Report",
+     "text": "Once anyone in the party reaches `in_game`, a **Share this run** button shows up next to Ready on your own party row. Click, give it an optional one-line caption, and the server captures a 30-day snapshot of the party (display names, characters, roles, status — no Steam IDs) into a public-readable KV blob. The URL `app.spirevault.app/share/coop/<shareId>` goes to your clipboard, pre-formatted for Discord / X / Reddit. The pretty HTML render of that URL with OG cards ships in v0.11.1 alongside this post.",
+     "replaced": false
+    },
+    {
+     "type": "feature",
+     "title": "8. Steam Rich Presence — web endpoint live, helper next",
+     "text": "Half-shipped on purpose. The `POST /coop/rich-presence/ingest` endpoint is live, audited, rate-limited, and ready for the native helper that watches Steam’s own `RunningAppID` on your machine and flips your SpireVault status to “Looking” the moment STS2 boots. The macOS helper is a SwiftPM `LaunchAgent` that’s already buildable in `VaultApp/Helpers/SteamRichPresence/`; signed pkg / MSI / tarball ship in v0.12.0. The endpoint is up *now* so the helper can talk to a real production target on day one.\n\nThis is the feature that changes SpireVault from “tab you remember to open” to “daemon running when you boot the game.”",
+     "replaced": false
+    },
+    {
+     "type": "h",
+     "text": "Smaller things, all of them mattering"
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "roadmap": false,
+     "items": [
+      "**Quiet match** — a single toggle next to the hero CTAs that biases matchmaking toward voice-optional rooms. For the player who just wants to play and not talk. Renamed from “Quiet mode” because Sound and Notifications already mean different things and overloaded copy was confusing.",
+      "**One Alerts gear** instead of two floating toggles. Sound chime + Browser notification now live in a single popover anchored to a ⚙️ gear next to Quiet match. Green dot lights up when either is active so the closed state still tells you what you’ve enabled.",
+      "**Live Parties auto-sort by urgency.** Rooms starting in ≤15 min sort first; then 15–60 min; then everything else. Inside a tier, it’s your fit score and recency. So if you want to play *right now*, the imminent rooms are the first thing you see.",
+      "**Pagination.** List caps at 25 rows with a “Show 25 more” footer. The 1-second runtime tick uses an `IntersectionObserver` so we only update countdown badges on rows you can actually see — even at 200 visible rooms the page stays cool.",
+      "**Reconnecting banner.** If `/coop/state` fails twice in a row, you see a yellow “Reconnecting…” banner. After five fails it goes red with “Can’t reach the server. Your stats may be stale.” A “Retry now” button forces a refresh. No more silently-⁠stale UI.",
+      "**Steam launch fallback.** Click “Launch Steam” at GO time without Steam installed and ~800ms later a “Don’t have Steam? Open the store →” link appears under the CTA. Same pattern Discord and Slack use for their deep links.",
+      "**Reduced motion respected.** If your OS has `prefers-reduced-motion: reduce` set, the tab-title flash, the GO pulse, and the “starting soon” tile’s pulse all turn off. Information is still there in color and text."
+     ]
+    },
+    {
+     "type": "h",
+     "text": "Server-side kill switch — in case something’s on fire"
+    },
+    {
+     "type": "p",
+     "text": "This is shipping default-on, which means I need a way to roll it back without a deploy. Three layers, in priority:"
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "roadmap": false,
+     "items": [
+      "`?beta=off` on any SpireVault URL persists an opt-out for that browser. `?beta=kill` sets a per-browser kill flag. `?beta=on` clears both. Query string is stripped on load so links stay clean.",
+      "The Cloudflare Worker reads `COOP_LOBBY_BETA_KILL=1` from env and emits `flags.coopLobbyBetaKill: true` in `/coop/state`. Every connected client downgrades to Classic on the next poll (≤15s focused, ≤60s hidden). No deploy.",
+      "Code-level: `ENABLE_COOP_LOBBY_BETA = false` in `Web/script.js` and a redeploy. Hides the toggle entirely."
+     ]
+    },
+    {
+     "type": "p",
+     "text": "Prefer the old layout? In the lobby surface, *Switch to Classic Co-op* sticks for your browser. You can flip back any time."
+    },
+    {
+     "type": "h",
+     "text": "What I’m not claiming"
+    },
+    {
+     "type": "p",
+     "text": "This isn’t the must-use STS2 co-op tool yet. The build is polished, the integration with Discord is genuinely useful, but a lobby finder is only as alive as the lobby list. If you open it and see “No live parties yet” that’s the failure mode I can’t fix from a UI — it needs hosters. So if you read this and you’re going to play co-op tonight, host the room *here* first and then drop the live-updating Discord post into your channel. That’s the bootstrap."
+    },
+    {
+     "type": "p",
+     "text": "The next move is the half of feature 8 that’s still on the bench: the signed native helper that runs in your tray when STS2 boots and flips your status to “Looking” without you opening a tab. v0.11.0 shipped the server endpoint and the macOS Swift skeleton; v0.12.0 ships the signed packages for macOS / Windows / Linux. That’s the version of SpireVault where “should I open the tab” stops being a question because it’s already running."
+    },
+    {
+     "type": "h",
+     "text": "Try it"
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "roadmap": false,
+     "items": [
+      "Sign in at [app.spirevault.app](https://app.spirevault.app) with Steam.",
+      "Click Host a Room. Pick “In 15 min.” Click Copy Discord LFG Post when it appears. Paste into your STS2 Discord channel and watch the timestamp render live.",
+      "Tap the ⚙️ Alerts gear, turn on Sound and Notifications. Walk away. Get pinged at T-60s.",
+      "If anything feels off, file an issue at [github.com/c3rooks/SpireVault/issues](https://github.com/c3rooks/SpireVault/issues/new) with a screenshot."
+     ]
+    },
+    {
+     "type": "signoff",
+     "text": "— Corey"
+    }
+   ],
+   "links": [
+    {
+     "text": "Open Co-op",
+     "href": "https://app.spirevault.app/?tab=coop"
+    },
+    {
+     "text": "Full changelog",
+     "href": "https://github.com/c3rooks/SpireVault/blob/main/CHANGELOG.md#v0110--2026-05-26"
+    },
+    {
+     "text": "Report something off",
+     "href": "https://github.com/c3rooks/SpireVault/issues/new"
+    }
+   ]
+  },
+  {
+   "id": "006",
+   "eyebrow": "Update · May 10, 2026",
+   "title": "The desktop app is now the cloud — backgrounds, characters, animations, all of it",
+   "readTime": "~3 min read",
+   "tags": [
+    "Update",
+    "Desktop",
+    "Parity"
+   ],
+   "banner": null,
+   "blocks": [
+    {
+     "type": "lede",
+     "text": "v0.9.2 stops maintaining two parallel UIs. The macOS app now embeds the live web companion (this page) for every data tab — Overview, Characters, Ascensions, Top Relics, Cards, Recent Runs, Co-op, Community Highlights, News. Same backgrounds, same character art, same animations, same hover states, same modals, same share-cards. One UI, one source of truth, no drift."
+    },
+    {
+     "type": "h",
+     "text": "What changed"
+    },
+    {
+     "type": "feature",
+     "title": "Stats tabs are the cloud, rendered inside the app",
+     "text": "We replaced the macOS native versions of every data panel with a `WKWebView` that loads the same page you'd open in Chrome. The native sidebar drives the embedded view via a small `window.SpireVault` bridge. Click a tab, the web flips. Click an in-page link inside the embedded panel, the native sidebar follows along.",
+     "replaced": false
+    },
+    {
+     "type": "feature",
+     "title": "Your runs stay local — and show up instantly",
+     "text": "VaultCore still parses your STS2 saves natively. The desktop pipes the parsed runs into the embedded page via the bridge so the web sees your real history (your actual win-rate, your actual best floor) instead of the demo set — without uploading anything you didn't already opt into uploading.",
+     "replaced": false
+    },
+    {
+     "type": "feature",
+     "title": "Native pieces stayed native",
+     "text": "Beta and Settings stayed in SwiftUI: Run Coach needs an `NSPanel` with `sharingType=.none` and a Keychain-backed API key (a browser can't replicate either), and Settings needs `NSOpenPanel` for save folder linking. The menu bar (About, Check for Updates, Help) is still native. The slim toolbar above each panel still has Rescan / Export / Open Saves Folder.",
+     "replaced": false
+    },
+    {
+     "type": "feature",
+     "title": "Community Highlights now actually loads",
+     "text": "An old typo had the desktop hitting `/api/highlights` while the worker exposes `/highlights` — every desktop user was getting a 404, which is why the highlights tab looked permanently empty. Fixed in v0.9.2. If you posted a highlight, it shows up now.",
+     "replaced": false
+    },
+    {
+     "type": "feature",
+     "title": "The newsletter is real",
+     "text": "Every news post that promised \"weekly digest email\" now has a real signup form pinned to a new `POST /notify` route. Plain-text, off by default, one-click unsubscribe when it ships. We're capturing intent in KV until the mailer is wired — no third party touches your address.",
+     "replaced": false
+    },
+    {
+     "type": "h",
+     "text": "Why webview for the data tabs"
+    },
+    {
+     "type": "p",
+     "text": "The cloud version was getting all the love — character art, the architect, click-to-expand cards, the share-card canvas, the live recent-form chart, the run-detail modal. Reproducing all of that in SwiftUI was an entire parallel codebase that drifted further behind every web deploy. Embedding the canonical UI is what every serious cross-platform app does (Notion, Slack, Linear, Discord, Spotify) — one UI, one set of bugs, one rendering surface to QA. The desktop now ships every cloud feature the moment we deploy the web."
+    },
+    {
+     "type": "h",
+     "text": "Streamers, no behavior change"
+    },
+    {
+     "type": "p",
+     "text": "Run Coach is still streamer-safe. The macOS overlay is still `NSPanel` + `sharingType=.none` and stays invisible to OBS / Zoom / QuickTime. Nothing about the embedded WebView changes that — the WebView is for stats, not the overlay."
+    },
+    {
+     "type": "h",
+     "text": "What's next"
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "roadmap": false,
+     "items": [
+      "**Steam OpenID bridge** — a single sign-in that covers both halves. Right now the desktop's native Steam session and the embedded page's session are independent; we want one click to seat both.",
+      "**Offline-aware fallback.** If the cloud is unreachable, the desktop falls back to a slim native overview rendered from VaultCore. You should always be able to see your stats, even on a plane.",
+      "**Native context menu inside the embedded page** — Copy run link, Open in browser, Inspect.",
+      "**Wire the digest mailer** once we have a meaningful signup list. There's a real `/notify` endpoint capturing emails today."
+     ]
+    },
+    {
+     "type": "p",
+     "text": "If anything in the embedded view feels off — slow, jittery, missing — [file an issue](https://github.com/c3rooks/SpireVault/issues/new) and screenshot it. The webview path is new and the corner cases haven't all been swept."
+    },
+    {
+     "type": "signoff",
+     "text": "— Corey"
+    }
+   ],
+   "links": [
+    {
+     "text": "Download the new desktop build",
+     "href": "https://spirevault.app"
+    },
+    {
+     "text": "Tell us what feels off",
+     "href": "https://github.com/c3rooks/SpireVault/issues/new"
+    }
+   ]
+  },
+  {
+   "id": "003",
+   "eyebrow": "Patch · May 9, 2026",
+   "title": "STS2 v0.105.0 (Bestiary, Aeonglass) is supported",
+   "readTime": "~2 min read",
+   "tags": [
+    "Patch",
+    "Game data"
+   ],
+   "banner": {
+    "src": "assets/news/post-003-banner-r4-1x.webp",
+    "width": 0,
+    "height": 0,
+    "alt": "Painted still-life illustration of an open glowing bestiary tome resting on a stone altar in a candlelit gothic spire chamber. The tome's pages display painted miniature portraits of monsters. A flickering pumpkin candle, a brass fishing rod, a kaleidoscope refracting a small rainbow, a coil of silken golden hair, and a half-open chest of glowing red-and-gold cards rest on the altar around the tome. A tall stained-glass window behind the altar holds the prominent angular crystalline hourglass silhouette of Aeonglass."
+   },
+   "blocks": [
+    {
+     "type": "lede",
+     "text": "Mega Crit shipped a beta patch on May 8 that touched the Neow pool, reworked an Ancients reward, and replaced the Act 3 boss. Runs from the new build now show up correctly in SpireVault — names, labels, and tooltips included."
+    },
+    {
+     "type": "h",
+     "text": "What we added"
+    },
+    {
+     "type": "feature",
+     "title": "Three new Neow relics",
+     "text": "**Kaleidoscope** (temporary name), **Fishing Rod**, and **Silken Tress** are now recognized in run history. Each gets a hand-curated tooltip with the exact in-game effect plus a quick \"when to pick\" note pulled from community write-ups. Art icons will slot in once Mega Crit publishes the assets — until then, the renderer shows the same 2-letter glyph fallback we use for any unfamiliar relic, so nothing renders broken.",
+     "replaced": false
+    },
+    {
+     "type": "feature",
+     "title": "Pumpkin Candle reworked, Infused Core buffed",
+     "text": "The Tezcatara **Pumpkin Candle** reward swapped its \"extinguishes at the start of Act 3\" rider for \"extinguishes after 5 combats, kindle at rest sites.\" Defect's **Infused Core** picked up a bonus \"Lightning Orbs deal 1 additional damage\" line. Both tooltips reflect the new copy, so when you hover them in Recent Runs or Top Relics you read what your actual game shows you.",
+     "replaced": false
+    },
+    {
+     "type": "feature",
+     "title": "Aeonglass replaces Doormaker",
+     "text": "The new Act 3 boss is in the boss label table — when a run shows \"Killed by\" it'll read **Aeonglass** rather than a raw slug. Doormaker stays in the label table too so older runs in your history don't suddenly mis-⁠render.",
+     "replaced": false
+    },
+    {
+     "type": "h",
+     "text": "What this means for unknown future relics"
+    },
+    {
+     "type": "p",
+     "text": "The parser was already designed to forward unknown content as raw slugs — nothing about SpireVault assumes a closed list of relics. So any post-v0.105.0 patch that ships brand-new relics will tally in the Top Relics tab, show up in deck lists, and roll up into win-rate buckets the moment your save file lands. We just won't have a hand-written tooltip for them until we patch this list. If you spot a relic showing as a 2-letter glyph and want copy added, drop a one-line GitHub issue and it'll go in the next deploy."
+    },
+    {
+     "type": "signoff",
+     "text": "— Corey"
+    }
+   ],
+   "links": [
+    {
+     "text": "Mega Crit's patch notes",
+     "href": "https://store.steampowered.com/news/app/2868840/view/664987110632063988"
+    },
+    {
+     "text": "Report a missing relic",
+     "href": "https://github.com/c3rooks/SpireVault/issues/new"
+    }
+   ]
+  },
+  {
+   "id": "002",
+   "eyebrow": "Update · May 9, 2026",
+   "title": "Run Compare, Auto-refresh status — and what we're testing next",
+   "readTime": "~5 min read",
+   "tags": [
+    "Update",
+    "New feature",
+    "Roadmap"
+   ],
+   "banner": {
+    "src": "assets/news/post-002-banner-1x.webp",
+    "width": 0,
+    "height": 0,
+    "alt": "Painted illustration of the Ironclad charging the Architect across a crumbling spire chamber — broadsword raised, fire and stone-construct magic colliding mid-air."
+   },
+   "blocks": [
+    {
+     "type": "lede",
+     "text": "Big batch this week. Two new features, one root-cause fix that had been driving people quietly nuts, and an honest look at what's in the dev branch right now — including the conversation I'm starting with the Slay the Spire 2 community on getting more testers in here. Pour something. Read at whatever pace you like."
+    },
+    {
+     "type": "h",
+     "text": "What's new — live on prod"
+    },
+    {
+     "type": "feature",
+     "title": "Run Compare — pick 2 or 3 runs, see them side by side",
+     "text": "There's a new **Compare** button in the Recent Runs filter bar (hit `c` on your keyboard if you're a power user). Toggle it, click 2 or 3 rows, and the bottom-of-screen bar opens a side-by-side comparison: stats, top relics, and the cards that are *unique* to each run vs. the cards every selected run shared.\n\nThe hero panel above the columns is the part I'm proudest of — it surfaces every relic and card in the intersection with a soft golden glow so you can immediately answer the question that brought you here: \"what made my winning runs win?\" If your high-ascension victories all share Calipers and a Searing Blow, the answer is sitting right at the top of the modal. No spreadsheet required.",
+     "replaced": false
+    },
+    {
+     "type": "feature",
+     "title": "Auto-refresh status pill — you can finally see when it stops",
+     "text": "For a long time the auto-refresh loop would just… quietly stop. The cause turned out to be Chrome silently downgrading the folder permission from \"granted\" back to \"prompt\" between sessions. The 30-second timer was firing fine; the permission check was just returning `prompt` and the loop no-op'd. From your side, \"auto-refresh is broken\" was indistinguishable from \"auto-refresh isn't running.\"\n\nThere's now a status pill at the top of Recent Runs. Green pulse with \"last checked 14s ago\" when it's healthy. Amber with a one-click **Resume** button when the browser dropped your grant. We also opportunistically piggyback on your next click anywhere on the page to silently re-request the permission — most of you will never even see the amber state. And a \"X new runs auto-loaded\" toast fires the moment the loop picks up a fresh run, even if you're sitting on a different tab.",
+     "replaced": false
+    },
+    {
+     "type": "feature",
+     "title": "That sticky hover tooltip — root-caused and gone",
+     "text": "A few of you reported that the relic and card hover preview on the Highlights tab would get stuck open and bleed onto other tabs. We shipped patch after patch — touch-device gates, watchdogs, focus-blur handlers — and none of them worked, because they were all treating the symptom. The actual root cause was CSS specificity: `.h-tooltip { display: flex }` and the user-agent `[hidden] { display: none }` rule have the same specificity weight, and \"later wins\" was silently overriding the `hidden` attribute. So `$tip.hidden = true` from JS was painting the attribute, and the browser was ignoring it.\n\nOne `[hidden] { display: none !important }` backstop near the top of the stylesheet, and the entire tooltip lifecycle works the way it always claimed to. Lesson noted; backstop is now load-bearing infrastructure.",
+     "replaced": false
+    },
+    {
+     "type": "feature",
+     "title": "\"Unknown character\" rows — smarter fallback",
+     "text": "Schema-16 partial writes occasionally land on disk with the explicit character field missing, which used to render the run as a generic shield-icon \"Unknown\" row. The parser now tallies cards in the deck (each character's starter cards are namespaced — `silent_strike`, `ironclad_bash`, etc.) and falls back to starter relics (Burning Blood, Ring of the Snake, Cracked Core) as a last resort. If we can see what you started with, we can tell you what you played.",
+     "replaced": false
+    },
+    {
+     "type": "feature",
+     "title": "Smaller polish that adds up",
+     "text": "**Daily-run badges** with the actual date, instead of mis-rendering daily runs as \"Ascension 2\". **Settings tab** centralizes import / export / clear / disconnect / sign-out so the toolbar isn't a mile long. **Keyboard shortcuts**: `1`–`9` for tabs, `/` focuses search, `?` opens a help overlay, `c` toggles Compare on Recent Runs. **Win-rate sparkline** on the Overview tab — rolling trend across your last 20 runs. **Deep links**: copy a direct link to any run or any community highlight. Paste into Discord, the same modal opens for whoever clicks it. **Milestone toasts** for first victory, win streaks, run-count tiers, and per-⁠character clears. **Reactions** on community highlights live in a clean popover instead of bare emojis everywhere. **Comments with the commenter's Steam profile**, not just an anonymous text blob.",
+     "replaced": false
+    },
+    {
+     "type": "h",
+     "text": "In dev right now"
+    },
+    {
+     "type": "p",
+     "text": "Things on a branch on my machine that aren't shipped yet but are far enough along that I can talk about them honestly:"
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "roadmap": true,
+     "items": [
+      "**macOS Run Companion Overlay v1.** A small floating window that sits over Slay the Spire 2 while you play, showing pair status, invite count, your status, and (optionally) deck and pathing reminders. v0 is built; v1 is where it gets real polish, the \"send my lobby\" button, and a settings sheet.",
+      "**Daily challenge leaderboard.** Now that we capture `game_mode` and `seed` per run, we can group all the daily-run highlights from the same seed into a leaderboard view. Same daily, different builds, different finishes. Should be live within the week.",
+      "**Run replay scrubber.** Step through a run floor by floor inside the run-detail modal, watching your deck, relics, and HP evolve. The data's all there in the `.run` file already — this is just a UI on top."
+     ]
+    },
+    {
+     "type": "h",
+     "text": "Roadmap — honest order of operations"
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "roadmap": true,
+     "items": [
+      "**Native Windows app.** Same backend, same UI, native window via Tauri. The browser version works on Windows today but a real `SpireVault.exe` is a much cleaner experience for people who don't want to think about which browser tab their stats live in.",
+      "**iOS Companion data alignment.** The Ascension Companion app on the App Store still uses an older data shape than the web. Bringing them into alignment so a run uploaded from web shows up in the iOS app immediately.",
+      "**Weekly digest email.** Optional, off by default, plain text. Your wins this week, your best run, character mix, and any new community highlights from people you've co-oped with. One email a week, one-click unsubscribe. *Want it as soon as it ships? Drop your email below.*",
+      "**Co-op chat — in the app.** Right now pairing hands you off to Steam Chat for the actual conversation. A small in-app channel for paired players would close that loop without needing a Steam tab open."
+     ]
+    },
+    {
+     "type": "h",
+     "text": "Reaching out to the Slay the Spire community"
+    },
+    {
+     "type": "p",
+     "text": "This is the bit I'm a little nervous about, so I'm going to write it plainly: I'm starting a conversation with the Slay the Spire 2 official Discord about getting SpireVault in front of more testers. The plan is to ask the moderators if I can post a short pinned message in `#community-tools` (or wherever they think it belongs) inviting players to try the web app and send me bug reports."
+    },
+    {
+     "type": "p",
+     "text": "What I'm specifically looking for:"
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "roadmap": false,
+     "items": [
+      "A couple of dozen testers spread across **all five characters** and the full ascension range, especially A8–A10 victories so the Compare mode has real data to chew on.",
+      "People playing on the latest STS2 build — schema-16 character-extraction edge cases are exactly the kind of thing that only shows up on real machines, not mine.",
+      "Honest feedback on the UI, particularly the new Compare modal and the auto-refresh pill. Are they obvious? Did anything look broken? Did anything feel patronizing? I want the answer."
+     ]
+    },
+    {
+     "type": "p",
+     "text": "This is opt-in, no posting on anyone's behalf, no DMs without permission. If a moderator from the STS2 Discord is reading this and would like a guided tour of the app or my notes on data handling and privacy, my email is in the footer of every page. I'd rather have one careful conversation up front than a noisy launch."
+    },
+    {
+     "type": "h",
+     "text": "A small ask, same as last time"
+    },
+    {
+     "type": "p",
+     "text": "If something feels broken, weird, or just unfinished — please tell me. [File an issue on GitHub](https://github.com/c3rooks/SpireVault/issues/new), or hit me up on the co-op feed. Every \"this clicks but doesn't do anything\" report makes the next build measurably better. Most of the fixes above started as one-line bug reports from one of you."
+    },
+    {
+     "type": "signoff",
+     "text": "— Corey"
+    }
+   ],
+   "links": [
+    {
+     "text": "Report an issue",
+     "href": "https://github.com/c3rooks/SpireVault/issues/new"
+    },
+    {
+     "text": "Full changelog",
+     "href": "https://github.com/c3rooks/SpireVault/blob/main/CHANGELOG.md"
+    }
+   ]
+  },
+  {
+   "id": "001",
+   "eyebrow": "Update · May 5, 2026",
+   "title": "Bug fixes & updates — thank you for using SpireVault",
+   "readTime": "~4 min read",
+   "tags": [
+    "Update",
+    "Bug fixes",
+    "Roadmap"
+   ],
+   "banner": {
+    "src": "assets/news/post-001-banner-1x.webp",
+    "width": 0,
+    "height": 0,
+    "alt": "The Regent, the Defect, the Silent, and the Necrobinder gathered around a glowing brazier in a candlelit spire — painted illustration matching the in-game art style."
+   },
+   "blocks": [
+    {
+     "type": "lede",
+     "text": "First, the obvious thing: thank you for being here. SpireVault went from \"weird side project\" to \"people are actually using this\" because of you, and I don't take that lightly. So before anything else — thanks. Genuinely."
+    },
+    {
+     "type": "p",
+     "text": "This past week was mostly fixes that should have worked the first time, plus a couple of new features that have been on my list for a while. Quick rundown of what's new, then a few things I'm working on next."
+    },
+    {
+     "type": "h",
+     "text": "What's new"
+    },
+    {
+     "type": "feature",
+     "title": "Co-op pairing — you can now see who's playing with who",
+     "text": "When you and another player both accept an invite, both of your rows on the roster pick up a green *\"Co-op — w/ @PartnerName\"* pill. Anyone scrolling the feed can see at a glance which pairs are already matched up, so they don't waste a click trying to invite someone who's mid-session. The invite button on a paired row turns into a friendly \"Busy\" tag instead of a dead button.\n\nYou also get an \"End co-op\" button on your own status card while paired — one click and both sides drop the pill. If you forget, the pair auto-clears after 4 hours so you don't show up as \"still co-oping with that person from yesterday morning.\"",
+     "replaced": false
+    },
+    {
+     "type": "feature",
+     "title": "The cache & reload mess is finally fixed",
+     "text": "For a while, every time I shipped a new version, half of you would have to open the app in private mode to see the change. That was bad. The root cause was three layers of cache fighting each other: Cloudflare's edge, your browser's disk cache, and Safari's in-tab memory cache, which ignores cache headers entirely while a tab is alive.\n\nThere's now a small banner at the top of the app that appears when a newer version is out: *\"A newer version of SpireVault is available — Reload now.\"* Click it whenever you're ready. Your sign-in and stats stick. No more force-reload mid-⁠typing.",
+     "replaced": false
+    },
+    {
+     "type": "feature",
+     "title": "Run paths, but readable",
+     "text": "The Recent Runs modal now shows your full path through every act with proper map icons — campfire, treasure chest, elite, boss, shop, the works — pulled in to actually look like the game's map instead of a generic icon set. Each act starts collapsed; the act where you died (or won) gets a red **DIED HERE** or green **VICTORY** chip on the closed header so you don't have to expand all three to find the moment.",
+     "replaced": false
+    },
+    {
+     "type": "feature",
+     "title": "The painted banner up top is bigger and better-balanced",
+     "text": "The companion character on the left of the duel scene was way too small — you could barely tell who it was. Bumped them up about 25%, which makes the boss-on-the-right composition feel like an actual face-off instead of a sidebar token next to a giant. Also normalized every character sprite so Regent, Defect, Silent, and Necrobinder all fill the frame consistently. No more \"wait, why does my Regent look tiny.\"",
+     "replaced": false
+    },
+    {
+     "type": "feature",
+     "title": "Privacy lockdown on the public feed",
+     "text": "Anyone visiting [app.spirevault.app](https://app.spirevault.app) as a guest can still see the live count of who's around, but Steam IDs, persona names, avatars, and Discord handles are stripped before the data leaves the server. Only signed-in users get the full roster. If you weren't comfortable with strangers being able to harvest your handle off the homepage, that's no longer a concern.",
+     "replaced": false
+    },
+    {
+     "type": "feature",
+     "title": "Cross-device run history that actually syncs",
+     "text": "Your run history is keyed to your Steam ID and synced to the cloud. Sign in on your laptop, import your saves once, then open the app on your phone — everything's already there. There's a small \"Synced N runs · last sync 2 min ago\" pill in the toolbar so you can see at a glance whether your latest run made it up.",
+     "replaced": false
+    },
+    {
+     "type": "h",
+     "text": "What I'm working on next"
+    },
+    {
+     "type": "p",
+     "text": "Honest order of operations — some of these are days, some are weeks. None of them are guaranteed. Roadmap, not promises."
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "roadmap": true,
+     "items": [
+      "**Community Highlights.** A simple opt-in: any run you're proud of, hit a \"share to the community\" button on the run detail and it appears on a public highlights feed. Per-run, never automatic, always yours to unshare. Card-pack layout with the actual deck and relics — the same Share-Run card you'd post to Reddit, just visible inside the app. Designed to celebrate runs, not surveil people.",
+      "**A real Windows app.** The browser version works fine on Windows today, but a downloadable `SpireVault.exe` would be a much cleaner experience for people who don't want to think about which browser tab their stats live in. Targeting a Tauri build — same backend, same UI, native window.",
+      "**iOS Companion sync.** The Ascension Companion app on the App Store still uses an older data shape than the web. Bringing them into alignment so a run uploaded from web shows up in the iOS app immediately.",
+      "**\"What changed since last week\" digest.** An optional weekly email summarizing your wins, your best run, your character mix, and any new community highlights from people you've co-oped with. Off by default. Probably the smallest possible footprint — one email a week, plain text, an unsubscribe link. *If you want this when it ships, drop your email below.*"
+     ]
+    },
+    {
+     "type": "h",
+     "text": "A small ask"
+    },
+    {
+     "type": "p",
+     "text": "If something feels broken, weird, or just unfinished — please tell me. [File an issue on GitHub](https://github.com/c3rooks/SpireVault/issues/new), or hit me up on the co-op feed (you can see when I'm online, my Steam handle's the same as yours: I sign in with mine and use the app like you do). I read every issue. Most of the fixes above started as one-line bug reports from one of you."
+    },
+    {
+     "type": "p",
+     "text": "And if SpireVault has saved you a Discord scroll, helped you find a co-op partner, or just been nice to look at while reviewing a long run — that's the whole point. Thanks for being here."
+    },
+    {
+     "type": "signoff",
+     "text": "— Corey"
+    }
+   ],
+   "links": [
+    {
+     "text": "Report an issue",
+     "href": "https://github.com/c3rooks/SpireVault/issues/new"
+    },
+    {
+     "text": "Full changelog",
+     "href": "https://github.com/c3rooks/SpireVault/blob/main/CHANGELOG.md"
+    }
+   ]
+  }
+ ]
+}

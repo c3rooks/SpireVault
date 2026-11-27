@@ -35,7 +35,7 @@ let CoopPlay = null;
 let coopPlayLoading = null;
 function loadCoopPlay() {
   if (!coopPlayLoading) {
-    coopPlayLoading = import("/lib/coop-play.js?v=11").then((mod) => { CoopPlay = mod; return mod; });
+    coopPlayLoading = import("/lib/coop-play.js?v=12").then((mod) => { CoopPlay = mod; return mod; });
   }
   return coopPlayLoading;
 }
@@ -92,7 +92,7 @@ const STS2_APP_ID = "2868840";
  * on an old client — instruct hard refresh. If it DOES match, the
  * bug is real and we can stop chasing cache ghosts.
  */
-const VAULT_BUILD = "v265-2026-11-22-custom-runs-a10-climbers-solo-coop";
+const VAULT_BUILD = "v268-2026-11-27-iphone-app-parity";
 
 /** True on wrangler pages dev / local loopback — not production hostnames. */
 function isLocalDevHost() {
@@ -1673,11 +1673,29 @@ function mountUiBetaTabCard() {
       $body.innerHTML = `<div class="beta-grid"></div>`;
     }
     const $grid = $body.querySelector(".beta-grid");
-    if ($grid.querySelector("[data-ui-beta-card]")) return;
-    $grid.insertAdjacentHTML("afterbegin", renderUiBetaTabCard());
+    if (!$grid.querySelector("[data-ui-beta-card]")) $grid.insertAdjacentHTML("afterbegin", renderUiBetaTabCard());
+    if (window.__VAULT_IOS__ === true) keepRunCoachOffThePhone($grid);
   };
   ensureCard();
   new MutationObserver(ensureCard).observe($body, { childList: true });
+}
+
+/**
+ * Run Coach floats over Slay the Spire 2 on a computer (Document
+ * Picture-in-Picture, or the Mac app's own panel): like the overlay, it can
+ * never open on a phone. Inside the iPhone app its cards are removed (so the
+ * new look's grid draws no empty panel for them) and the Look card gains one
+ * line saying where it lives, instead of telling people to switch browsers.
+ * Changes stay inside the grid, so the observer above is not re-triggered.
+ */
+function keepRunCoachOffThePhone($grid) {
+  $grid.querySelectorAll(".beta-card:not([data-ui-beta-card])").forEach(($card) => $card.remove());
+  const $look = $grid.querySelector("[data-ui-beta-card]");
+  if (!$look || $look.querySelector("[data-app-coach-note]")) return;
+  $look.insertAdjacentHTML(
+    "beforeend",
+    `<p class="beta-hint" data-app-coach-note>Run Coach floats over Slay the Spire 2 while you play, so it lives on your computer: in Chrome, Edge, Brave, Opera or Arc, or in the SpireVault Mac app.</p>`,
+  );
 }
 
 /**
@@ -6639,18 +6657,25 @@ async function signOut() {
   // of the laptop. `keepalive` lets the request finish even if the wait
   // below runs out and the page reloads first.
   const coopAuth = { authorization: `Bearer ${session.sessionToken || "__cookie__"}` };
+  // Inside the iPhone app the leaving device is the phone itself (pinged
+  // through Apple, so it has no browser endpoint): name it by its id.
+  const app = window.__VAULT_IOS__ === true ? window.webkit?.messageHandlers?.spirevault : null;
   const coopCleanup = (async () => {
     const endpoint = await coopPushEndpoint();
+    const appDevice = app ? (await Promise.resolve(app.postMessage({ kind: "push-device" })).catch(() => null))?.deviceId : "";
+    const leaving = endpoint ? { endpoint } : appDevice ? { device: appDevice } : {};
     await Promise.allSettled([
       fetch(`${API_BASE}/coop/play/signout`, {
         method: "POST",
         credentials: "include",
         keepalive: true,
         headers: { ...coopAuth, "content-type": "application/json" },
-        body: JSON.stringify(endpoint ? { endpoint } : {}),
+        body: JSON.stringify(leaving),
       }),
       dropCoopPushSubscription(),
     ]);
+    // The app forgets the session and its device id.
+    if (app) await Promise.resolve(app.postMessage({ kind: "signout" })).catch(() => null);
   })();
   // Bounded, so a slow worker or push service can't hold the sign-out up.
   await Promise.race([coopCleanup, new Promise((resolve) => setTimeout(resolve, COOP_SIGNOUT_WAIT_MS))]);
@@ -16716,6 +16741,42 @@ function wireRunFilters() {
 
 let currentShareRun = null;
 
+/**
+ * Put a PNG on the clipboard. `png` is a Promise for the image, started in
+ * the tap: WebKit (iPhone Safari, the iPhone app) only allows the copy while
+ * the tap is still "now", so the item is handed over before the image is
+ * done. Older Chromium wants the finished image, so that is tried second.
+ * Inside the iPhone app, where the web view may still refuse, the app puts
+ * the picture on the clipboard itself (lib/native-app.js, `copy-image`).
+ * @param {Promise<Blob>} png
+ * @returns {Promise<boolean>} whether it was copied
+ */
+async function copyPngImage(png) {
+  const app = window.__VAULT_IOS__ === true ? window.webkit?.messageHandlers?.spirevault : null;
+  if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+      return true;
+    } catch {
+      if (!app) {
+        try {
+          await navigator.clipboard.write([new ClipboardItem({ "image/png": await png })]);
+          return true;
+        } catch { /* refused: say so below */ }
+      }
+    }
+  }
+  if (!app) return false;
+  const dataUrl = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(reader.error);
+    png.then((blob) => reader.readAsDataURL(blob), reject);
+  });
+  const reply = await Promise.resolve(app.postMessage({ kind: "copy-image", png: dataUrl.split(",")[1] || "" })).catch(() => null);
+  return Boolean(reply?.ok);
+}
+
 function wireShareModal() {
   const $modal  = document.getElementById("share-modal");
   const $close  = document.getElementById("share-modal-close");
@@ -16760,16 +16821,16 @@ function wireShareModal() {
     if (!currentShareRun) return;
     const canvas = document.getElementById("share-canvas");
     try {
-      // ClipboardItem with PNG only works on Chromium + Safari behind a
-      // user gesture, never on Firefox. Fall back to a clear hint there.
-      if (typeof ClipboardItem === "undefined" || !navigator.clipboard?.write) {
+      // Started inside the tap: copyPngImage hands WebKit the image while it
+      // is still being drawn, which is what keeps the copy part of the tap.
+      const png = new Promise((resolve, reject) => {
+        canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("toBlob failed"))), "image/png");
+      });
+      if (await copyPngImage(png)) {
+        setShareHint("Image copied. Paste it directly into Discord.", "success");
+      } else {
         setShareHint("Your browser can't copy images. Use Download PNG instead.", "error");
-        return;
       }
-      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
-      if (!blob) throw new Error("toBlob failed");
-      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-      setShareHint("Image copied. Paste it directly into Discord.", "success");
     } catch (err) {
       console.warn("[Vault] copy image failed", err);
       setShareHint("Couldn't copy. Try Download PNG instead.", "error");
@@ -17735,6 +17796,30 @@ try {
       // anyway, and a missing auth notify just means the user's
       // sidebar stays in guest mode until they sign in via the pill.
       console.warn("[SpireVault] host ready notify failed", e);
+    }
+
+    // ---- The SpireVault iPhone app (lib/native-app.js) ----------------
+    // The app answers a ping's On my way / Pass buttons while this page is
+    // closed, so it needs the session. Same rule as the Mac app above: only
+    // a real session token, never the cookie stand-in.
+    try {
+      const app = window.__VAULT_IOS__ === true ? window.webkit?.messageHandlers?.spirevault : null;
+      if (app &&
+          session &&
+          /^\d{17}$/.test(session.steamID || "") &&
+          typeof session.sessionToken === "string" &&
+          session.sessionToken !== "__cookie__" &&
+          session.sessionToken.length >= 16) {
+        Promise.resolve(app.postMessage({
+          kind: "auth",
+          steamid: session.steamID,
+          persona: session.personaName || "Steam User",
+          avatar: session.avatarURL || "",
+          session: session.sessionToken,
+        })).catch(() => {});
+      }
+    } catch (e) {
+      console.warn("[SpireVault] app session hand-off failed", e);
     }
   }
 } catch (e) { /* ignore — non-browser env */ }
