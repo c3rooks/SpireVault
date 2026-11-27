@@ -189,7 +189,7 @@
           '@import url("/styles.mobile.css?v=4") layer(legacy) (max-width: 880px);' +
           '@import url("/lib/coop-play.css?v=11") layer(legacy);' +
         '</style>' +
-        '<link rel="stylesheet" href="/styles.next.css?v=31">' +
+        '<link rel="stylesheet" href="/styles.next.css?v=32">' +
         // The header is drawn by lib/ui, which script.js only imports once it
         // has itself loaded and run, and whose stage code sits four imports
         // deep: on a phone network each level was another round trip before
@@ -197,10 +197,10 @@
         // flattens that to one. The tokens must match the imports exactly
         // (check-asset-versions fails the build when one file is referenced
         // at two tokens).
-        '<link rel="modulepreload" href="/script.js?v=268">' +
-        '<link rel="modulepreload" href="/lib/stats-engine.js?v=11">' +
+        '<link rel="modulepreload" href="/script.js?v=270">' +
+        '<link rel="modulepreload" href="/lib/stats-engine.js?v=12">' +
         '<link rel="modulepreload" href="/lib/history-store.js?v=9">' +
-        '<link rel="modulepreload" href="/lib/ui/index.js?v=24">' +
+        '<link rel="modulepreload" href="/lib/ui/index.js?v=25">' +
         '<link rel="modulepreload" href="/lib/ui/stage.js?v=7">' +
         '<link rel="modulepreload" href="/lib/ui/stage-scenes.js?v=2">' +
         '<link rel="modulepreload" href="/lib/ui/stage-life.js?v=2">' +
@@ -495,10 +495,12 @@
             <span class="nav-label">News</span>
             <span class="nav-badge nav-badge--new" id="nav-news-count" hidden>NEW</span>
           </button>
-          <button class="nav-row" data-tab="beta" id="nav-beta-btn" data-steam-lock>
-            <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 2v6.586L3.293 14.293A1 1 0 004 16h16a1 1 0 00.707-1.707L15 8.586V2H9zm2 2h2v5.414l4.293 4.293L17 14H7l-.293.293L11 9.414V4z"/></svg></span>
-            <span class="nav-label">Beta</span>
-            <span class="nav-lock"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 9V7a5 5 0 00-10 0v2H5v12h14V9h-2zm-8-2a3 3 0 016 0v2H9V7zm3 10.5a2 2 0 110-4 2 2 0 010 4z"/></svg><span class="nav-lock-text">Locked. Sign in with Steam to open.</span></span>
+          <!-- Settings took Beta's place in the sidebar (2026-11-27): how runs get in,
+               the look, save data, account. Run Coach, the one beta feature, is a card
+               in Settings that opens its own page (data-tab="beta"). -->
+          <button class="nav-row" data-tab="settings" id="nav-settings-btn">
+            <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.43 12.98c.04-.32.07-.64.07-.98s-.03-.66-.07-.98l2.11-1.65a.5.5 0 00.12-.64l-2-3.46a.5.5 0 00-.61-.22l-2.49 1a7.3 7.3 0 00-1.69-.98l-.38-2.65A.49.49 0 0014 2h-4a.49.49 0 00-.49.42l-.38 2.65c-.61.25-1.17.58-1.69.98l-2.49-1a.5.5 0 00-.61.22l-2 3.46a.49.49 0 00.12.64l2.11 1.65c-.04.32-.07.65-.07.98s.03.66.07.98l-2.11 1.65a.5.5 0 00-.12.64l2 3.46a.5.5 0 00.61.22l2.49-1c.52.4 1.08.73 1.69.98l.38 2.65c.03.24.24.42.49.42h4c.25 0 .46-.18.49-.42l.38-2.65c.61-.25 1.17-.58 1.69-.98l2.49 1a.5.5 0 00.61-.22l2-3.46a.5.5 0 00-.12-.64l-2.11-1.65zM12 15.5a3.5 3.5 0 110-7 3.5 3.5 0 010 7z"/></svg></span>
+            <span class="nav-label">Settings</span>
           </button>
           <!-- Old "Overlay" sidebar row was removed in v0.9. The Run
                Coach overlay now lives inside the Beta tab so it sits
@@ -1108,6 +1110,74 @@
             <!-- exactly what goes wrong if you reference a webp that isn't uploaded     -->
             <!-- yet (Cloudflare caches the SPA-fallback HTML at that path for a year).  -->
             <!-- Add the <figure class="news-post-banner"> block back once art ships.    -->
+            <!-- ====== Post 017, Nov 27 2026: SpireVault Sync in the Chrome Web Store, the run you're on ====== -->
+            <!-- LATEST_NEWS_POST_ID in script.js: "post-017-2026-11-27-spirevault-sync".          -->
+            <!-- Ships in the one release: SpireVault Sync 0.2.0 live in the Chrome Web Store, the -->
+            <!-- notarized Safari app on the GitHub release, the iPhone app working. Set the date  -->
+            <!-- in the eyebrow and the id to the day it ships.                                    -->
+            <!-- Banner is a real screenshot of the Climbing now strip with the act map open; its  -->
+            <!-- three files ship in the same deploy as this markup (see the post-007 note below). -->
+            <article class="news-post" id="news-017" data-news-id="017" data-news-eyebrow="Update · November 27, 2026" data-news-tags="Update,Sync,Overview" aria-labelledby="news-017-title">
+              <figure class="news-post-banner">
+                <picture>
+                  <source media="(max-width: 720px)" srcset="/assets/news/post-017-phone-720-v1.webp 1x, /assets/news/post-017-phone-1440-v1.webp 2x" />
+                  <img loading="lazy" src="/assets/news/post-017-banner-v1.webp" alt="The Climbing now strip on SpireVault's Overview with the act map open: Act 2, Hive, drawn in the game's own map marks, with the path walked in red up to the boss, Kaiser Crab, where The Fool's marker stands. On phones the picture also shows the strip's top line: The Fool at A3 on floor 32, 67 of 94 HP, 758 gold, 18:20 on the clock." decoding="async" />
+                </picture>
+              </figure>
+              <header class="news-post-head">
+                <span class="news-post-eyebrow">Update &middot; November 27, 2026</span>
+                <h3 class="news-post-title" id="news-017-title">New runs show up by themselves, and so does the run you&rsquo;re on</h3>
+                <p class="news-post-byline">
+                  Corey
+                  <span class="news-post-byline-sep">&middot;</span>
+                  <span class="news-post-byline-meta">~4 min read</span>
+                </p>
+              </header>
+
+              <div class="news-post-body">
+                <p class="news-lede">
+                  Last time I said I&rsquo;d post here when the extension was in the Chrome Web Store. It is, and there&rsquo;s a Safari version too. SpireVault Sync reads your Slay the Spire&nbsp;2 save folder, so finished runs show up without an import, and the run you&rsquo;re on sits at the top of Overview while you play.
+                </p>
+
+                <h4 class="news-post-section">Set it up once</h4>
+                <ul class="news-bullets">
+                  <li><strong>Chrome and Edge.</strong> Add <a href="https://chromewebstore.google.com/detail/bddnnhbbkhjchdnnknfndjfmojabgnfh" target="_blank" rel="noopener">SpireVault Sync from the Chrome Web Store</a> (Edge can add it from the same page), then turn on <strong>Allow access to file URLs</strong> in its details.</li>
+                  <li><strong>Safari on a Mac.</strong> Download the free <a href="https://spirevault.app/safari">SpireVault Sync app</a>, open it once and turn on SpireVault Sync in Safari&rsquo;s Settings, Extensions. Then click it in Safari&rsquo;s toolbar and choose <strong>Always Allow on This Website</strong>. It needs Safari 18.4 or later.</li>
+                  <li><strong>Open SpireVault.</strong> Your runs load by themselves. From then on, a finished run shows up within about a minute, in every SpireVault tab you have open.</li>
+                </ul>
+                <p>
+                  <strong>Settings</strong> walks you through it. It took Beta&rsquo;s place in the sidebar and opens with <strong>Your runs</strong>: the steps for the browser you&rsquo;re in, each one ticking itself off as you go, and once it&rsquo;s on, when it last synced and how many runs it read. Run Coach lives in Settings now too.
+                </p>
+
+                <h4 class="news-post-section">The run you&rsquo;re on</h4>
+                <p>
+                  While you climb, Overview opens with <strong>Climbing now</strong>: your climber, HP, gold, potions and the time on the run, a few seconds behind the game. The tab&rsquo;s title shows your floor and HP, so you can keep an eye on it from another tab.
+                </p>
+                <p>
+                  <strong>Show run</strong> opens the act map, drawn with the game&rsquo;s own map marks: the rooms you walked, where you are, where you can go next, and the act&rsquo;s boss at the end. Your deck and relics sit beside it.
+                </p>
+                <p>
+                  <strong>From your runs</strong> sets this climb against your own history once you have a few runs with that climber: how often you reach the next act, your best win and fastest time, and who usually ends your runs in this act.
+                </p>
+                <p>
+                  In co-op, your party&rsquo;s HP shows too, and SpireVault knows which climber is you.
+                </p>
+                <p>
+                  When the run ends, the strip turns into its recap: how it ended, what ended it, and where it ranks among your runs with that climber. <strong>Open run</strong> takes you to it.
+                </p>
+
+                <h4 class="news-post-section">No spoilers, no changes</h4>
+                <p>
+                  Your save holds more than the game shows you: the seed, the relics and fights still to come, and the maps of acts you haven&rsquo;t reached. The extension takes all of that out before SpireVault sees it. It only reads. It never changes a save file, and it sends nothing anywhere by itself. <a href="https://spirevault.app/sync-privacy" target="_blank" rel="noopener">The privacy page</a> lists exactly what it reads.
+                </p>
+
+                <h4 class="news-post-section">Other browsers</h4>
+                <p>
+                  Firefox and phones can&rsquo;t run it, so nothing changes there. Press <strong>Refresh</strong> and pick your folder, or sign in with Steam and your runs come from your Steam copy.
+                </p>
+              </div>
+            </article>
+
             <!-- ====== Post 016, Nov 19 2026: arrange your Overview, stat filters, runs by date, pings on every device ====== -->
             <!-- LATEST_NEWS_POST_ID in script.js: "post-016-2026-11-19-arrange-your-overview".   -->
             <!-- UI_BETA_NEWS_POST_ID stays "015": every "What's new" button still opens the      -->
@@ -2421,8 +2491,8 @@
         <div class="panel-head">
           <div class="panel-head-coop-row">
             <div>
-              <h2 id="tab-beta-title">Beta features</h2>
-              <p class="panel-sub">Experimental tools — your feedback shapes what ships.</p>
+              <h2 id="tab-beta-title">Run Coach</h2>
+              <p class="panel-sub">Beta. A floating coach for Slay the Spire 2; your feedback shapes what ships.</p>
             </div>
           </div>
         </div>
@@ -2440,7 +2510,7 @@
           <div class="panel-head-coop-row">
             <div>
               <h2 id="tab-settings-title">Settings</h2>
-              <p class="panel-sub">Save data, preferences, account.</p>
+              <p class="panel-sub">How your runs get in, the look, your data and your account.</p>
             </div>
           </div>
         </div>
@@ -2666,6 +2736,6 @@
   })();
   </script>
   <script src="/run-coach.js?v=5" defer></script>
-  <script src="/script.js?v=268" type="module"></script>
+  <script src="/script.js?v=270" type="module"></script>
 </body>
 </html>

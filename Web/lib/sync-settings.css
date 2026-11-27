@@ -1,0 +1,306 @@
+/* ==========================================================================
+   "Your runs" at the top of Settings (lib/sync-settings.js). The card itself
+   is a .settings-card (styles/src/surfaces/settings.css in the new look,
+   styles.css in classic); this file adds its status chip, the three setup
+   steps, the switch picture and the folder field, for both looks.
+   ========================================================================== */
+.settings-card--sync {
+  --sset-ok: #3ecf8e;
+  --sset-warn: #f2b84b;
+  --sset-checking: #6aa8ff;
+  --sset-off: rgba(255, 255, 255, 0.45);
+  --sset-line: rgba(255, 255, 255, 0.14);
+  --sset-tile: rgba(255, 255, 255, 0.04);
+  --sset-dur: 180ms;
+}
+html[data-ui="next"] .settings-card--sync {
+  --sset-ok: var(--v-win);
+  --sset-warn: var(--v-gold);
+  --sset-checking: var(--v-info);
+  --sset-off: var(--v-text-3);
+  --sset-line: color-mix(in srgb, var(--v-text) 16%, transparent);
+  --sset-tile: var(--v-surface-2);
+  --sset-dur: var(--v-dur-2, 160ms);
+}
+
+/* ---- Head: title, the line under it, and the state on the right ---------------- */
+.sset-head {
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+}
+.sset-head > h3,
+.sset-head > .sset-lead {
+  grid-column: 2;
+}
+.sset-lead {
+  max-width: 62ch;
+}
+.sset-chip {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  align-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border: 1.5px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  color: var(--sset-off);
+}
+.sset-chip i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.sset-chip[data-tone="ok"] { color: var(--sset-ok); }
+.sset-chip[data-tone="warn"] { color: var(--sset-warn); }
+.sset-chip[data-tone="checking"] { color: var(--sset-checking); }
+.sset-chip[data-tone="checking"] i { animation: sset-pulse 1.2s ease-in-out infinite; }
+@keyframes sset-pulse { 50% { opacity: 0.25; } }
+
+/* Classic: the card spans both columns, and its head (no seal there) puts
+   the state beside the title. */
+html:not([data-ui="next"]) .settings-grid > .settings-card--sync {
+  grid-column: 1 / -1;
+}
+html:not([data-ui="next"]) .sset-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 16px;
+}
+html:not([data-ui="next"]) .sset-head > h3,
+html:not([data-ui="next"]) .sset-head > .sset-lead {
+  grid-column: 1;
+}
+html:not([data-ui="next"]) .sset-head > .sset-chip {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+/* ---- Steps: three tiles, the current one lit ------------------------------------ */
+.sset-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: none;
+}
+.sset-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 12px;
+  padding: 16px;
+  border: 1.5px solid var(--sset-line);
+  border-radius: 14px;
+  background: var(--sset-tile);
+  transition: border-color var(--sset-dur) ease, opacity var(--sset-dur) ease;
+}
+/* The folder field needs room for a whole path. */
+.sset-steps:has(.sset-folder) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr);
+}
+.sset-step[data-state="todo"] { opacity: 0.55; }
+.sset-step[data-state="now"] {
+  border-color: var(--sset-warn);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--sset-warn) 18%, transparent);
+}
+html[data-ui="next"] .sset-step[data-state="now"] {
+  border: var(--v-outline);
+  border-color: var(--v-ink);
+  background: var(--v-surface-1);
+  box-shadow: var(--v-shadow-sm);
+}
+.sset-step-mark {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font-weight: 800;
+  font-size: 0.875rem;
+  color: var(--sset-off);
+}
+.sset-step[data-state="now"] .sset-step-mark { color: var(--sset-warn); }
+.sset-step[data-state="done"] .sset-step-mark {
+  border-color: var(--sset-ok);
+  background: var(--sset-ok);
+  color: #0d1a12;
+}
+html[data-ui="next"] .sset-step[data-state="now"] .sset-step-mark {
+  border: var(--v-outline);
+  background: var(--v-gold);
+  color: var(--v-ink);
+}
+.sset-step-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+.sset-step-title {
+  margin: 4px 0 0;
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+html[data-ui="next"] .sset-step-title {
+  font-family: var(--v-font-heading);
+  font-size: 1.125rem;
+  color: var(--v-text);
+}
+.sset-step-text {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  opacity: 0.85;
+}
+.sset-step .sset-btn { margin-top: 4px; }
+
+/* The switch the player looks for on the browser's extension page, drawn
+   small. While it is the step to do, it flips on and off once in a while. */
+.sset-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  max-width: 300px;
+  padding: 8px 10px 8px 12px;
+  border: 1px solid var(--sset-line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #1f1f1f;
+  font: 500 0.75rem/1.2 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.sset-switch-toggle {
+  position: relative;
+  flex: none;
+  width: 30px;
+  height: 16px;
+  border-radius: 999px;
+  background: #b8bcc4;
+}
+.sset-switch-toggle i {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+.sset-step[data-state="now"] .sset-switch-toggle { animation: sset-track 3.2s ease-in-out infinite; }
+.sset-step[data-state="now"] .sset-switch-toggle i { animation: sset-knob 3.2s ease-in-out infinite; }
+@keyframes sset-track { 0%, 35%, 100% { background: #b8bcc4; } 45%, 85% { background: #1a73e8; } }
+@keyframes sset-knob { 0%, 35%, 100% { transform: translateX(0); } 45%, 85% { transform: translateX(14px); } }
+
+/* ---- Connected: three facts, the last one a switch --------------------------------- */
+.sset-details {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.sset-detail--toggle {
+  position: relative;
+  padding-right: 64px;
+}
+.sset-detail--toggle .sset-toggle {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+}
+
+/* ---- Folder field (when the saves are not where the game puts them) ------------ */
+.sset-folder {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+.sset-input {
+  flex: 1 1 220px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1.5px solid var(--sset-line);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.25);
+  color: inherit;
+  font: inherit;
+  font-size: 0.875rem;
+}
+.sset-error:empty { display: none; }
+.sset-error {
+  flex-basis: 100%;
+  margin: 0;
+  color: #ff8a7a;
+  font-size: 0.8125rem;
+}
+
+/* ---- Notes and foot ---------------------------------------------------------------- */
+.sset-note {
+  margin: 0;
+  font-weight: 700;
+}
+.sset-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding-top: 14px;
+  border-top: 1.5px dashed var(--sset-line);
+}
+.sset-foot-text {
+  margin: 0 0 0 auto;
+  font-size: 0.8125rem;
+  opacity: 0.8;
+}
+.sset-foot-text a {
+  color: inherit;
+  font-weight: 800;
+  text-underline-offset: 3px;
+}
+
+/* ---- Narrow: steps and facts stack, the chip goes under the title ------------------- */
+@container settings (max-width: 720px) {
+  .sset-steps,
+  .sset-details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sset-head {
+    grid-template-columns: 40px minmax(0, 1fr);
+  }
+  .sset-chip {
+    grid-column: 2;
+    grid-row: auto;
+    justify-self: start;
+  }
+  .sset-step .sset-btn {
+    align-self: stretch;
+    text-align: center;
+    justify-content: center;
+  }
+}
+@media (max-width: 720px) {
+  .sset-steps,
+  .sset-details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sset-chip i,
+  .sset-switch-toggle,
+  .sset-switch-toggle i {
+    animation: none !important;
+  }
+}

@@ -23,7 +23,7 @@ import * as ShareCard from "./share-card.js?v=2";
 import * as CardArt from "./card-art-hd.js?v=1";
 import { initCharts, hideChartTip } from "./charts.js?v=2";
 import { startLegacyLayering } from "./legacy-layer.js?v=1";
-import { mountMobileNav } from "./mobile-nav.js?v=6";
+import { mountMobileNav } from "./mobile-nav.js?v=7";
 import { initLookNotice } from "./look-notice.js?v=4";
 
 export {

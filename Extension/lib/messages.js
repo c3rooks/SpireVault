@@ -1,6 +1,6 @@
 // What a SpireVault page may ask the extension, and who may ask. Pure.
 
-import { STEAM_ID } from "./paths.js";
+import { STEAM_ID, LIVE_KEY } from "./paths.js";
 import { sanitizeKnown } from "./diff.js";
 
 /** Bumped when a message changes shape in a way an older page or extension cannot read. */
@@ -10,7 +10,10 @@ export const PROTOCOL = 1;
 export const FROM_PAGE = "spirevault-page";
 export const FROM_EXTENSION = "spirevault-sync";
 
-export const REQUEST_TYPES = Object.freeze(["status", "sync", "open-settings", "set-folder", "forget-folder"]);
+export const REQUEST_TYPES = Object.freeze(["status", "sync", "live", "open-settings", "set-folder", "forget-folder"]);
+
+/** What this version can do beyond the first release, told to the page in "status". */
+export const FEATURES = Object.freeze(["live"]);
 
 /** What an extension page (the toolbar popup) may ask: nothing that reads a file. */
 export const POPUP_TYPES = Object.freeze(["status", "open-settings", "open-app"]);
@@ -18,6 +21,7 @@ export const POPUP_TYPES = Object.freeze(["status", "open-settings", "open-app"]
 /**
  * @typedef {{ type: "status" }
  *   | { type: "sync", steamId: string, known: Record<string, [number, number]> }
+ *   | { type: "live", steamId: string, known: null | { key: string, size: number, mtime: number } }
  *   | { type: "open-settings" }
  *   | { type: "set-folder", path: string }
  *   | { type: "forget-folder" }} PageRequest
@@ -41,11 +45,28 @@ export function parsePageRequest(message) {
     if (!known) return null;
     return { type, steamId, known };
   }
+  if (type === "live") {
+    const steamId = raw.steamId == null ? "" : raw.steamId;
+    if (typeof steamId !== "string" || (steamId !== "" && !STEAM_ID.test(steamId))) return null;
+    const known = parseLiveKnown(raw.known);
+    if (known === undefined) return null;
+    return { type, steamId, known };
+  }
   if (type === "set-folder") {
     if (typeof raw.path !== "string" || raw.path.length === 0 || raw.path.length > 1024) return null;
     return { type, path: raw.path };
   }
   return /** @type {PageRequest} */ ({ type });
+}
+
+/** The live save version the page already has, null for none, undefined when it is not valid. */
+function parseLiveKnown(value) {
+  if (value == null) return null;
+  if (typeof value !== "object" || Array.isArray(value)) return undefined;
+  const { key, size, mtime } = /** @type {Record<string, unknown>} */ (value);
+  if (typeof key !== "string" || !LIVE_KEY.test(key)) return undefined;
+  if (!Number.isSafeInteger(size) || !Number.isSafeInteger(mtime) || size < 0 || mtime < 0) return undefined;
+  return { key, size, mtime };
 }
 
 /**

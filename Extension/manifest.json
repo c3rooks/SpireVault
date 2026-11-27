@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "SpireVault Sync",
   "short_name": "SpireVault Sync",
-  "version": "0.1.0",
-  "description": "New Slay the Spire 2 runs show up in SpireVault by themselves. Reads your save folder; never changes it.",
+  "version": "0.2.0",
+  "description": "New Slay the Spire 2 runs, and the run you're on, show up in SpireVault by themselves. Reads your save folder; never changes it.",
   "homepage_url": "https://app.spirevault.app/",
   "minimum_chrome_version": "111",
   "icons": {
@@ -24,7 +24,10 @@
     "service_worker": "background.js",
     "type": "module"
   },
-  "permissions": ["storage", "scripting"],
+  "permissions": [
+    "storage",
+    "scripting"
+  ],
   "host_permissions": [
     "file:///*",
     "https://app.spirevault.app/*",
@@ -32,8 +35,13 @@
   ],
   "content_scripts": [
     {
-      "matches": ["https://app.spirevault.app/*", "http://127.0.0.1/*"],
-      "js": ["content.js"],
+      "matches": [
+        "https://app.spirevault.app/*",
+        "http://127.0.0.1/*"
+      ],
+      "js": [
+        "content.js"
+      ],
       "run_at": "document_start"
     }
   ]

@@ -18,18 +18,26 @@ import {
   FROM_PAGE, FROM_EXTENSION, PROTOCOL,
   mergeWithLoaded, updateKnown, parseKnown, readableFiles, isRecordStale,
   isSupportedBrowser, storeFor, statusLine, nextPullAt,
-} from "/lib/sync-bridge-core.js?v=1";
-import { createView } from "/lib/sync-bridge-view.js?v=1";
+} from "/lib/sync-bridge-core.js?v=2";
+import { createView } from "/lib/sync-bridge-view.js?v=4";
+import { platformFor, browserName, cardModel, render as renderSettingsCard } from "/lib/sync-settings.js?v=3";
 
 export { mergeWithLoaded };
 
 // ── Settings ──────────────────────────────────────────────────────────────
 
-/** The extension's store pages. Empty until it is published; setup is then offered
- *  only where the extension is already installed or with ?sync=1 (for testing). */
-const STORE_URLS = Object.freeze({ chrome: "", edge: "" });
+/** The extension's store pages. With none (a fork, say), setup is offered only
+ *  where the extension is already installed or with ?sync=1 (for testing). */
+const STORE_URLS = Object.freeze({
+  chrome: "https://chromewebstore.google.com/detail/bddnnhbbkhjchdnnknfndjfmojabgnfh",
+  // Empty until SpireVault Sync is listed in Microsoft Edge Add-ons; Edge uses the Chrome Web Store meanwhile.
+  edge: "",
+  // SpireVault Sync for Safari is a Mac app (SafariExtension/). This short address on the
+  // landing site starts the download of the latest notarized .dmg (Site/_redirects).
+  safari: "https://spirevault.app/safari",
+});
 
-const STYLESHEET = "/lib/sync-bridge.css?v=2";
+const STYLESHEET = "/lib/sync-bridge.css?v=4";
 
 /** How often an open tab asks the extension for new runs. */
 const EXT_SYNC_VISIBLE_MS = 45_000;
@@ -53,6 +61,18 @@ const CLOUD_PULL_MAX_BACKOFF_MS = 30 * 60_000;
 
 const TICK_MS = 5_000;
 
+/** The run in progress: how often the page asks for the live save. */
+const LIVE_ACTIVE_MS = 3_000;        // a run is on and the tab is visible
+const LIVE_ACTIVE_HIDDEN_MS = 30_000;
+const LIVE_IDLE_MS = 10_000;         // no run yet: notice one starting
+const LIVE_IDLE_HIDDEN_MS = 60_000;
+const LIVE_BUSY_RETRY_MS = 1_200;    // caught mid-write
+/** A save older than this is a paused run: no need to ask every few seconds. */
+const LIVE_STALE_MS = 10 * 60_000;
+/** After a run ends, how many times to look for its finished .run before letting the strip go. */
+const LIVE_END_TRIES = 4;
+const LIVE_END_GAP_MS = 2_500;
+
 const STORAGE_KNOWN = "vault.sync.known.v1";
 const STORAGE_ANNOUNCED = "vault.sync.announced.v1";
 const STORAGE_PREVIEW = "vault.sync.preview.v1";
@@ -63,17 +83,22 @@ const SYNC_EPOCH = 1;
 // ── State ─────────────────────────────────────────────────────────────────
 
 /**
- * phase: "unknown" (not asked yet) · "unsupported" (phone, Safari, Firefox,
+ * phase: "unknown" (not asked yet) · "unsupported" (phone, old Safari, Firefox,
  * desktop app) · "absent" (no extension) · "needs-switch" (file access off) ·
  * "paused" (the player cleared their runs here) · "reading" · "connected" ·
  * "no-folder" · "no-account"
  */
-const state = { phase: "unknown", os: "", version: "", lastOkAt: 0 };
+const state = { phase: "unknown", os: "", version: "", lastOkAt: 0, profiles: 0, features: /** @type {string[]} */ ([]) };
+
+/** The live save this tab has shown, and the run it belongs to. */
+const liveState = { known: /** @type {null | { key: string, size: number, mtime: number }} */ (null), runId: "", isActive: false, timer: 0, isAsking: false };
 
 /** @type {null | {
  *   getSteamId: () => string, isSignedIn: () => boolean, runCount: () => number,
  *   ingest: (files: File[], from?: { owner: string }) => Promise<boolean>, pullCloud: () => Promise<{ failed?: boolean } | undefined>,
  *   toast: (message: string) => void, onChange: () => void, isDesktopHost: boolean,
+ *   live?: { show: (save: any, o: { savedAt: number, owner?: string }) => boolean, endedById: (id: string) => boolean, clear: () => void, isEnabled?: () => boolean, setEnabled?: (isOn: boolean) => void },
+ *   onToolbarChange?: () => void, openSetup?: () => void,
  * }} */
 let deps = null;
 let view = null;
@@ -149,6 +174,7 @@ function onWindowMessage(event) {
     // The extension just arrived in this tab: added, updated, or back after the file switch.
     applyStatus(data.reply);
     void syncNow();
+    scheduleLive(400);
   } else if (data.type === "gone") {
     // Restarted or removed. A restart says hello again within a second or two.
     failWaiting();
@@ -160,6 +186,7 @@ function applyStatus(reply) {
   if (!reply || reply.ok !== true || reply.protocol !== PROTOCOL) return false;
   state.os = typeof reply.os === "string" ? reply.os : "";
   state.version = typeof reply.version === "string" ? reply.version : "";
+  state.features = Array.isArray(reply.features) ? reply.features.filter((f) => typeof f === "string") : [];
   if (!reply.fileAccess) setPhase("needs-switch");
   else if (isPaused()) setPhase("paused");
   else if (["unknown", "absent", "needs-switch", "paused"].includes(state.phase)) setPhase("reading");
@@ -255,12 +282,14 @@ async function syncOnce({ everything }) {
     // The account folder the extension read: whose saves these are, which a
     // co-op save does not say for itself (lib/run-owner.js).
     let readFrom = owner;
+    let profilesRead = 0;
     let chars = 0;
     for (let pass = 0; pass < MAX_SYNC_PASSES && chars < MAX_SYNC_CHARS; pass += 1) {
       const reply = await ask("sync", { steamId: owner, known });
       if (!reply || reply.reason === "no-answer") { void probe(); return -1; }
       if (reply.ok !== true) { applyFailure(reply.reason); return -1; }
       if (typeof reply.steamId === "string" && reply.steamId) readFrom = reply.steamId;
+      if (Array.isArray(reply.profiles)) profilesRead = reply.profiles.length;
       const readable = readableFiles(reply.files);
       for (const file of readable) chars += file.text.length;
       collected.push(...readable);
@@ -286,6 +315,7 @@ async function syncOnce({ everything }) {
     saveKnown(owner, known, deps.runCount());
     retryNotBefore = 0;
     state.lastOkAt = Date.now();
+    state.profiles = profilesRead;
     const wasConnected = state.phase === "connected";
     state.phase = "connected";
     notify();
@@ -304,9 +334,10 @@ function applyFailure(reason) {
   else console.warn("[SpireVault Sync] the extension refused:", reason);
 }
 
-/** The first time sync works in this browser, say so once. */
+/** The first time sync works in this browser, say so once (and again while the player watches setup in Settings). */
 function announceOnce() {
-  if (storageGet(STORAGE_ANNOUNCED) === "1" && !view?.isOpen()) return;
+  const isSetupShowing = (document.getElementById("settings-sync")?.getClientRects().length || 0) > 0;
+  if (storageGet(STORAGE_ANNOUNCED) === "1" && !isSetupShowing) return;
   storageSet(STORAGE_ANNOUNCED, "1");
   deps.toast("Auto-sync is on. New runs show up here by themselves.");
 }
@@ -378,6 +409,7 @@ function tick() {
 /** The tab came back to the front: the likeliest moment a game just ended. */
 function onShown() {
   if (!isVisible()) return;
+  if (canAskLive()) scheduleLive(100);
   const now = Date.now();
   if (state.phase === "absent" || state.phase === "needs-switch") void probe().then(() => syncNow());
   else if (canSync() && now >= retryNotBefore && now - lastSyncTryAt >= EXT_SYNC_MIN_GAP_MS) void syncNow();
@@ -387,6 +419,66 @@ function onShown() {
 // ── Public surface ────────────────────────────────────────────────────────
 
 /** True while the extension is reading the save folder for this tab. */
+// ── The run in progress ───────────────────────────────────────────────────
+
+/** The extension can read the live save (version 0.2 and later) and this page can show it. */
+function canAskLive() {
+  return Boolean(deps?.live) && deps.live.isEnabled?.() !== false && state.features.includes("live") && (state.phase === "connected" || state.phase === "reading");
+}
+
+function scheduleLive(ms) {
+  clearTimeout(liveState.timer);
+  liveState.timer = setTimeout(() => { void pollLive(); }, ms);
+}
+
+function nextLiveDelay() {
+  const visible = isVisible();
+  const isFresh = liveState.isActive && liveState.known && Date.now() - liveState.known.mtime * 1000 < LIVE_STALE_MS;
+  if (isFresh) return visible ? LIVE_ACTIVE_MS : LIVE_ACTIVE_HIDDEN_MS;
+  return visible ? LIVE_IDLE_MS : LIVE_IDLE_HIDDEN_MS;
+}
+
+/** Asks for the live save once, shows it, and notices when the run ends. */
+async function pollLive() {
+  if (!canAskLive()) { scheduleLive(LIVE_IDLE_MS); return; }
+  if (liveState.isAsking) return;
+  liveState.isAsking = true;
+  let next = 0;
+  try {
+    const reply = await ask("live", { steamId: deps.getSteamId() || "", known: liveState.known }, 15_000);
+    if (!reply || reply.ok !== true) return;
+    if (reply.state === "busy") { next = LIVE_BUSY_RETRY_MS; return; }
+    if (reply.state === "live" && reply.save && typeof reply.save === "object") {
+      liveState.known = { key: reply.key, size: reply.size, mtime: reply.mtime };
+      liveState.runId = Number.isFinite(reply.save.start_time) ? `sts2-${reply.save.start_time}` : "";
+      const isShown = deps.live.show(reply.save, { savedAt: reply.mtime * 1000, owner: typeof reply.steamId === "string" ? reply.steamId : "" }) !== false;
+      liveState.isActive = isShown;
+      // Not shown (the run parser still loading, say): forget the version so the next ask reads it again.
+      if (!isShown) { liveState.known = null; next = LIVE_BUSY_RETRY_MS; }
+      return;
+    }
+    if (reply.state === "none" && liveState.isActive) {
+      const runId = liveState.runId;
+      liveState.isActive = false;
+      liveState.known = null;
+      void recapEndedRun(runId);
+    }
+  } finally {
+    liveState.isAsking = false;
+    scheduleLive(next || nextLiveDelay());
+  }
+}
+
+/** The run's save is gone: take in its finished .run, then show its recap (or let the strip go). */
+async function recapEndedRun(runId) {
+  for (let attempt = 0; attempt < LIVE_END_TRIES; attempt += 1) {
+    await syncNow();
+    if (runId && deps.live.endedById(runId)) return;
+    await new Promise((resolve) => setTimeout(resolve, LIVE_END_GAP_MS));
+  }
+  deps.live.clear();
+}
+
 export function isConnected() {
   return state.phase === "connected" || state.phase === "reading";
 }
@@ -394,6 +486,59 @@ export function isConnected() {
 /** The runs status line while sync is live ("Synced 2 min ago · 732 runs"), else null. */
 export function runsStatus({ count }) {
   return statusLine(state, { count });
+}
+
+/** Which listing this browser gets SpireVault Sync from: its own store when it has one, else the Chrome Web Store (Safari: the Mac app, never Chrome's). */
+function storeKindFor(nav) {
+  const store = storeFor(nav);
+  if (STORE_URLS[store]) return store;
+  return store === "safari" ? "" : "chrome";
+}
+
+function storeUrlFor(nav) {
+  const kind = storeKindFor(nav);
+  return kind ? STORE_URLS[kind] : "";
+}
+
+/**
+ * Fills the "Your runs" card at the top of Settings for this device and the
+ * current state of setup. script.js calls it when Settings draws and again on
+ * every change (onChange).
+ * @param {HTMLElement} root
+ */
+export function renderSettings(root) {
+  if (!root) return;
+  const nav = typeof navigator === "undefined" ? {} : navigator;
+  const model = cardModel({
+    platform: platformFor(nav, { isDesktopHost: Boolean(deps?.isDesktopHost) }),
+    phase: state.phase,
+    browser: browserName(nav),
+    storeUrl: storeUrlFor(nav),
+    store: storeKindFor(nav),
+    lastOkAt: state.lastOkAt,
+    runCount: deps ? deps.runCount() : 0,
+    profiles: state.profiles || 0,
+    os: state.os,
+    isSignedIn: Boolean(deps?.isSignedIn()),
+    hasLive: state.features.includes("live"),
+    isLiveOn: deps?.live?.isEnabled?.() !== false,
+  });
+  renderSettingsCard(root, model, {
+    "open-switch": () => { void ask("open-settings", {}, PROBE_TIMEOUT_MS); },
+    "set-folder": async (path) => {
+      const reply = await ask("set-folder", { path }, SYNC_TIMEOUT_MS);
+      if (reply?.ok) { setPhase("reading"); void syncNow(); }
+      return { ok: Boolean(reply?.ok), reason: reply?.reason };
+    },
+    resume,
+    "sync-now": () => { void syncNow({ announce: true }); },
+    "set-live": (isOn) => {
+      deps?.live?.setEnabled?.(isOn);
+      // Off forgot the run on screen: on again, read the save in full, not "same".
+      if (isOn) { liveState.known = null; scheduleLive(100); }
+      notify();
+    },
+  });
 }
 
 /** For checks and debugging: a copy of the current state. */
@@ -426,6 +571,12 @@ function addStylesheet() {
 export function start(options) {
   if (deps) return;
   deps = options;
+  // "Synced 2 min ago" on the Settings card should not stand still. The card
+  // draws again only when what it says has changed (lib/sync-settings.js).
+  setInterval(() => {
+    const card = document.getElementById("settings-sync");
+    if (card && !document.hidden) renderSettings(card);
+  }, TICK_MS);
   // The Steam copy was just read at boot; the first automatic pull waits its turn.
   cloudPull.lastAt = Date.now();
   document.addEventListener("visibilitychange", onShown);
@@ -434,54 +585,39 @@ export function start(options) {
   setInterval(tick, TICK_MS);
 
   if (options.isDesktopHost || !isSupportedBrowser(navigator)) {
-    // Phones, Safari, Firefox and the desktop apps keep the manual import; they still get the Steam copy pulls.
+    // Phones, older Safari, Firefox and the desktop apps keep the manual import; they still get the Steam copy pulls.
     state.phase = "unsupported";
     return;
   }
-  const store = storeFor(navigator);
-  const viewOptions = {
-    storeUrl: STORE_URLS[store] || STORE_URLS.chrome,
-    storeName: store === "edge" ? "Edge Add-ons store" : "Chrome Web Store",
-  };
-  const isOffered = Boolean(viewOptions.storeUrl) || isPreview();
+  const isOffered = Boolean(storeUrlFor(navigator)) || isPreview();
   window.addEventListener("message", onWindowMessage);
   void probe().then((phase) => {
-    // Until the extension is in a store, players who do not have it see nothing new.
+    // With no store listing (a fork, say), players who do not have the extension see nothing new.
     if (phase === "absent" && !isOffered) return;
-    mountView(viewOptions);
+    mountView();
     void syncNow();
+    scheduleLive(800);
   });
   // An extension added later says hello; make sure the card exists by then.
   window.addEventListener("message", function onHello(event) {
     if (event.source !== window || event.data?.source !== FROM_EXTENSION || event.data?.type !== "hello") return;
     window.removeEventListener("message", onHello);
-    mountView(viewOptions);
+    mountView();
   });
 }
 
-function mountView({ storeUrl, storeName }) {
+function mountView() {
   if (view) return;
   addStylesheet();
   view = createView({
     getState: () => state,
     runCount: () => deps.runCount(),
-    storeUrl,
-    storeName,
-    actions: {
-      openSettings: () => { void ask("open-settings", {}, PROBE_TIMEOUT_MS); },
-      setFolder: async (path) => {
-        const reply = await ask("set-folder", { path }, SYNC_TIMEOUT_MS);
-        if (reply?.ok) { setPhase("reading"); void syncNow(); }
-        return { ok: Boolean(reply?.ok), reason: reply?.reason };
-      },
-      recheck: () => { void probe().then(() => syncNow()); },
-      resume,
-    },
+    // Ask the extension again on the way, so the card shows where setup stands now.
+    openSetup: () => { void probe().then(() => syncNow()); deps?.openSetup?.(); },
+    onToolbarChange: () => deps?.onToolbarChange?.(),
   });
   view.render();
   // The import screen is redrawn with every tab render; put the offer back when it is.
   const observer = new MutationObserver(() => view.render());
   document.querySelectorAll(".panel-body").forEach((body) => observer.observe(body, { childList: true }));
-  // "Synced 2 min ago" in the open card should not stand still.
-  setInterval(() => { if (view.isOpen()) view.render(); }, TICK_MS);
 }

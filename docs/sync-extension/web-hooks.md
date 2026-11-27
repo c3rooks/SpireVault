@@ -8,7 +8,7 @@ The page side lives in four new files and eight small edits to `Web/script.js`. 
 |---|---|
 | `Web/lib/sync-bridge.js` | Talks to the extension, schedules syncs and the automatic pulls of the Steam copy. The only file `script.js` imports. |
 | `Web/lib/sync-bridge-core.js` | The parts with no DOM: joining new runs to loaded ones, the record of files already taken in, browser support, wording. Checked by `Web/scripts/verify-sync-bridge.mjs`. |
-| `Web/lib/sync-bridge-view.js` | The toolbar button, the setup card and the one-line offer on the import screen. |
+| `Web/lib/sync-bridge-view.js` | The toolbar button and the one-line offer on the import screen. Both open Settings at "Your runs" (see the 2026-11-27 section below; until then they opened a setup dialog of their own). |
 | `Web/lib/sync-bridge.css` | Their styles for both looks. Loaded on demand, only in desktop Chromium browsers and only once setup is offered. |
 | `Web/scripts/verify-sync-bridge.mjs` | Node checks for the core (add to `make preflight`). |
 | `scripts/verify-sync-extension.mjs` | Browser checks with the real extension (not part of preflight: about three minutes). |
@@ -102,3 +102,22 @@ Phones, Safari, Firefox and the desktop apps never see the button. They do get t
 - **Steam copy, GET `/api/runs`:** at most 12 an hour per visible signed-in tab, none while hidden, none signed out. Each is the whole copy (about 1 ms of Worker time; the cost is transfer).
 - **Steam copy, POST `/api/runs`:** unchanged. One upload when new runs arrive, as after any import; a sync that finds nothing uploads nothing.
 - **The extension itself makes no network requests.** Its once-a-minute check is a local folder listing.
+
+## Since 2026-11-27: setup lives in Settings, and the run you're on
+
+- **Settings in the sidebar.** The Beta row became Settings (`#nav-settings-btn`). Run Coach is now a card in Settings that opens its own page (`data-tab="beta"`), and it is still Steam-only.
+- **"Your runs" card.** It sits first in Settings (`<section id="settings-sync">` in `renderSettingsTab()`) and is filled by `SyncBridge.renderSettings(el)`. The pure model and the DOM are in `Web/lib/sync-settings.js` and `.css`, checked by `Web/scripts/verify-sync-settings.mjs` (in preflight).
+  - It shows the way in for this device: Chrome and Edge get three steps; Safari is told the Mac app; desktop apps need nothing; phones use the Steam copy; Firefox gets Refresh.
+  - It also shows the state of setup and the run-you're-on switch.
+  - In the new look, its rules that meet Settings' own grid are in `styles/src/surfaces/settings.css`, because lazily added sheets are layered as legacy, below it.
+- **More `start()` options:**
+  - `live: LiveRun`: the run in progress, `Web/lib/live-run.js`.
+  - `openSetup`: show Settings at the card and focus the step to do. The toolbar button and the import screen use it.
+  - `onToolbarChange`: re-fit the header stage when the late Auto-sync button changes the toolbar.
+  - `onChange` also redraws the card.
+- **The Auto-sync button** takes the widest form that adds no toolbar line: label, then icon, then hidden.
+
+- **Safari 18.4+ on a Mac** runs SpireVault Sync for Safari, a Mac app carrying the extension (`SafariExtension/`, see `docs/sync-extension/safari.md`).
+  - `isSafariDesktop()` in `sync-bridge-core.js` lets the bridge start there, and `storeFor()` answers `"safari"`.
+  - `STORE_URLS.safari` points at the GitHub release that will hold the notarized `.dmg`.
+  - The card's Safari steps are: get the Mac app, then allow it on SpireVault from Safari's toolbar. There is no file switch and no folder field, since the app reads only the game's own folder. Older Safari is told it needs 18.4.

@@ -34,7 +34,7 @@ export const STORE_PASTED = "pastedRoot.v1";
  */
 
 /** @param {ReadUrl} readUrl @param {string} dirUrl @returns {Promise<import("./listing.js").ListingEntry[] | null>} null when the folder cannot be read */
-async function listDir(readUrl, dirUrl) {
+export async function listDir(readUrl, dirUrl) {
   if (!dirUrl.endsWith("/")) return null;
   const res = await readUrl(dirUrl);
   if (!res.ok || !looksLikeDirectoryListing(res.text)) return null;
@@ -118,6 +118,31 @@ export async function locateSaves(deps, steamId) {
  * @returns {Promise<{ files: import("./diff.js").RunFileInfo[], profiles: string[] }>}
  */
 export async function listRunFiles(readUrl, accountDirUrl) {
+  const profileKeys = await listProfiles(readUrl, accountDirUrl);
+  /** @type {import("./diff.js").RunFileInfo[]} */
+  const files = [];
+  /** @type {string[]} */
+  const profiles = [];
+  for (const profileKey of profileKeys) {
+    const history = await listDir(readUrl, historyUrl(accountDirUrl, profileKey));
+    if (!history) continue;
+    profiles.push(profileKey);
+    for (const entry of history) {
+      if (entry.isDir || !RUN_FILE.test(entry.name)) continue;
+      files.push({ key: `${profileKey}/saves/history/${entry.name}`, size: entry.size, mtime: entry.mtime });
+    }
+  }
+  return { files, profiles };
+}
+
+/**
+ * The account's profiles, plus the separate set the game uses while any mod
+ * is on: "profile1", "profile2", "modded/profile1"...
+ * @param {ReadUrl} readUrl
+ * @param {string} accountDirUrl
+ * @returns {Promise<string[]>}
+ */
+export async function listProfiles(readUrl, accountDirUrl) {
   /** @type {string[]} */
   const profileKeys = [];
   const top = await listDir(readUrl, accountDirUrl) || [];
@@ -130,20 +155,7 @@ export async function listRunFiles(readUrl, accountDirUrl) {
       if (entry.isDir && PROFILE_DIR.test(entry.name)) profileKeys.push(`${MODDED_DIR}/${entry.name}`);
     }
   }
-  /** @type {import("./diff.js").RunFileInfo[]} */
-  const files = [];
-  /** @type {string[]} */
-  const profiles = [];
-  for (const profileKey of profileKeys.slice(0, MAX_PROFILES)) {
-    const history = await listDir(readUrl, historyUrl(accountDirUrl, profileKey));
-    if (!history) continue;
-    profiles.push(profileKey);
-    for (const entry of history) {
-      if (entry.isDir || !RUN_FILE.test(entry.name)) continue;
-      files.push({ key: `${profileKey}/saves/history/${entry.name}`, size: entry.size, mtime: entry.mtime });
-    }
-  }
-  return { files, profiles };
+  return profileKeys.slice(0, MAX_PROFILES);
 }
 
 /** Reads `batch` a few files at a time. A file that cannot be read, or grew past the cap, is left out and retried next time. */

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en" data-theme="inked">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SpireVault Sync privacy · SpireVault</title>
+  <meta name="description" content="What the SpireVault Sync browser extension reads, what it does with it, and what it never does." />
+  <meta name="theme-color" content="#0f0a22" />
+  <link rel="canonical" href="https://spirevault.app/sync-privacy" />
+
+  <link rel="icon" type="image/png" sizes="16x16" href="/assets/art/crest-favicon-16-v1.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/art/crest-favicon-32-v1.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/art/crest-touch-180-v1.png" />
+  <link rel="preload" href="/assets/fonts/figtree-latin-var-v1.woff2" as="font" type="font/woff2" crossorigin />
+
+  <link rel="stylesheet" href="/css/tokens.css?v=29" />
+  <link rel="stylesheet" href="/css/base.css?v=29" />
+  <link rel="stylesheet" href="/css/components.css?v=29" />
+  <link rel="stylesheet" href="/css/sections-lower.css?v=29" />
+  <link rel="stylesheet" href="/css/doc.css?v=29" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="/" aria-label="SpireVault home">
+        <img class="brand-emblem" src="/assets/art/crest-trim-96-v1.webp" alt="" width="34" height="40" />
+        <span class="brand-name">SpireVault</span>
+      </a>
+      <a class="btn btn--primary" href="https://app.spirevault.app">Open SpireVault</a>
+    </div>
+  </header>
+
+  <main id="main" class="doc">
+    <article class="wrap doc-page" aria-labelledby="doc-title">
+      <header class="doc-head">
+        <span class="chip">Privacy</span>
+        <h1 id="doc-title">SpireVault Sync</h1>
+        <p class="doc-lead">SpireVault Sync is a browser extension for SpireVault, a free stats tracker for Slay the Spire&nbsp;2: in Chrome and Edge an extension from the Chrome Web Store, in Safari a small Mac app that carries it. It reads your run files so new runs, and the run you're on, show up in SpireVault by themselves. This page says exactly what it touches.</p>
+        <p class="doc-date">Last updated November 27, 2026</p>
+      </header>
+
+      <section class="doc-section" aria-labelledby="reads">
+        <h2 id="reads">What it reads</h2>
+        <ul role="list">
+          <li>Finished-run files (<code>.run</code>) in the game's own save folder: <code>SlayTheSpire2/steam/&lt;your Steam ID&gt;/&hellip;/saves/history/</code>.</li>
+        <li>The run you're on: the game's in-progress save (<code>current_run.save</code>, or <code>current_run_mp.save</code> in co-op) in the same <code>saves</code> folder. Before handing it over, the extension removes everything the game doesn't show you yet: the random seed, the relics, fights and events still to come, and the maps of acts you haven't reached.</li>
+        <li>Nothing else in that folder. Backup copies, your settings and your progress file are skipped.</li>
+          <li>The names, sizes and dates of the files in those folders, to tell which runs are new.</li>
+          <li>To find the save folder, the names of the user folders on your computer (for example <code>/Users</code> or <code>C:\Users</code>), once.</li>
+        </ul>
+        <p>In Chrome and Edge it can't read anything until you turn on <strong>Allow access to file URLs</strong> for it in your browser's extension settings. Turn that off and it stops reading.</p>
+        <p>In Safari the reading is done by the Mac app's own part, and macOS lets it open one folder only, read-only: the game's <code>~/Library/Application Support/SlayTheSpire2</code>. It reads the same files as above, and only once you've turned SpireVault Sync on in Safari and allowed it on <code>app.spirevault.app</code>.</p>
+      </section>
+
+      <section class="doc-section" aria-labelledby="does">
+        <h2 id="does">What it does with them</h2>
+        <p>It hands new run files, and the run you're on, to the SpireVault tab you have open at <code>app.spirevault.app</code>, and only when that tab asks. SpireVault adds finished runs to your stats, the same as when you import your saves by hand, and shows the run you're on at the top of Overview. While a run is going, the tab asks every few seconds. The run you're on stays in that tab; it isn't uploaded anywhere.</p>
+        <p>If you're signed in to SpireVault with Steam, SpireVault keeps a copy of your run history so your other devices have it. That part is SpireVault itself, not the extension, and it's described in <a href="/#trust">SpireVault's privacy section</a>.</p>
+      </section>
+
+      <section class="doc-section" aria-labelledby="never">
+        <h2 id="never">What it never does</h2>
+        <ul role="list">
+          <li>Change, move or delete any file. It only reads.</li>
+          <li>Send anything to any server. It makes no network requests of its own.</li>
+          <li>Collect analytics, show ads or track you.</li>
+          <li>Hold a sign-in, a password or your Steam session.</li>
+          <li>Read your browsing history, or any website other than <code>app.spirevault.app</code>.</li>
+          <li>Run code from anywhere but its own package.</li>
+        </ul>
+      </section>
+
+      <section class="doc-section" aria-labelledby="keeps">
+        <h2 id="keeps">What it keeps</h2>
+        <p>On your computer only: where your save folder is, when it last checked, and how many runs it found. The toolbar button shows these to you. They're never sent anywhere.</p>
+      </section>
+
+      <section class="doc-section" aria-labelledby="remove">
+        <h2 id="remove">Removing it</h2>
+        <p>Remove it from your browser's extensions page; in Safari, delete the SpireVault Sync app. Nothing is left behind on your computer or on any server, and your save files are exactly as they were.</p>
+      </section>
+
+      <section class="doc-section" aria-labelledby="contact">
+        <h2 id="contact">Questions</h2>
+        <p>Every line of the extension is public in the <a href="https://github.com/c3rooks/SpireVault" target="_blank" rel="noopener">SpireVault repository on GitHub</a>, in the <code>Extension</code> folder. Ask anything there with <a href="https://github.com/c3rooks/SpireVault/issues/new" target="_blank" rel="noopener">a new issue</a>.</p>
+      </section>
+    </article>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div class="footer-brand">
+        <img class="brand-emblem" src="/assets/art/crest-trim-96-v1.webp" alt="" width="34" height="40" loading="lazy" />
+        <p><strong>SpireVault</strong> is free, open source and fan-made, built by <a href="https://coreycrooks.com" target="_blank" rel="noopener">Corey Crooks</a>. Not affiliated with Mega Crit Games.</p>
+      </div>
+      <nav class="footer-links" aria-label="More">
+        <a href="/">SpireVault home</a>
+        <a href="https://app.spirevault.app">Web app</a>
+        <a href="https://github.com/c3rooks/SpireVault">GitHub</a>
+        <a href="https://github.com/c3rooks/SpireVault/issues/new">Report an issue</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

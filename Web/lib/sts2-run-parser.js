@@ -202,6 +202,13 @@ export function parseSTS2Run(obj, sourceName = "unknown.run", context = {}) {
   // means the field was missing (older schema).
   const gameMode = normalizeGameMode(obj.game_mode);
   const wasAbandoned = obj.was_abandoned === true || obj.was_abandoned === 1;
+  // What ended the run, as the slug the app's labels use ("flyconid"): the
+  // encounter the game names, or the event when it was one. Wins, abandoned
+  // runs and runs still going have none ("NONE.NONE" in the file). Without
+  // this, every run read from a save file said "Fell on floor N".
+  const killedBy = won || wasAbandoned || inProgress
+    ? null
+    : killerSlug(obj.killed_by_encounter, "ENCOUNTER.") || killerSlug(obj.killed_by_event, "EVENT.");
   const isCustom = isCustomRun(obj);
   // Daily-run modifiers. STS2 has shipped two shapes for this field:
   //   1. A flat string array — `["MODIFIER.DOUBLE_TIME", ...]`
@@ -392,6 +399,7 @@ export function parseSTS2Run(obj, sourceName = "unknown.run", context = {}) {
     buildId,
     gameMode,
     wasAbandoned,
+    killedBy,
     // A run started from the game's Custom Run screen. Left out of win
     // streaks (lib/stat-filters.js). Only present when true, so every
     // other record is what it always was.
@@ -403,6 +411,13 @@ export function parseSTS2Run(obj, sourceName = "unknown.run", context = {}) {
     currentGold,
     currentRoomType,
   };
+}
+
+/** "ENCOUNTER.FLYCONID_NORMAL" → "flyconid", "NONE.NONE" → null. */
+function killerSlug(raw, prefix) {
+  if (typeof raw !== "string" || !raw || /^none\./i.test(raw)) return null;
+  const slug = stripPrefix(prefix, raw).toLowerCase().replace(/_(normal|elite|boss|weak|strong)$/, "");
+  return slug || null;
 }
 
 function stripPrefix(prefix, raw) {
