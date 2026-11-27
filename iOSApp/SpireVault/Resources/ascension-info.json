@@ -1,0 +1,106 @@
+{
+ "tiers": [
+  {
+   "key": "standard",
+   "label": "Standard",
+   "band": [
+    0,
+    0
+   ],
+   "blurb": "The baseline. No modifiers — same difficulty you beat a character on for the first time."
+  },
+  {
+   "key": "early",
+   "label": "Early climb",
+   "band": [
+    1,
+    3
+   ],
+   "blurb": "More elites, stingier Ancient heals, and tighter gold. The first real step up from a casual clear."
+  },
+  {
+   "key": "mid",
+   "label": "Mid climb",
+   "band": [
+    4,
+    6
+   ],
+   "blurb": "A potion slot gone, a cursed starting card, and pricier removes. Resource management starts to bite."
+  },
+  {
+   "key": "expert",
+   "label": "Expert",
+   "band": [
+    7,
+    9
+   ],
+   "blurb": "Rare and upgraded cards dry up while enemies gain HP and damage. Tight margins on every act."
+  },
+  {
+   "key": "master",
+   "label": "Master",
+   "band": [
+    10,
+    10
+   ],
+   "blurb": "The Early Access ceiling: a second boss waits at the end of Act 3. Verify modifiers on the in-game level-select screen."
+  }
+ ],
+ "levels": {
+  "0": {
+   "title": "Baseline",
+   "modifier": null,
+   "detail": "No modifiers applied. Clears count toward unlocking Ascension 1."
+  },
+  "1": {
+   "title": "More elites",
+   "modifier": "Elites spawn more often",
+   "detail": "Roughly 60% more elite encounters appear across the run."
+  },
+  "2": {
+   "title": "Weaker heals",
+   "modifier": "Ancients heal less",
+   "detail": "Ancients restore only 80% of your missing HP — this includes Neow's heal at the start of a run."
+  },
+  "3": {
+   "title": "Gold squeeze",
+   "modifier": "Less gold drops",
+   "detail": "Enemies and treasure chests drop 25% less gold."
+  },
+  "4": {
+   "title": "Fewer potions",
+   "modifier": "One less potion slot",
+   "detail": "You start each run with one fewer potion slot."
+  },
+  "5": {
+   "title": "Cursed start",
+   "modifier": "Start with an Ascender's Bane",
+   "detail": "Each run begins with an Ascender's Bane in your deck."
+  },
+  "6": {
+   "title": "Expensive removes",
+   "modifier": "Pricier card removal",
+   "detail": "Card removal at the Merchant starts at 100 gold (up from 75), and each subsequent removal costs 50 gold more (up from 25)."
+  },
+  "7": {
+   "title": "Thinner rewards",
+   "modifier": "Rare & upgraded cards halved",
+   "detail": "Rare and upgraded cards appear half as often — in combat rewards from every enemy and in the Merchant's stock."
+  },
+  "8": {
+   "title": "Tankier enemies",
+   "modifier": "Enemies have more HP",
+   "detail": "All enemies have increased maximum HP."
+  },
+  "9": {
+   "title": "Harder hits",
+   "modifier": "Enemies deal more damage",
+   "detail": "All enemies deal increased damage and scale harder."
+  },
+  "10": {
+   "title": "Twin bosses",
+   "modifier": "Double Act 3 boss",
+   "detail": "You fight two bosses back-to-back at the end of Act 3 — the current Early Access ceiling."
+  }
+ }
+}
