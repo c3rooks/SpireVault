@@ -66,7 +66,12 @@ make test
 TEAM_ID=<team ID> NOTARY_PROFILE=spirevault-notary ./scripts/release.sh
 ```
 
-It archives a Release build signed with your **Developer ID Application** certificate, checks what ships, notarizes and staples the app, then builds, signs, notarizes and staples `SpireVault-Sync-<version>.dmg` in `~/Library/Caches/spirevault-safari/release/`. The one-time setup (certificate, `notarytool store-credentials`) is at the top of the script; the script never sees your Apple ID or password. `IDENTITY="Apple Development" NOTARIZE=0` rehearses everything except notarization.
+It archives a Release build signed with your **Developer ID Application** certificate, checks what ships, notarizes and staples the app, then builds, signs, notarizes and staples the disk image. In `~/Library/Caches/spirevault-safari/release/` it leaves two identical files; **upload both to the GitHub release**:
+
+- `SpireVault-Sync-<version>.dmg`, the build by version;
+- `SpireVault-Sync.dmg`, the fixed name that spirevault.app/safari points at (`https://github.com/c3rooks/SpireVault/releases/latest/download/SpireVault-Sync.dmg`), so that link always gets the newest release.
+
+The certificate has to be in this Mac's keychain: Xcode → Settings → Accounts → your team → Manage Certificates… → + → Developer ID Application (a Developer ID membership alone is not enough). The one-time setup (certificate, `notarytool store-credentials`) is at the top of the script; the script never sees your Apple ID or password. `IDENTITY="Apple Development" NOTARIZE=0` rehearses everything except notarization.
 
 Keep `MARKETING_VERSION` in `project.yml` and `version` in `WebExtension/manifest.json` the same; the script stops if they differ.
 

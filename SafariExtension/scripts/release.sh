@@ -17,7 +17,11 @@
 # signs with your Apple Development certificate, makes the .dmg, checks it):
 #   TEAM_ID=<team ID> IDENTITY="Apple Development" NOTARIZE=0 ./scripts/release.sh
 #
-# Output: ~/Library/Caches/spirevault-safari/release/SpireVault-Sync-<version>.dmg
+# Output, in ~/Library/Caches/spirevault-safari/release/ (upload both to the GitHub release):
+#   SpireVault-Sync-<version>.dmg   the build, by version
+#   SpireVault-Sync.dmg             the same file under the fixed name that
+#                                   spirevault.app/safari links to
+#                                   (…/releases/latest/download/SpireVault-Sync.dmg)
 set -eu
 
 : "${TEAM_ID:?Set TEAM_ID to your 10-character Apple team ID.}"
@@ -40,6 +44,8 @@ APP="$ARCHIVE/Products/Applications/SpireVault Sync.app"
 APPEX="$APP/Contents/PlugIns/SpireVault Sync Extension.appex"
 ZIP="$OUT/SpireVault-Sync-$VERSION.zip"
 DMG="$OUT/SpireVault-Sync-$VERSION.dmg"
+DMG_LATEST="$OUT/SpireVault-Sync.dmg"
+LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 
 step() { printf '\n==> %s\n' "$1"; }
 
@@ -102,6 +108,11 @@ ditto "$APP" "$STAGE/SpireVault Sync.app"
 ln -s /Applications "$STAGE/Applications"
 hdiutil create -quiet -volname "SpireVault Sync" -srcfolder "$STAGE" -fs HFS+ -format UDZO -ov "$DMG"
 codesign --sign "$IDENTITY" --timestamp "$DMG"
+# The archived and staged copies would otherwise stay registered with macOS, and
+# Safari could pick this Release build (app.spirevault.app only) over a Debug
+# build being tested on 127.0.0.1.
+"$LSREGISTER" -u "$APP" "$STAGE/SpireVault Sync.app" 2>/dev/null || true
+rm -rf "$STAGE"
 
 if [ "$NOTARIZE" = "1" ]; then
   step "Notarize the disk image"
@@ -114,7 +125,12 @@ if [ "$NOTARIZE" = "1" ]; then
 fi
 
 step "Done"
+# Same bytes under the fixed name (the notarization ticket is stapled inside, so the copy carries it).
+ditto "$DMG" "$DMG_LATEST"
+cmp -s "$DMG" "$DMG_LATEST" || { echo "error: $DMG_LATEST is not an exact copy" >&2; exit 1; }
 echo "$DMG"
+echo "$DMG_LATEST"
+echo "Upload both to the GitHub release; spirevault.app/safari serves the second."
 if [ "$NOTARIZE" != "1" ]; then
   echo "Rehearsal only: not notarized, so Gatekeeper will refuse it on other Macs."
 fi
