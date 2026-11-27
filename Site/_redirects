@@ -6,3 +6,7 @@
 # to the releases page (without this rule Pages would answer it with the
 # landing page itself).
 /assets/The.Vault.dmg   https://github.com/c3rooks/SpireVault/releases/latest   302
+# SpireVault Sync for Safari: one click starts the download of the latest
+# notarized app. The release script puts it on the GitHub release under this
+# fixed name as well as the versioned one.
+/safari   https://github.com/c3rooks/SpireVault/releases/latest/download/SpireVault-Sync.dmg   302

@@ -95,6 +95,7 @@ const REDIRECTS = Object.freeze([
   ["/coop", "/#coop"],
   ["/github", "https://github.com/c3rooks/SpireVault"],
   ["/assets/The.Vault.dmg", "https://github.com/c3rooks/SpireVault/releases/latest"],
+  ["/safari", "https://github.com/c3rooks/SpireVault/releases/latest/download/SpireVault-Sync.dmg"],
 ]);
 const REQUIRED_IDS = Object.freeze(["main", "features", "showcase", "coop", "trust", "install", "install-web", "install-mac", "install-win", "faq", "runcoach"]);
 const FIRST_SCREEN_BUDGET = Object.freeze({ desktop: 520 * 1024, phone: 400 * 1024 });

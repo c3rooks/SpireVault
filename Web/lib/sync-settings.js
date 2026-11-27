@@ -56,13 +56,13 @@ export function browserName(nav) {
  * What the card shows. Tones follow their meaning everywhere in the app:
  * ok (on), checking, warn (one thing for the player to do), off.
  * @param {{
- *   platform: ReturnType<typeof platformFor>, phase: string, browser?: string, storeUrl?: string,
+ *   platform: ReturnType<typeof platformFor>, phase: string, browser?: string, storeUrl?: string, store?: string,
  *   lastOkAt?: number, runCount?: number, profiles?: number, os?: string, isSignedIn?: boolean,
  *   hasLive?: boolean, isLiveOn?: boolean, now?: number,
  * }} input
  */
 export function cardModel(input) {
-  const { platform, phase, browser = "Chrome", storeUrl = "", lastOkAt = 0, runCount = 0, profiles = 0,
+  const { platform, phase, browser = "Chrome", storeUrl = "", store = "chrome", lastOkAt = 0, runCount = 0, profiles = 0,
     os = "", isSignedIn = false, hasLive = false, isLiveOn = true, now = Date.now() } = input;
   const base = { title: "Your runs, by themselves", foot: "privacy" };
 
@@ -83,7 +83,7 @@ export function cardModel(input) {
   }
 
   if (platform === "chromium" || platform === "safari-mac") {
-    const steps = platform === "safari-mac" ? safariSteps(phase, { storeUrl }) : chromiumSteps(phase, { browser, storeUrl, os });
+    const steps = platform === "safari-mac" ? safariSteps(phase, { storeUrl }) : chromiumSteps(phase, { browser, storeUrl, store, os });
     const chip = {
       reading: ["checking", "Reading your saves…"],
       "needs-switch": platform === "safari-mac" ? ["warn", "Needs a look"] : ["warn", "One step left"],
@@ -146,7 +146,7 @@ export function cardModel(input) {
 }
 
 /** The three steps in Chrome, Edge, Brave, Arc and Opera, for one bridge phase. */
-function chromiumSteps(phase, { browser, storeUrl, os }) {
+function chromiumSteps(phase, { browser, storeUrl, store, os }) {
   const isAdded = !["absent", "unknown", "probing", "unsupported"].includes(phase);
   const canRead = isAdded && phase !== "needs-switch";
   const doneText = {
@@ -158,8 +158,14 @@ function chromiumSteps(phase, { browser, storeUrl, os }) {
   return [
     {
       key: "install", state: isAdded ? "done" : "now", title: "Add SpireVault Sync",
-      text: isAdded ? "Added." : `Free in the Chrome Web Store. ${browser === "Chrome" ? "One click" : "One click, and it works in " + browser}; you come straight back here.`,
-      action: isAdded || !storeUrl ? null : { kind: "link", label: browser === "Chrome" ? "Add to Chrome" : "Get it from the Chrome Web Store", href: storeUrl },
+      text: isAdded ? "Added."
+        : store === "edge" ? "Free in Microsoft Edge Add-ons. One click; you come straight back here."
+          : `Free in the Chrome Web Store. ${browser === "Chrome" ? "One click" : "One click, and it works in " + browser}; you come straight back here.`,
+      action: isAdded || !storeUrl ? null : {
+        kind: "link",
+        label: store === "edge" ? "Get it for Edge" : browser === "Chrome" ? "Add to Chrome" : "Get it from the Chrome Web Store",
+        href: storeUrl,
+      },
     },
     {
       key: "allow", state: !isAdded ? "todo" : canRead ? "done" : "now", title: "Flip one switch",

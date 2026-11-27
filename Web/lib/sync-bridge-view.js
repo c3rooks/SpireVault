@@ -80,19 +80,27 @@ export function createView({ getState, runCount, openSetup, onToolbarChange = ()
   /** What the toolbar shows of the button: "none", "icon" or "label". */
   const formOf = (button) => (button.hidden ? "none" : button.classList.contains("is-compact") ? "icon" : "label");
 
-  /** Fits a row's button again when the row first gets a size (its tab shows) or the window changes width. */
-  const rowWidths = new WeakMap();
+  /** A row's size as the observer last left it, so a refit does not answer its own change. */
+  const sizeOf = (row) => { const r = row.getBoundingClientRect(); return `${Math.round(r.width)}x${Math.round(r.height)}`; };
+
+  /**
+   * Fits a row's button again whenever the row changes size: its tab shows,
+   * the window changes width, or what sits beside it grows (the web font
+   * arriving after the fit made the status line wider and pushed the toolbar
+   * onto a second line at 1100px).
+   */
+  const rowSizes = new WeakMap();
   const rowObserver = typeof ResizeObserver === "function"
     ? new ResizeObserver((entries) => {
       if (!needsSetup(getState().phase)) return;
       for (const entry of entries) {
-        const width = Math.round(entry.contentRect.width);
-        if (rowWidths.get(entry.target) === width) continue;
-        rowWidths.set(entry.target, width);
-        const button = entry.target.querySelector('[data-action="sync-setup"]');
+        const row = /** @type {HTMLElement} */ (entry.target);
+        if (rowSizes.get(row) === sizeOf(row)) continue;
+        const button = row.querySelector('[data-action="sync-setup"]');
         if (!button) continue;
         const before = formOf(button);
         fitToolbarButton(button);
+        rowSizes.set(row, sizeOf(row));
         if (formOf(button) !== before) onToolbarChange();
       }
     })
@@ -122,8 +130,8 @@ export function createView({ getState, runCount, openSetup, onToolbarChange = ()
       else button.hidden = true;
       if (formOf(button) !== before) isChanged = true;
       const row = button.parentElement?.parentElement;
-      if (isShown && row && rowObserver && !rowWidths.has(row)) {
-        rowWidths.set(row, Math.round(row.getBoundingClientRect().width));
+      if (isShown && row && rowObserver && !rowSizes.has(row)) {
+        rowSizes.set(row, sizeOf(row));
         rowObserver.observe(row);
       }
     });

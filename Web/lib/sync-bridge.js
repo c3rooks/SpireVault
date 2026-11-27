@@ -19,8 +19,8 @@ import {
   mergeWithLoaded, updateKnown, parseKnown, readableFiles, isRecordStale,
   isSupportedBrowser, storeFor, statusLine, nextPullAt,
 } from "/lib/sync-bridge-core.js?v=2";
-import { createView } from "/lib/sync-bridge-view.js?v=3";
-import { platformFor, browserName, cardModel, render as renderSettingsCard } from "/lib/sync-settings.js?v=2";
+import { createView } from "/lib/sync-bridge-view.js?v=4";
+import { platformFor, browserName, cardModel, render as renderSettingsCard } from "/lib/sync-settings.js?v=3";
 
 export { mergeWithLoaded };
 
@@ -30,10 +30,11 @@ export { mergeWithLoaded };
  *  where the extension is already installed or with ?sync=1 (for testing). */
 const STORE_URLS = Object.freeze({
   chrome: "https://chromewebstore.google.com/detail/bddnnhbbkhjchdnnknfndjfmojabgnfh",
+  // Empty until SpireVault Sync is listed in Microsoft Edge Add-ons; Edge uses the Chrome Web Store meanwhile.
   edge: "",
-  // SpireVault Sync for Safari is a Mac app (SafariExtension/); its notarized .dmg goes on the
-  // GitHub release beside the Mac app. Change here if it is hosted anywhere else.
-  safari: "https://github.com/c3rooks/SpireVault/releases/latest",
+  // SpireVault Sync for Safari is a Mac app (SafariExtension/). This short address on the
+  // landing site starts the download of the latest notarized .dmg (Site/_redirects).
+  safari: "https://spirevault.app/safari",
 });
 
 const STYLESHEET = "/lib/sync-bridge.css?v=4";
@@ -487,10 +488,16 @@ export function runsStatus({ count }) {
   return statusLine(state, { count });
 }
 
-/** Where this browser gets SpireVault Sync. Edge has no listing of its own: the Chrome Web Store. Safari: the Mac app. */
-function storeUrlFor(nav) {
+/** Which listing this browser gets SpireVault Sync from: its own store when it has one, else the Chrome Web Store (Safari: the Mac app, never Chrome's). */
+function storeKindFor(nav) {
   const store = storeFor(nav);
-  return STORE_URLS[store] || (store === "safari" ? "" : STORE_URLS.chrome);
+  if (STORE_URLS[store]) return store;
+  return store === "safari" ? "" : "chrome";
+}
+
+function storeUrlFor(nav) {
+  const kind = storeKindFor(nav);
+  return kind ? STORE_URLS[kind] : "";
 }
 
 /**
@@ -507,6 +514,7 @@ export function renderSettings(root) {
     phase: state.phase,
     browser: browserName(nav),
     storeUrl: storeUrlFor(nav),
+    store: storeKindFor(nav),
     lastOkAt: state.lastOkAt,
     runCount: deps ? deps.runCount() : 0,
     profiles: state.profiles || 0,

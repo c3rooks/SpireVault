@@ -70,9 +70,16 @@ check("not set up: step one is the store, one click", () => {
 });
 
 check("in Edge, the button names the store it opens", () => {
-  const m = S.cardModel({ platform: "chromium", phase: "absent", browser: "Edge", storeUrl: STORE });
+  const m = S.cardModel({ platform: "chromium", phase: "absent", browser: "Edge", storeUrl: STORE, store: "chrome" });
   assert.equal(m.steps[0].action.label, "Get it from the Chrome Web Store");
   assert.match(m.steps[0].text, /works in Edge/);
+});
+
+check("once Edge has its own listing, Edge users get it from Edge Add-ons", () => {
+  const EDGE = "https://microsoftedge.microsoft.com/addons/detail/example";
+  const m = S.cardModel({ platform: "chromium", phase: "absent", browser: "Edge", storeUrl: EDGE, store: "edge" });
+  assert.deepEqual(m.steps[0].action, { kind: "link", label: "Get it for Edge", href: EDGE });
+  assert.match(m.steps[0].text, /^Free in Microsoft Edge Add-ons\./);
 });
 
 check("added but the switch is off: one step left, the switch drawn, a button to open it", () => {
@@ -130,7 +137,7 @@ check("connected with the first release of the extension: no switch, it updates 
 
 // ---- everywhere else ---------------------------------------------------------------
 
-const MAC_APP = "https://github.com/c3rooks/SpireVault/releases/latest";
+const MAC_APP = "https://spirevault.app/safari";
 
 check("Safari, not set up: the Mac app first, and how to allow it if it's already there", () => {
   const m = S.cardModel({ platform: "safari-mac", phase: "absent", storeUrl: MAC_APP });

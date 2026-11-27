@@ -24,7 +24,7 @@ import * as RunDates from "/lib/run-dates.js?v=1";
 import * as CharInfo from "/lib/character-info.js?v=3";
 import * as RelicInfo from "/lib/relic-info.js?v=4";
 import * as OverlayEngine from "/lib/overlay-engine.js?v=1";
-import * as SyncBridge from "/lib/sync-bridge.js?v=5";
+import * as SyncBridge from "/lib/sync-bridge.js?v=6";
 import * as LiveRun from "/lib/live-run.js?v=3";
 import * as CloudWire from "/lib/cloud-run-wire.js?v=4";
 // Co-op is one-tap Play (lib/coop-play.js). The Play module is loaded on demand, for signed-in players only: it draws
@@ -93,7 +93,7 @@ const STS2_APP_ID = "2868840";
  * on an old client — instruct hard refresh. If it DOES match, the
  * bug is real and we can stop chasing cache ghosts.
  */
-const VAULT_BUILD = "v959-2026-11-27-safari-sync-local-only";
+const VAULT_BUILD = "v960-2026-11-27-store-links-local-only";
 
 /** True on wrangler pages dev / local loopback — not production hostnames. */
 function isLocalDevHost() {

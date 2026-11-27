@@ -589,7 +589,7 @@ async function main() {
     await page.locator(SETUP_BUTTON).click();
     const card = page.locator(CARD);
     await card.waitFor({ state: "visible" });
-    assert.equal(await card.getByRole("link", { name: "Get SpireVault Sync for Mac" }).getAttribute("href"), "https://github.com/c3rooks/SpireVault/releases/latest");
+    assert.equal(await card.getByRole("link", { name: "Get SpireVault Sync for Mac" }).getAttribute("href"), "https://spirevault.app/safari");
     assert.match(await card.innerText(), /Always Allow on This Website/);
     assert.equal(await card.locator(".sset-switch").count(), 0, "no Chrome file switch in Safari");
     assert.equal(await card.getByRole("link", { name: /Chrome/ }).count(), 0, "no Chrome store in Safari");
