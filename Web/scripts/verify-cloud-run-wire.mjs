@@ -215,7 +215,11 @@ await check("a Custom Run stays marked on another device", () => {
 });
 
 await check("the act timeline survives, room for room", () => {
-  assert.deepEqual(trip(parsed).pathByAct, parsed.pathByAct);
+  // The copy carries each room's type, one letter per room, and in `rooms`
+  // only the keys a letter cannot tell (see "named rooms" below). This save
+  // names none, so its rooms come back as their types.
+  const typesOnly = (path) => path.map((act) => ({ act: act.act, nodes: act.nodes.map(({ floor, type }) => ({ floor, type })) }));
+  assert.deepEqual(trip(parsed).pathByAct, typesOnly(parsed.pathByAct));
   assert.equal(parsed.pathByAct[1].nodes[2].type, "chest");
 });
 
@@ -367,6 +371,72 @@ await check("a run with no card rewards still carries its detail up", () => {
   assert.deepEqual(Wire.runsToSend([quitEarly], Wire.indexOfCopy(served([quitEarly]))), []);
   const after = Wire.indexAfterSend(Wire.indexOfCopy([oldCopy(quitEarlySave)]), [quitEarly]);
   assert.deepEqual(Wire.runsToSend([quitEarly], after), []);
+});
+
+// ---- named rooms ---------------------------------------------------------------------
+// The path's letters say a room was a boss or an event; the run sheet shows
+// the game's own icon for which boss, which Ancient and what a "?" room held.
+// `rooms` carries those names (2026-11-27), only where the letter cannot tell.
+
+const namedPoint = (mapType, roomType, model) => ({
+  map_point_type: mapType,
+  rooms: [{ room_type: roomType, ...(model ? { model_id: model } : {}) }],
+  player_stats: [{ current_hp: 50, max_hp: 70, current_gold: 99 }],
+});
+const namedSave = parseSTS2Run(saveFile({ start_time: 1794300000, map_point_history: [[
+  namedPoint("ancient", "event", "EVENT.NEOW"),
+  namedPoint("monster", "monster", "ENCOUNTER.SLIMES_WEAK"),
+  namedPoint("unknown", "monster", "ENCOUNTER.NIBBITS_WEAK"),
+  namedPoint("unknown", "event", "EVENT.SELF_HELP_BOOK"),
+  namedPoint("rest_site", "rest_site"),
+  namedPoint("unknown", "treasure"),
+  namedPoint("boss", "boss", "ENCOUNTER.VANTOM_BOSS"),
+]] }), "1794300000.run");
+const roomsOf = (run) => run.pathByAct.flatMap((act) => act.nodes.map((node) => node.room ?? null));
+
+await check("which boss, which Ancient and what a ? held survive the copy", () => {
+  const wire = Wire.toWire(namedSave);
+  assert.deepEqual(wire.path, ["vccvrtb"], "a Rest Site is a rest, not an unknown room");
+  assert.equal(wire.rooms, "1:neow;3:unknown_monster;6:unknown_treasure;7:vantom_boss", "only the rooms the letters cannot tell");
+  assert.deepEqual(roomsOf(trip(namedSave)), ["neow", null, "unknown_monster", null, null, "unknown_treasure", "vantom_boss"]);
+});
+
+await check("a named room that does not fit its room is dropped", () => {
+  const wire = { ...Wire.toWire(namedSave), rooms: "1:neow;2:vantom_boss;3:<b>;5:unknown_shop;7:neow;9:pael" };
+  assert.deepEqual(roomsOf(Wire.fromWire(wire)), ["neow", null, null, null, null, null, null]);
+  for (const rooms of [42, ["1:neow"], "x".repeat(5000), "1:NEOW"]) {
+    assert.deepEqual(roomsOf(Wire.fromWire({ ...Wire.toWire(namedSave), rooms })), [null, null, null, null, null, null, null]);
+  }
+  assert.equal(Wire.toWire(parsed).rooms, undefined, "a save with no named rooms sends none");
+});
+
+await check("a copy without named rooms is filled once, then left alone", () => {
+  const local = asLoaded(trip(namedSave));
+  const { rooms, ...copyWithout } = Wire.toWire(namedSave);
+  assert.equal(Wire.hasDetailCopyLacks([local], [asLoaded(Wire.fromWire(copyWithout))]), true);
+  assert.deepEqual(Wire.runsToSend([local], Wire.indexOfCopy([copyWithout])), [local]);
+  assert.deepEqual(Wire.runsToSend([local], Wire.indexOfCopy(served([local]))), []);
+  assert.deepEqual(Wire.runsToSend([local], Wire.indexAfterSend(Wire.indexOfCopy([copyWithout]), [local])), []);
+});
+
+await check("a later record without named rooms keeps the device's", () => {
+  const local = asLoaded(trip(namedSave));
+  const { rooms, ...copyWithout } = Wire.toWire(namedSave);
+  const later = { ...asLoaded(Wire.fromWire(copyWithout)), endedAt: new Date(local.endedAt.getTime() + 60_000), floorReached: 8 };
+  const kept = Wire.bestOf(local, later);
+  assert.equal(kept.floorReached, 8, "the later record still wins");
+  assert.deepEqual(roomsOf(kept), roomsOf(local));
+  assert.deepEqual(roomsOf(later), [null, null, null, null, null, null, null], "the later record itself is left as it was");
+});
+
+await check("a device that cached the old copy takes the new path whole, rests and all", () => {
+  // The copy before 2026-11-27: Rest Sites as "u", no named rooms.
+  const { rooms, ...copyWithout } = Wire.toWire(namedSave);
+  const cached = asLoaded(Wire.fromWire({ ...copyWithout, path: ["vccvutb"] }));
+  const fresh = asLoaded(trip(namedSave));
+  const kept = Wire.bestOf(cached, fresh);
+  assert.deepEqual(kept.pathByAct, fresh.pathByAct);
+  assert.equal(kept.pathByAct[0].nodes[4].type, "rest");
 });
 
 await check("a device with nothing new stays quiet", () => {

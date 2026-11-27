@@ -272,6 +272,11 @@ export function parseSTS2Run(obj, sourceName = "unknown.run", context = {}) {
   // `type` is one of: "combat" | "elite" | "shop" | "rest" | "event"
   //                 | "chest" | "boss" | "unknown"
   //
+  // `room` (when the save says) is the game's own name for the room's
+  // Run History icon: "monster", "rest_site", "unknown_monster" (a "?"
+  // room that held a fight), "neow" (an Ancient), "vantom_boss" (a boss).
+  // lib/run-history-icons.js turns it into the picture.
+  //
   // This is what powers the "Act Timeline" view in the run-detail
   // modal — a faithful representation of the linear path the player
   // walked, not a fabricated branching map. The .run file does NOT
@@ -294,7 +299,8 @@ export function parseSTS2Run(obj, sourceName = "unknown.run", context = {}) {
       for (const point of act) {
         floor += 1;
         const type = pickSource(point);
-        actNodes.push({ floor, type });
+        const room = roomKey(point);
+        actNodes.push(room ? { floor, type, room } : { floor, type });
 
         if (!point || typeof point !== "object") continue;
         const stats = statsOf(point, player, seat.index, isCoop);
@@ -551,12 +557,32 @@ function inferCharacterFromRelics(player) {
   return null;
 }
 
+/**
+ * The game's own key for a room's Run History icon (it draws
+ * `ui/run_history/<key>.png`): "unknown_" plus what a "?" room held, the
+ * Ancient for an Ancient's room, the encounter for a boss, otherwise the map
+ * point type. null when the save does not say.
+ * @returns {string | null}
+ */
+function roomKey(point) {
+  const mapType = typeof point?.map_point_type === "string" ? point.map_point_type.toLowerCase() : "";
+  const room = Array.isArray(point?.rooms) ? point.rooms[0] : null;
+  const roomType = typeof room?.room_type === "string" ? room.room_type.toLowerCase() : "";
+  const model = typeof room?.model_id === "string" ? room.model_id.toLowerCase().replace(/^[a-z]+\./, "") : "";
+  const key = (value) => (/^[a-z0-9_]{1,48}$/.test(value) ? value : null);
+  if (mapType === "unknown") return roomType === "event" ? "event" : roomType ? key(`unknown_${roomType}`) : null;
+  if ((mapType === "ancient" || mapType === "boss") && model) return key(model) ?? key(mapType);
+  return mapType ? key(mapType) : null;
+}
+
 function pickSource(point) {
   const mapType = (point?.map_point_type ?? "").toLowerCase();
   if (mapType === "boss")     return "boss";
   if (mapType === "elite")    return "elite";
   if (mapType === "shop")     return "shop";
-  if (mapType === "rest" || mapType === "campfire") return "rest";
+  // STS2 writes "rest_site"; before 2026-11-27 it fell through to "unknown",
+  // so Rest Sites showed as a faded "?" and were left out of the act counts.
+  if (mapType === "rest_site" || mapType === "rest" || mapType === "campfire") return "rest";
   const room = Array.isArray(point?.rooms) ? point.rooms[0] : null;
   const roomType = (room?.room_type ?? "").toLowerCase();
   if (roomType === "monster" || roomType === "combat") return "combat";
@@ -564,7 +590,7 @@ function pickSource(point) {
   if (roomType === "boss")     return "boss";
   if (roomType === "shop")     return "shop";
   if (roomType === "event")    return "event";
-  if (roomType === "rest" || roomType === "campfire") return "rest";
+  if (roomType === "rest_site" || roomType === "rest" || roomType === "campfire") return "rest";
   if (roomType === "ancient" || roomType === "treasure") return "chest";
   return "unknown";
 }

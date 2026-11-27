@@ -67,7 +67,8 @@ import { esc } from "./html.js?v=1";
  * @typedef {Object} PathNode
  * @property {number} floor
  * @property {string} type        combat | elite | shop | rest | event | chest | boss | unknown
- * @property {string} typeLabel
+ * @property {string} typeLabel   the game's name for the room ("Boss: Vantom", "Unknown: Enemy")
+ * @property {string} icon        the game's Run History icon for the room
  * @property {""|"death"|"abandon"|"win"} mark
  */
 
@@ -91,7 +92,7 @@ import { esc } from "./html.js?v=1";
  *   stats: ReadonlyArray<{ label: string, value: string }>,
  *   acts: ReadonlyArray<ActModel>,
  *   roomCount: number,
- *   legend: ReadonlyArray<{ type: string, label: string }>,
+ *   legend: ReadonlyArray<{ src: string, label: string }>,
  *   relics: ReadonlyArray<{ label: string, src: string|null }>,
  *   deck: ReadonlyArray<{ label: string, src: string|null, count: number, upgraded: boolean }>,
  *   deckCount: number,
@@ -396,7 +397,7 @@ function pathNode(node) {
   const sr = `Floor ${node.floor}, ${node.typeLabel}${node.mark ? `, ${MARK_LABEL[node.mark]}` : ""}`;
   return `
     <li class="v-node v-node--${esc(node.type)}${isBoss ? " is-boss" : ""}${markClass}" title="Floor ${node.floor} · ${esc(node.typeLabel)}${node.mark ? ` · ${MARK_LABEL[node.mark]}` : ""}">
-      <span class="v-node-orb"><span class="path-node-icon" data-node-type="${esc(node.type)}" aria-hidden="true"></span>${badge}</span>
+      <span class="v-node-orb"><img class="path-node-icon" data-node-type="${esc(node.type)}" src="${esc(node.icon)}" alt="" width="32" height="32" decoding="async" aria-hidden="true">${badge}</span>
       <span class="v-node-floor" aria-hidden="true">${node.floor}</span>
       <span class="v-sr">${esc(sr)}</span>
     </li>`;
@@ -426,7 +427,7 @@ function actBlock(act) {
 function pathSection(model) {
   if (!model.acts.length) return "";
   const legend = model.legend
-    .map((item) => `<li><span class="path-node-icon" data-node-type="${esc(item.type)}" aria-hidden="true"></span>${esc(item.label)}</li>`)
+    .map((item) => `<li><img class="path-node-icon" src="${esc(item.src)}" alt="" width="22" height="22" decoding="async" aria-hidden="true">${esc(item.label)}</li>`)
     .join("");
   return `
     <section class="v-rd-sec v-rd-path">

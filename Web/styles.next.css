@@ -14704,16 +14704,8 @@
   .v-rd .path-node-icon {
     display: block;
     flex: none;
-    background: center / contain no-repeat;
+    object-fit: contain;
   }
-  .v-rd .path-node-icon[data-node-type="event"],
-  .v-rd .path-node-icon[data-node-type="unknown"] { background-image: url("/assets/sts2/map-icons/event.webp?v=3"); }
-  .v-rd .path-node-icon[data-node-type="shop"] { background-image: url("/assets/sts2/map-icons/shop.webp?v=3"); }
-  .v-rd .path-node-icon[data-node-type="chest"] { background-image: url("/assets/sts2/map-icons/chest.webp?v=3"); }
-  .v-rd .path-node-icon[data-node-type="rest"] { background-image: url("/assets/sts2/map-icons/rest.webp?v=4"); }
-  .v-rd .path-node-icon[data-node-type="combat"] { background-image: url("/assets/sts2/map-icons/combat.webp?v=3"); }
-  .v-rd .path-node-icon[data-node-type="elite"] { background-image: url("/assets/sts2/map-icons/elite.webp?v=3"); }
-  .v-rd .path-node-icon[data-node-type="boss"] { background-image: url("/assets/sts2/map-icons/boss.webp?v=3"); }
   .v-rd-relics {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));

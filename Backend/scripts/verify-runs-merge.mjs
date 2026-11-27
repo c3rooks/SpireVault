@@ -65,6 +65,8 @@ function fakeEnv() {
 }
 
 const ENDED = "2026-11-18T16:36:19.000Z";
+/** The rooms `path` cannot tell: an Ancient, the boss, a "?" that held a chest. */
+const ROOMS = "2:neow;6:vantom_boss;9:unknown_treasure";
 
 /** A run as web builds since 2026-11-18 send it. */
 const fullRun = (extra = {}) => ({
@@ -82,6 +84,7 @@ const fullRun = (extra = {}) => ({
   wasAbandoned: true,
   modifiers: ["double_time", "flight"],
   path: ["cvcsrb", "cet"],
+  rooms: ROOMS,
   partySize: 2,
   party: ["ironclad", "silent"],
   ...extra,
@@ -89,7 +92,7 @@ const fullRun = (extra = {}) => ({
 
 /** The same run as older web builds send it: totals only. */
 const thinRun = (extra = {}) => {
-  const { picks, gameMode, wasAbandoned, modifiers, path, partySize, party, ...basics } = fullRun();
+  const { picks, gameMode, wasAbandoned, modifiers, path, rooms, partySize, party, ...basics } = fullRun();
   return { ...basics, ...extra };
 };
 
@@ -110,6 +113,7 @@ await check("a stored run keeps what the tabs show", async () => {
   assert.equal(run.gameMode, "daily");
   assert.deepEqual(run.modifiers, ["double_time", "flight"]);
   assert.deepEqual(run.path, ["cvcsrb", "cet"]);
+  assert.equal(run.rooms, ROOMS);
   assert.equal(run.partySize, 2);
   assert.deepEqual(run.party, ["ironclad", "silent"]);
 });
@@ -124,6 +128,7 @@ await check("an older build's upload does not erase card picks", async () => {
   assert.equal(run.gameMode, "daily");
   assert.deepEqual(run.modifiers, ["double_time", "flight"]);
   assert.deepEqual(run.path, ["cvcsrb", "cet"]);
+  assert.equal(run.rooms, ROOMS, "named rooms are still there");
   assert.deepEqual(run.party, ["ironclad", "silent"]);
 });
 
@@ -251,6 +256,18 @@ await check("junk in the new fields is dropped, not stored", async () => {
   assert.equal(run.party, undefined);
   assert.equal(run.partySize, undefined);
   assert.equal(run.gameMode, undefined);
+});
+
+await check("named rooms in any other shape are dropped; too many are cut at a whole pair", async () => {
+  const env = fakeEnv();
+  for (const [index, rooms] of ["1:<b>", "1:Neow", "neow", "1:neow;", ";1:neow", "1:neow;;2:pael", "1234:neow", 42, ["1:neow"], ""].entries()) {
+    await Runs.uploadRuns(env, STEAM_ID, { runs: [thinRun({ id: `rooms-${index}`, rooms })] }, "web");
+  }
+  assert.ok((await stored(env)).every((run) => run.rooms === undefined));
+  const many = Array.from({ length: 400 }, (_, i) => `${i + 1}:unknown_monster`).join(";");
+  await Runs.uploadRuns(env, STEAM_ID, { runs: [thinRun({ id: "rooms-long", rooms: many })] }, "web");
+  const long = (await stored(env)).find((run) => run.id === "rooms-long").rooms;
+  assert.ok(long.length <= 2000 && long.endsWith(":unknown_monster") && many.startsWith(long));
 });
 
 await check("a thin run stores no empty extras", async () => {

@@ -8,7 +8,8 @@
 // carry what the tabs show, not only the totals: card picks (Cards, the run
 // sheet), whether a run was abandoned, its mode and modifiers, whether it was
 // a Custom Run (left out of win streaks), its party and the rooms it walked
-// (the act timeline).
+// (the act timeline), down to which boss, which Ancient and what each "?"
+// room held, so the run sheet shows the game's own icon for every room.
 //
 // Until 2026-11-18 the upload read `run.cardChoices`, a field the parser
 // never wrote (it writes `cardPicks`), so every copy held no card picks and
@@ -39,6 +40,8 @@ export const LIMITS = Object.freeze({
   modifiers: 16,
   acts: 12,
   roomsPerAct: 80,
+  /** Length of one run's `rooms` string. A long real run is about 300. */
+  roomsChars: 2000,
   party: 8,
 });
 
@@ -55,6 +58,39 @@ const ROOM_CODES = Object.freeze({
 });
 const ROOM_TYPES = Object.freeze(Object.fromEntries(Object.entries(ROOM_CODES).map(([type, code]) => [code, type])));
 const UNKNOWN_ROOM = "unknown";
+
+/**
+ * The game's room key (lib/sts2-run-parser.js) a room type already implies.
+ * `rooms` carries only the keys that say more: a boss, an Ancient, a "?"
+ * room's contents.
+ */
+const IMPLIED_ROOM = Object.freeze({ combat: "monster", elite: "elite", shop: "shop", rest: "rest_site", event: "event", chest: "treasure", boss: "boss" });
+const ROOM_KEY = /^[a-z0-9_]{1,48}$/;
+const ROOM_SEPARATOR = ";";
+const ROOM_FLOOR_SEPARATOR = ":";
+
+/**
+ * Whether a room key can belong to a room of this type, so a key read back
+ * against a different record's rooms never lands on the wrong room.
+ * @param {string} type @param {unknown} room
+ */
+function roomFits(type, room) {
+  if (typeof room !== "string" || !ROOM_KEY.test(room)) return false;
+  if (type === "boss") return room === "boss" || room.endsWith("_boss");
+  if (room.startsWith("unknown_")) return IMPLIED_ROOM[type] === room.slice("unknown_".length);
+  if (type === "event") return !room.endsWith("_boss");
+  return IMPLIED_ROOM[type] === room;
+}
+
+/** A room key worth sending: it fits the room and says more than its type. @param {any} node */
+function namedRoom(node) {
+  return roomFits(node?.type, node?.room) && node.room !== IMPLIED_ROOM[node.type] ? node.room : null;
+}
+
+/** Whether a run's path names any room beyond its type. @param {any} run */
+function hasNamedRooms(run) {
+  return Array.isArray(run?.pathByAct) && run.pathByAct.some((act) => Array.isArray(act?.nodes) && act.nodes.some((node) => namedRoom(node)));
+}
 
 /** @param {unknown} value @returns {string | undefined} */
 function textOrNothing(value) {
@@ -174,6 +210,7 @@ export function toWire(run) {
     isCustom: run.isCustom === true ? true : undefined,
     modifiers: modifiers.length ? modifiers : undefined,
     path: pathToWire(run),
+    rooms: roomsToWire(run),
     partySize,
     // A party of one is the run's own character; only a co-op party is spelled out.
     party: partySize && partySize > 1 && Array.isArray(run.party)
@@ -209,6 +246,53 @@ function sameSide(a, b) {
 }
 
 /** @param {unknown} path @returns {Array<{ act: number, nodes: Array<{ floor: number, type: string }> }>} */
+/**
+ * The rooms the path's letters cannot tell, as `floor:key` pairs: `1:neow;
+ * 6:unknown_monster;17:vantom_boss`. Whole pairs only.
+ * @param {any} run @returns {string | undefined}
+ */
+function roomsToWire(run) {
+  if (!Array.isArray(run.pathByAct)) return undefined;
+  const pairs = [];
+  let length = 0;
+  for (const act of run.pathByAct.slice(0, LIMITS.acts)) {
+    for (const node of (Array.isArray(act?.nodes) ? act.nodes.slice(0, LIMITS.roomsPerAct) : [])) {
+      const room = namedRoom(node);
+      const floor = Math.floor(Number(node?.floor));
+      if (!room || !(floor >= 1 && floor <= 999)) continue;
+      const pair = `${floor}${ROOM_FLOOR_SEPARATOR}${room}`;
+      if (length + pair.length + 1 > LIMITS.roomsChars) return pairs.join(ROOM_SEPARATOR) || undefined;
+      pairs.push(pair);
+      length += pair.length + 1;
+    }
+  }
+  return pairs.length ? pairs.join(ROOM_SEPARATOR) : undefined;
+}
+
+/** floor -> room key from the server's `rooms` string. @param {unknown} text @returns {Map<number, string>} */
+function roomsFromText(text) {
+  const rooms = new Map();
+  if (typeof text !== "string" || text.length > LIMITS.roomsChars) return rooms;
+  for (const pair of text.split(ROOM_SEPARATOR)) {
+    const [floor, room] = pair.split(ROOM_FLOOR_SEPARATOR);
+    if (/^\d{1,3}$/.test(floor ?? "") && ROOM_KEY.test(room ?? "")) rooms.set(Number(floor), room);
+  }
+  return rooms;
+}
+
+/**
+ * The path with each room's key from `rooms` where it fits that room.
+ * A new path: the given one is left as it was.
+ * @param {ReturnType<typeof pathFromWire>} pathByAct @param {Map<number, string>} rooms
+ */
+function withRooms(pathByAct, rooms) {
+  if (rooms.size === 0) return pathByAct;
+  return pathByAct.map((act) => ({
+    ...act,
+    nodes: act.nodes.map((node) => (!node.room && roomFits(node.type, rooms.get(node.floor)) ? { ...node, room: rooms.get(node.floor) } : node)),
+  }));
+}
+
 function pathFromWire(path) {
   if (!Array.isArray(path)) return [];
   let floor = 0;
@@ -285,8 +369,8 @@ function cardPicksFromWire(picks, cardChoices, roomByFloor) {
  * @param {any} wire
  */
 export function fromWire(wire) {
-  const { picks, cardChoices, path, party, partySize, seat, isCustom, ...rest } = wire ?? {};
-  const pathByAct = pathFromWire(path);
+  const { picks, cardChoices, path, rooms, party, partySize, seat, isCustom, ...rest } = wire ?? {};
+  const pathByAct = withRooms(pathFromWire(path), roomsFromText(rooms));
   const roomByFloor = new Map(pathByAct.flatMap((act) => act.nodes.map((node) => /** @type {[number, string]} */ ([node.floor, node.type]))));
   const size = Number.isFinite(partySize) ? Math.max(1, Math.min(LIMITS.party, Math.floor(partySize))) : undefined;
   const listed = Array.isArray(party)
@@ -369,6 +453,10 @@ export function bestOf(local, cloud) {
     if (field === "cardPicks" && !sameSide(winner, other)) continue;
     if (!isFilled(winner?.[field]) && isFilled(other?.[field])) filled[field] = other[field];
   }
+  // A path that names its rooms comes from a reading of the save made since
+  // 2026-11-27, which also reads Rest Sites as rests (older ones said
+  // "unknown"). Both records describe one save, so that path is taken whole.
+  if (!filled.pathByAct && !hasNamedRooms(winner) && hasNamedRooms(other)) filled.pathByAct = other.pathByAct;
   return Object.keys(filled).length > 0 ? { ...winner, ...filled } : winner;
 }
 
@@ -387,12 +475,13 @@ export function hasRunsCopyLacks(localRuns, cloudRuns) {
  * was written by an older build (or the save had none).
  * `isCustom` is only ever true, so a record without it is either a
  * standard run or one written before 2026-11-22.
- * @typedef {{ hasPicks: boolean, hasPath: boolean, hasPartySize: boolean, hasSeat: boolean, isCustom: boolean }} RunDetail
+ * `hasRooms`: the path names rooms beyond their type (builds since 2026-11-27).
+ * @typedef {{ hasPicks: boolean, hasPath: boolean, hasRooms: boolean, hasPartySize: boolean, hasSeat: boolean, isCustom: boolean }} RunDetail
  */
 
 /** @param {any} run a loaded run @returns {RunDetail} */
 function detailOf(run) {
-  return { hasPicks: hasCardPicks(run), hasPath: hasPath(run), hasPartySize: Number.isFinite(run?.partySize), hasSeat: hasSeat(run), isCustom: run?.isCustom === true };
+  return { hasPicks: hasCardPicks(run), hasPath: hasPath(run), hasRooms: hasNamedRooms(run), hasPartySize: Number.isFinite(run?.partySize), hasSeat: hasSeat(run), isCustom: run?.isCustom === true };
 }
 
 /**
@@ -402,7 +491,7 @@ function detailOf(run) {
  * @param {RunDetail} local @param {RunDetail} held
  */
 function hasMoreDetail(local, held) {
-  return (local.hasPicks && !held.hasPicks) || (local.hasPath && !held.hasPath) || (local.hasPartySize && !held.hasPartySize)
+  return (local.hasPicks && !held.hasPicks) || (local.hasPath && !held.hasPath) || (local.hasRooms && !held.hasRooms) || (local.hasPartySize && !held.hasPartySize)
     || (local.hasSeat && !held.hasSeat) || (local.isCustom && !held.isCustom);
 }
 
@@ -449,7 +538,7 @@ export function indexOfCopy(wireRuns) {
     const hasPicks = (typeof run.picks === "string" && run.picks.length > 0)
       || (Array.isArray(run.cardChoices) && run.cardChoices.length > 0);
     const hasRooms = Array.isArray(run.path) && run.path.some((act) => typeof act === "string" && act.length > 0);
-    index.set(run.id, { end: Date.parse(run.endedAt) || 0, hasPicks, hasPath: hasRooms, hasPartySize: Number.isFinite(run.partySize), hasSeat: hasSeat(run), isCustom: run.isCustom === true });
+    index.set(run.id, { end: Date.parse(run.endedAt) || 0, hasPicks, hasPath: hasRooms, hasRooms: typeof run.rooms === "string" && run.rooms.length > 0, hasPartySize: Number.isFinite(run.partySize), hasSeat: hasSeat(run), isCustom: run.isCustom === true });
   }
   return index;
 }
@@ -487,6 +576,7 @@ export function indexAfterSend(index, sent) {
       end: Math.max(held?.end ?? 0, endTime(run)),
       hasPicks: Boolean(held?.hasPicks) || sentDetail.hasPicks,
       hasPath: Boolean(held?.hasPath) || sentDetail.hasPath,
+      hasRooms: Boolean(held?.hasRooms) || sentDetail.hasRooms,
       hasPartySize: Boolean(held?.hasPartySize) || sentDetail.hasPartySize,
       // The upload stays on a tie, so the copy now says what was sent.
       hasSeat: sentDetail.hasSeat,

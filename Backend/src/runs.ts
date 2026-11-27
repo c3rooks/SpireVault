@@ -76,6 +76,12 @@ export interface RunSummary {
   /** The rooms walked, one string per act and one letter per room
    *  (Web/lib/cloud-run-wire.js holds the letters). */
   path?: string[];
+  /** The rooms `path`'s letters cannot tell: which boss, which Ancient, what
+   *  a "?" room turned out to be. One string, `floor:key` pairs joined by
+   *  ";", keys being the game's own Run History icon names (`1:neow;
+   *  6:unknown_monster;17:vantom_boss`). Web builds since 2026-11-27 send it;
+   *  the run sheet shows those rooms' own icons on every device. */
+  rooms?: string;
   /** Players in the run's save file; 1 for a solo run. */
   partySize?: number;
   /** A co-op party's characters, in the save's order; "" for one that could
@@ -90,7 +96,7 @@ export interface RunSummary {
 /** The fields one record of a run may lack because the client that sent it
  *  predates them. When two records of a run meet, values for these survive
  *  from whichever has them (see withDetailFrom). */
-const DETAIL_FIELDS = ["picks", "gameMode", "wasAbandoned", "isCustom", "modifiers", "path", "partySize", "party"] as const;
+const DETAIL_FIELDS = ["picks", "gameMode", "wasAbandoned", "isCustom", "modifiers", "path", "rooms", "partySize", "party"] as const;
 
 interface RunsBlob {
   runs: RunSummary[];
@@ -130,6 +136,10 @@ const MAX_MODIFIERS = 16;
 const MAX_ACTS = 12;
 const MAX_ROOMS_PER_ACT = 80;
 const MAX_PARTY = 8;
+/** Length of one run's `rooms` string. A long real run is about 300. */
+const MAX_ROOMS_CHARS = 2_000;
+/** `rooms`: `floor:key` pairs joined by ";". */
+const ROOMS_PATTERN = /^\d{1,3}:[a-z0-9_]{1,48}(;\d{1,3}:[a-z0-9_]{1,48})*$/;
 /** One act of `path`: lower-case room letters only. */
 const ACT_PATH_PATTERN = /^[a-z]*$/;
 
@@ -178,6 +188,16 @@ function sanitizePicks(v: unknown): string | undefined {
   if (v.length <= MAX_PICKS_CHARS) return v;
   const lastWholeScreen = v.lastIndexOf(";", MAX_PICKS_CHARS);
   return lastWholeScreen > 0 ? v.slice(0, lastWholeScreen) : undefined;
+}
+
+/** One run's named rooms, or undefined. Too long is cut at the last whole
+ *  pair; anything outside the format drops the lot. */
+function sanitizeRooms(v: unknown): string | undefined {
+  if (typeof v !== "string" || v.length === 0 || v.length > MAX_ROOMS_CHARS * 4) return undefined;
+  const lastWholePair = v.length > MAX_ROOMS_CHARS ? v.lastIndexOf(";", MAX_ROOMS_CHARS) : v.length;
+  if (lastWholePair <= 0) return undefined;
+  const rooms = v.slice(0, lastWholePair);
+  return ROOMS_PATTERN.test(rooms) ? rooms : undefined;
 }
 
 function sanitizePartySize(v: unknown): number | undefined {
@@ -241,6 +261,7 @@ function sanitizeRun(raw: unknown): RunSummary | null {
     isCustom: r.isCustom === true ? true : undefined,
     modifiers: optionalStringArr(r.modifiers, MAX_MODIFIERS),
     path: sanitizePath(r.path),
+    rooms: sanitizeRooms(r.rooms),
     partySize,
     party: sanitizeParty(r.party),
     seat: sanitizeSeat(r.seat, partySize),

@@ -13,9 +13,9 @@
 //   Co-op (presence + canned-message invite system + Steam deep-links)
 // =========================================================================
 
-import * as Stats from "/lib/stats-engine.js?v=10";
+import * as Stats from "/lib/stats-engine.js?v=11";
 import * as RunOwner from "/lib/run-owner.js?v=1";
-import * as Filters from "/lib/stat-filters.js?v=4";
+import * as Filters from "/lib/stat-filters.js?v=5";
 import * as HistoryStore from "/lib/history-store.js?v=9";
 import * as InviteAPI from "/lib/invites.js?v=4";
 import * as HighlightsAPI from "/lib/highlights.js?v=1";
@@ -25,7 +25,8 @@ import * as CharInfo from "/lib/character-info.js?v=3";
 import * as RelicInfo from "/lib/relic-info.js?v=4";
 import * as OverlayEngine from "/lib/overlay-engine.js?v=1";
 import * as SyncBridge from "/lib/sync-bridge.js?v=2";
-import * as CloudWire from "/lib/cloud-run-wire.js?v=4";
+import * as CloudWire from "/lib/cloud-run-wire.js?v=5";
+import * as RoomIcons from "/lib/run-history-icons.js?v=1";
 // Co-op is one-tap Play (lib/coop-play.js). The Play module is loaded on demand, for signed-in players only: it draws
 // the inked climbers from /lib/ui/, and signed-out visitors (classic look by
 // default) must not download any of the new UI.
@@ -1487,7 +1488,7 @@ let UI = null;
  *  below happens once per tab session, never in a loop. */
 const UI_RETRY_KEY = "vault.web.ui.retry";
 const uiReady = IS_UI_NEXT
-  ? import("/lib/ui/index.js?v=23")
+  ? import("/lib/ui/index.js?v=24")
       .then((mod) => {
         mod.bootUI({
           stageTabs: STAGE_TABS,
@@ -3172,7 +3173,7 @@ async function boot() {
       isDemoMode = false;
     } else {
       try {
-        const { getDemoRuns } = await import("./lib/demo-runs.js?v=2");
+        const { getDemoRuns } = await import("./lib/demo-runs.js?v=3");
         parsedRuns = getDemoRuns();
         isDemoMode = true;
       } catch {
@@ -7102,12 +7103,22 @@ function triggerFilePicker() {
  *      impossible. Always falls through to a plain <input type="file">.
  */
 
+/**
+ * Bump when lib/sts2-run-parser.js starts reading something new from the
+ * saves. Runs are cached already parsed, so a linked folder whose files did
+ * not change would otherwise keep the old reading until the next new run.
+ * 2: each room's game key (bosses, Ancients, "?" rooms) for the act path
+ *    icons, and Rest Sites read as rests (they came through as unknown).
+ */
+const RUN_PARSE_REVISION = 2;
+
 /** Stable fingerprint of a `.run` tree so the background loop skips work when nothing changed. */
 function fingerprintFromFiles(files) {
-  return Array.from(files || [])
+  const listing = Array.from(files || [])
     .map((f) => `${f.webkitRelativePath || f.name}:${f.size}:${f.lastModified}`)
     .sort()
     .join("\n");
+  return `parse:${RUN_PARSE_REVISION}\n${listing}`;
 }
 
 let lastDirectoryFingerprint = "";
@@ -9910,7 +9921,7 @@ function renderDemoBanner() {
 let cachedKnownSchemas = null;
 async function loadKnownSchemas() {
   if (cachedKnownSchemas) return cachedKnownSchemas;
-  const mod = await import("./lib/sts2-run-parser.js?v=5");
+  const mod = await import("./lib/sts2-run-parser.js?v=6");
   cachedKnownSchemas = mod.KNOWN_SCHEMA_VERSIONS || new Set();
   return cachedKnownSchemas;
 }
@@ -16142,36 +16153,63 @@ const NEXT_ACT_NUMERALS = ["I", "II", "III", "IV", "V", "VI"];
 const NEXT_NODE_NAMES = {
   combat: ["Enemy", "enemies"], elite: ["Elite", "elites"], shop: ["Merchant", "merchants"],
   rest: ["Rest", "rests"], event: ["Unknown", "unknowns"], chest: ["Treasure", "treasures"],
-  boss: ["Boss", "bosses"], unknown: ["Unknown", "unknowns"],
+  ancient: ["Ancient", "ancients"], boss: ["Boss", "bosses"], unknown: ["Unknown", "unknowns"],
 };
-const NEXT_NODE_ORDER = ["combat", "elite", "shop", "rest", "event", "chest", "boss"];
+const NEXT_NODE_ORDER = ["combat", "elite", "shop", "rest", "event", "chest", "ancient", "boss"];
 const NEXT_PICKS_MAX = 60;
 const NEXT_BASIC_CARDS = new Set(["strike", "defend"]);
+
+/** Rooms of one act counted by kind: "5 enemies · 2 elites · 1 ancient · 1 boss". */
+function roomCountSummary(nodes, separator) {
+  const counts = {};
+  nodes.forEach((n) => { const kind = RoomIcons.roomArt(n).kind; counts[kind] = (counts[kind] || 0) + 1; });
+  return NEXT_NODE_ORDER
+    .filter((kind) => counts[kind])
+    .map((kind) => `${counts[kind]} ${counts[kind] === 1 ? NEXT_NODE_NAMES[kind][0].toLowerCase() : NEXT_NODE_NAMES[kind][1]}`)
+    .join(separator);
+}
+
+/**
+ * One legend entry per room icon the run's path uses: plain rooms in the
+ * map legend's order, then its Ancients and bosses as they came.
+ * @returns {{ src: string, label: string }[]}
+ */
+function roomLegend(acts) {
+  const seen = new Map();
+  acts.forEach((act) => (act.nodes || []).forEach((n) => {
+    const art = RoomIcons.roomArt(n);
+    if (!seen.has(art.key)) seen.set(art.key, art);
+  }));
+  const plain = RoomIcons.ROOM_ICON_ORDER;
+  const rank = (art) => (art.kind === "boss" ? plain.length + 1 : art.kind === "ancient" ? plain.length : Math.max(0, plain.indexOf(art.key)));
+  return [...seen.values()]
+    .map((art, order) => ({ art, order }))
+    .sort((a, b) => rank(a.art) - rank(b.art) || a.order - b.order)
+    .map(({ art }) => ({ src: art.src, label: art.label }));
+}
 
 /** The road taken, act by act, with the run's end marked on its last room. */
 function buildActPathNext(r) {
   const acts = (Array.isArray(r.pathByAct) ? r.pathByAct : []).filter((a) => a && Array.isArray(a.nodes) && a.nodes.length);
   const endMark = r.won === true ? "win" : r.wasAbandoned === true ? "abandon" : "death";
   return acts.map((act, actIndex) => {
-    const counts = {};
-    act.nodes.forEach((n) => { counts[n.type] = (counts[n.type] || 0) + 1; });
-    const summary = NEXT_NODE_ORDER
-      .filter((type) => counts[type])
-      .map((type) => `${counts[type]} ${counts[type] === 1 ? NEXT_NODE_NAMES[type][0].toLowerCase() : NEXT_NODE_NAMES[type][1]}`)
-      .join(" · ");
     const isLastAct = actIndex === acts.length - 1;
     const actNum = Number(act.act) || actIndex + 1;
     return {
       act: actNum,
       numeral: NEXT_ACT_NUMERALS[actNum - 1] || String(actNum),
       name: NEXT_ACT_NAMES[actNum] || "Beyond",
-      summary,
-      nodes: act.nodes.map((n, i) => ({
-        floor: n.floor,
-        type: NEXT_NODE_NAMES[n.type] ? n.type : "unknown",
-        typeLabel: (NEXT_NODE_NAMES[n.type] || NEXT_NODE_NAMES.unknown)[0],
-        mark: isLastAct && i === act.nodes.length - 1 ? endMark : "",
-      })),
+      summary: roomCountSummary(act.nodes, " · "),
+      nodes: act.nodes.map((n, i) => {
+        const art = RoomIcons.roomArt(n);
+        return {
+          floor: n.floor,
+          type: NEXT_NODE_NAMES[n.type] ? n.type : "unknown",
+          typeLabel: art.label,
+          icon: art.src,
+          mark: isLastAct && i === act.nodes.length - 1 ? endMark : "",
+        };
+      }),
     };
   });
 }
@@ -16237,7 +16275,7 @@ function renderRunDetailNext(r) {
     ],
     acts,
     roomCount: acts.reduce((n, a) => n + a.nodes.length, 0),
-    legend: NEXT_NODE_ORDER.map((type) => ({ type, label: NEXT_NODE_NAMES[type][0] })),
+    legend: roomLegend(Array.isArray(r.pathByAct) ? r.pathByAct : []),
     relics: relics.map((id) => ({ label: relicLabel(id), src: relicImageSrc(id) })),
     deck: buildDeckNext(deck),
     deckCount: deck.length,
@@ -16270,8 +16308,9 @@ function renderRunDetailNext(r) {
  *     glance even if the user has never seen the in-game map.
  *   - Death node highlighted with a red ring; victory with gold.
  *
- * Icons are hand-painted PNG sprites (`/assets/sts2/map-icons/*`)
- * matching the in-game art rather than abstract SVG glyphs.
+ * Icons are the game's own Run History room icons (lib/run-history-icons.js):
+ * each boss, each Ancient, and the "?" rooms that turned into a fight, a
+ * shop or a chest, as the save records them.
  */
 function renderActTimeline(r) {
   const path = Array.isArray(r.pathByAct) ? r.pathByAct : [];
@@ -16289,11 +16328,6 @@ function renderActTimeline(r) {
     if (n === 3) return "Act 3 — The Final Push";
     return `Act ${n}`;
   };
-  const nodeLabel = (type) => ({
-    combat: "Enemy", elite: "Elite", shop: "Merchant", rest: "Rest",
-    event: "Unknown", chest: "Treasure", boss: "Boss", unknown: "Unknown",
-  })[type] || "Unknown";
-
   // Death/victory marker placement
   let deathFloor = null;
   if (!r.won) {
@@ -16302,34 +16336,16 @@ function renderActTimeline(r) {
     if (lastNode) deathFloor = lastNode.floor;
   }
 
-  // Per-act node count summary so the closed-state of each <details>
-  // tells you what you'd see if you opened it ("12 nodes · 1 elite, 2 rests").
-  // "9 enemies · 2 elites · 1 boss": real plurals ("enemys", "bosss" before).
+  // Per-act room count summary so the closed-state of each <details>
+  // tells you what you'd see if you opened it ("9 enemies · 2 elites · 1 boss").
   // No-break spaces keep each count with its noun, and each "·" with the
   // item before it, so a wrapped line never starts with a dot.
-  const NODE_PLURAL = { combat: "enemies", elite: "elites", shop: "merchants", rest: "rests", event: "unknowns", chest: "treasures", boss: "bosses" };
-  const summarize = (nodes) => {
-    const counts = {};
-    nodes.forEach((n) => { counts[n.type] = (counts[n.type] || 0) + 1; });
-    const order = ["combat", "elite", "shop", "rest", "event", "chest", "boss"];
-    return order
-      .filter((k) => counts[k])
-      .map((k) => `${counts[k]}\u00a0${counts[k] > 1 ? NODE_PLURAL[k] : nodeLabel(k).toLowerCase()}`)
-      .join("\u00a0· ");
-  };
+  const summarize = (nodes) => roomCountSummary(nodes, "\u00a0· ");
 
   // Legend: every icon used in the timeline, captioned. Renders at
   // the bottom of the map view so a first-time user can decode the
   // strip immediately.
-  const legendTypes = [
-    { type: "event",  label: "Unknown" },
-    { type: "shop",   label: "Merchant" },
-    { type: "chest",  label: "Treasure" },
-    { type: "rest",   label: "Rest" },
-    { type: "combat", label: "Enemy" },
-    { type: "elite",  label: "Elite" },
-    { type: "boss",   label: "Boss" },
-  ];
+  const legend = roomLegend(path);
 
   return `
     <div class="run-detail-section run-detail-path-section">
@@ -16366,9 +16382,10 @@ function renderActTimeline(r) {
                 const isDeath = n.floor === deathFloor;
                 const isWin = r.won && i === act.nodes.length - 1 && act === path[path.length - 1];
                 const cls = `path-node path-node--${esc(n.type)}${isDeath ? " path-node--death" : ""}${isWin ? " path-node--win" : ""}`;
+                const art = RoomIcons.roomArt(n);
                 return `
-                  <div class="${cls}" title="Floor ${n.floor} · ${esc(nodeLabel(n.type))}${isDeath ? " · DIED HERE" : ""}${isWin ? " · VICTORY" : ""}">
-                    <span class="path-node-icon" data-node-type="${esc(n.type)}" aria-hidden="true"></span>
+                  <div class="${cls}" title="Floor ${n.floor} · ${esc(art.label)}${isDeath ? " · DIED HERE" : ""}${isWin ? " · VICTORY" : ""}">
+                    <img class="path-node-icon" data-node-type="${esc(n.type)}" src="${esc(art.src)}" alt="" width="32" height="32" decoding="async" aria-hidden="true">
                     <span class="path-node-floor">${n.floor}</span>
                   </div>
                   ${i < act.nodes.length - 1 ? '<span class="path-connector" aria-hidden="true"></span>' : ""}`;
@@ -16380,9 +16397,9 @@ function renderActTimeline(r) {
       <div class="path-legend" aria-label="Map icon legend">
         <span class="path-legend-title">Legend</span>
         <div class="path-legend-grid">
-          ${legendTypes.map((l) => `
+          ${legend.map((l) => `
             <div class="path-legend-item">
-              <span class="path-node-icon path-legend-icon" data-node-type="${esc(l.type)}" aria-hidden="true"></span>
+              <img class="path-node-icon path-legend-icon" src="${esc(l.src)}" alt="" width="22" height="22" decoding="async" aria-hidden="true">
               <span class="path-legend-label">${esc(l.label)}</span>
             </div>
           `).join("")}

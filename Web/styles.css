@@ -10224,29 +10224,19 @@ html:not([data-ui="next"]) .run-filter-chips .chart-chip { white-space: nowrap; 
 .path-node--rest    { background: rgba(255, 140, 60, 0.12); border-color: rgba(255, 140, 60, 0.32); }
 .path-node--event   { background: rgba(212, 175, 55, 0.08); border-color: rgba(212, 175, 55, 0.28); }
 .path-node--chest   { background: rgba(80, 140, 160, 0.10); border-color: rgba(80, 140, 160, 0.30); }
+/* Room icons are <img>s of the game's own Run History icons
+ * (lib/run-history-icons.js picks one per room: each boss, each Ancient,
+ * the "?" rooms that turned into a fight / shop / chest). */
 .path-node-icon {
   display: block;
   width: 32px;
   height: 32px;
-  background-size: contain;
-  background-repeat: no-repeat;
-  background-position: center;
+  object-fit: contain;
   flex: 0 0 auto;
   /* Subtle drop shadow so painted icons read against any tile tint. */
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5));
 }
-/* Cache-bust map icons via query string. Bump `?v=N` whenever any
- * icon is re-exported — these assets have `immutable, max-age=1y`
- * via _headers so the URL must change to bypass Cloudflare's edge.
- * v3 forces a refresh after rest.webp was updated to a campfire. */
-.path-node-icon[data-node-type="event"]   { background-image: url("/assets/sts2/map-icons/event.webp?v=3"); }
-.path-node-icon[data-node-type="shop"]    { background-image: url("/assets/sts2/map-icons/shop.webp?v=3"); }
-.path-node-icon[data-node-type="chest"]   { background-image: url("/assets/sts2/map-icons/chest.webp?v=3"); }
-.path-node-icon[data-node-type="rest"]    { background-image: url("/assets/sts2/map-icons/rest.webp?v=4"); }
-.path-node-icon[data-node-type="combat"]  { background-image: url("/assets/sts2/map-icons/combat.webp?v=3"); }
-.path-node-icon[data-node-type="elite"]   { background-image: url("/assets/sts2/map-icons/elite.webp?v=3"); }
-.path-node-icon[data-node-type="boss"]    { background-image: url("/assets/sts2/map-icons/boss.webp?v=3"); }
-.path-node-icon[data-node-type="unknown"] { background-image: url("/assets/sts2/map-icons/event.webp?v=3"); opacity: 0.55; }
+.path-node-icon[data-node-type="unknown"] { opacity: 0.55; }
 .path-node-floor {
   font-size: 10px;
   font-weight: 700;

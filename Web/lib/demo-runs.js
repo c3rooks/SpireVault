@@ -166,6 +166,30 @@ const KILLED_BY = ["Time Eater", "Awakened One", "Champ", "Bronze Automaton", "T
  *  Demo runs are truncated to the floor they reached (with a hard
  *  cap of 51 = full game complete). The Act Timeline never
  *  fabricates a phantom 4th act. */
+/** Each act's bosses and Ancients, as real saves name them (room keys, see lib/sts2-run-parser.js). */
+const DEMO_ACT_ROOMS = Object.freeze({
+  1: { bosses: ["vantom_boss", "ceremonial_beast_boss", "the_kin_boss", "waterfall_giant_boss", "soul_fysh_boss", "lagavulin_matriarch_boss"], ancients: ["neow"] },
+  2: { bosses: ["the_insatiable_boss", "knowledge_demon_boss", "kaiser_crab_boss"], ancients: ["tezcatara", "pael", "orobas", "darv"] },
+  3: { bosses: ["queen_boss", "test_subject_boss", "aeonglass_boss"], ancients: ["vakuu", "nonupeipe", "tanx", "darv"] },
+});
+/** Plain room type -> the room key a real save gives it. */
+const DEMO_ROOM_KEYS = Object.freeze({ combat: "monster", elite: "elite", event: "event", rest: "rest_site", shop: "shop", chest: "treasure" });
+
+/**
+ * The room key for one sample room. Picked from the floor numbers, not the
+ * seeded random stream, so adding room detail left every other sample number
+ * as it was: some fights, shops and chests sit behind a "?" like in a real run.
+ */
+function demoRoomKey(type, runFloor, roomFloor, actNum) {
+  const act = DEMO_ACT_ROOMS[actNum] || DEMO_ACT_ROOMS[3];
+  if (type === "boss") return act.bosses[(runFloor * 7 + actNum * 3) % act.bosses.length];
+  const behindUnknown = (roomFloor * 5 + runFloor) % 7 === 0;
+  if (behindUnknown && (type === "combat" || type === "shop" || type === "chest")) {
+    return `unknown_${DEMO_ROOM_KEYS[type]}`;
+  }
+  return DEMO_ROOM_KEYS[type];
+}
+
 function buildPathByAct(floor, victory) {
   const STS2_MAX_FLOOR = 51;       // act 3 boss
   const nodesPerAct    = 17;
@@ -186,6 +210,13 @@ function buildPathByAct(floor, victory) {
       let type;
       if (i === thisActNodes - 1 && isCompleteAct) {
         type = "boss";
+      } else if (i === 0) {
+        // Every act opens on an Ancient (Neow in act 1). The draw still
+        // happens so the rest of the sample stays the same.
+        r01();
+        const act = DEMO_ACT_ROOMS[actNum] || DEMO_ACT_ROOMS[3];
+        actNodes.push({ floor: currentFloor, type: "event", room: act.ancients[(cappedFloor + actNum) % act.ancients.length] });
+        continue;
       } else {
         const r = r01();
         if (r < 0.50)      type = "combat";
@@ -195,7 +226,7 @@ function buildPathByAct(floor, victory) {
         else if (r < 0.96) type = "shop";
         else               type = "chest";
       }
-      actNodes.push({ floor: currentFloor, type });
+      actNodes.push({ floor: currentFloor, type, room: demoRoomKey(type, cappedFloor, currentFloor, actNum) });
     }
     acts.push({ act: actNum, nodes: actNodes });
     actNum += 1;

@@ -9,6 +9,12 @@ build scripts turn them into web assets:
 | `figures/<id>.webp` (transparent) | `node scripts/build-stage-sprites.mjs` | `Web/assets/stage/<id>-ink-v3.webp`, `Web/lib/ui/stage-actors.js` |
 | `props/<id>.webp` (transparent) | `node scripts/build-stage-props.mjs` | `Web/assets/stage/props/<id>-v<N>.webp`, `Web/lib/ui/stage-props.js` |
 | `life/<id>.webp` (transparent) | `node scripts/build-stage-life.mjs` | `Web/assets/stage/life/<id>-v<N>.webp`, `Web/lib/ui/stage-life-sprites.js` |
+| `run-history/<name>-color.webp` + `-alpha.webp` | `node scripts/build-run-history-icons.mjs` | `Web/assets/sts2/run-history-v<N>/*`, `Web/lib/run-history-icons.js` |
+
+`run-history/` is different from the rest: not generated art but the game's
+own Run History room icons, upscaled (Higgsfield `upscale_image`, 4K) and then
+pinned back to the game's pixels by the build, so they stay identical to the
+game's icons. The script's header has the steps.
 
 All of them were generated with GPT Image 2.6 (Higgsfield), quality `high`.
 Scenes: `size 3840x1280`, resolution `4k`, PNG, re-saved here as WebP q92.
