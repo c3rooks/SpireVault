@@ -96,4 +96,28 @@ final class ParsingTests: XCTestCase {
         case .skipped, .failed: break
         }
     }
+
+    /// The web keeps Custom Run games out of streaks by reading
+    /// `raw.is_custom_game` (Web/lib/stat-filters.js `isCustomRun`).
+    func testCustomGameFlagReachesTheWebPage() throws {
+        func rawFlag(_ flag: String?) throws -> Any? {
+            let field = flag.map { #""is_custom_game":\#($0),"# } ?? ""
+            let text = #"{\#(field)"map_point_history":[[]],"players":[{"character":"CHARACTER.IRONCLAD","id":1}],"start_time":1790000000,"win":false}"#
+            let url = URL(fileURLWithPath: NSTemporaryDirectory())
+                .appendingPathComponent("vault-custom-\(UUID().uuidString).run")
+            try Data(text.utf8).write(to: url)
+            defer { try? FileManager.default.removeItem(at: url) }
+            guard case .parsed(let record) = SaveFileParser().parse(url: url) else {
+                XCTFail("the save should parse")
+                return nil
+            }
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            let json = try JSONSerialization.jsonObject(with: encoder.encode(record)) as? [String: Any]
+            return (json?["raw"] as? [String: Any])?["is_custom_game"]
+        }
+        XCTAssertEqual(try rawFlag("true") as? Bool, true)
+        XCTAssertEqual(try rawFlag("false") as? Bool, false)
+        XCTAssertNil(try rawFlag(nil), "a save without the flag gets none")
+    }
 }

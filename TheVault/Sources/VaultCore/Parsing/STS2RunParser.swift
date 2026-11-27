@@ -41,9 +41,26 @@ import Foundation
 ///
 /// Anything we don't model we keep verbatim under `RunRecord.raw` so future
 /// versions can read it without a re-scan.
+///
+/// A co-op save lists every player (each `id` a SteamID64) and a
+/// `player_stats` row per player on each floor (`player_id`). The record is
+/// the local player's: the one whose id names the Steam account folder the
+/// file sits in (`RunOwner`), else the first player listed, without `seat`.
 public struct STS2RunParser: RunFormatParser {
 
-    public init() {}
+    /// Bump when the reader would read a save it has already read differently,
+    /// so the app reads its saves again once (`AppState.bootstrap`).
+    /// 2 (2026-11-22): a co-op run is the local player's, not the first listed,
+    /// and a run keeps the save's `is_custom_game` flag.
+    public static let readerRevision = 2
+
+    /// Who the local player may be, tried after the Steam ID in the file's
+    /// own path, most trusted first.
+    public let ownerIDs: [String]
+
+    public init(ownerIDs: [String] = []) {
+        self.ownerIDs = ownerIDs
+    }
 
     public func canHandle(url: URL, head: Data) -> Bool {
         // `.run` is unambiguous. Be permissive on extension but still require
@@ -64,11 +81,17 @@ public struct STS2RunParser: RunFormatParser {
         // If those are missing this is account/profile data (progress.save,
         // settings.save, prefs.save) — bail so the next parser strategy can try.
         guard let players = object["players"] as? [[String: Any]],
-              let firstPlayer = players.first,
+              !players.isEmpty,
               let mapHistory = object["map_point_history"] as? [[Any]]
         else {
             return nil
         }
+
+        // Whose run this is: the player the save's folder names (a solo save's
+        // only player), else the first listed, as it always was.
+        let isCoop = players.count > 1
+        let seat = RunOwner.localSeat(players: players, ownerIDs: ownerHints(for: url))
+        let player = players[seat.index]
 
         let runID: String = {
             if let s = object["start_time"] as? Int { return "sts2-\(s)" }
@@ -76,7 +99,7 @@ public struct STS2RunParser: RunFormatParser {
         }()
 
         var record = RunRecord(id: runID, sourceFile: url.path)
-        record.character = parseCharacter(firstPlayer["character"])
+        record.character = parseCharacter(player["character"])
         record.ascension = object["ascension"] as? Int
         record.seed      = object["seed"] as? String
         record.won       = object["win"] as? Bool
@@ -95,7 +118,7 @@ public struct STS2RunParser: RunFormatParser {
         record.floorReached = mapHistory.reduce(0) { $0 + $1.count }
 
         // Deck / relics / potions, with id prefixes stripped and lowercased.
-        if let deck = firstPlayer["deck"] as? [[String: Any]] {
+        if let deck = player["deck"] as? [[String: Any]] {
             record.deckAtEnd = deck.compactMap { item -> String? in
                 guard let raw = item["id"] as? String else { return nil }
                 let upgrade = (item["current_upgrade_level"] as? Int) ?? 0
@@ -103,10 +126,10 @@ public struct STS2RunParser: RunFormatParser {
                 return upgrade > 0 ? "\(base)+\(upgrade)" : base
             }
         }
-        if let relics = firstPlayer["relics"] as? [[String: Any]] {
+        if let relics = player["relics"] as? [[String: Any]] {
             record.relics = relics.compactMap { ($0["id"] as? String).map { STS2RunParser.normalize(prefix: "RELIC.", raw: $0) } }
         }
-        if let potions = firstPlayer["potions"] as? [[String: Any]] {
+        if let potions = player["potions"] as? [[String: Any]] {
             record.potions = potions.compactMap { ($0["id"] as? String).map { STS2RunParser.normalize(prefix: "POTION.", raw: $0) } }
         }
 
@@ -123,7 +146,7 @@ public struct STS2RunParser: RunFormatParser {
                 let roomType = (point["rooms"] as? [[String: Any]])?.first?["room_type"] as? String
                 let source = STS2RunParser.pickSource(forRoomType: roomType, mapPointType: point["map_point_type"] as? String)
 
-                guard let stats = (point["player_stats"] as? [[String: Any]])?.first else { continue }
+                guard let stats = RunOwner.statsRow(in: point, for: player, seat: seat.index, isCoop: isCoop) else { continue }
                 lastStats = stats
 
                 if let choices = stats["card_choices"] as? [[String: Any]] {
@@ -165,15 +188,29 @@ public struct STS2RunParser: RunFormatParser {
             record.gold = stats["current_gold"] as? Int
         }
 
+        // Everyone in a co-op run, in the save's order, and which of them is
+        // the local player. A solo record is left as it always was.
+        if isCoop {
+            record.partySize = players.count
+            record.party = players.enumerated().map { index, entry in
+                let climber = index == seat.index ? record.character : parseCharacter(entry["character"])
+                return climber == .unknown ? nil : climber
+            }
+            record.seat = seat.isKnown ? seat.index : nil
+        }
+
         // Stash useful unmodeled fields. `was_abandoned` is the one we'll most
         // likely promote next, but for now it stays in raw so consumers can opt
-        // in without a schema bump.
+        // in without a schema bump. `is_custom_game` (v0.113+) marks a run from
+        // the Custom Run screen; the web keeps those out of streaks
+        // (`isCustomRun` in Web/lib/stat-filters.js reads `raw.is_custom_game`).
         var raw: [String: AnyCodable] = [:]
         for key in ["was_abandoned", "build_id", "game_mode", "killed_by_encounter",
-                    "killed_by_event", "schema_version", "modifiers", "platform_type"] {
+                    "killed_by_event", "schema_version", "modifiers", "platform_type",
+                    "is_custom_game"] {
             if let v = object[key] { raw[key] = AnyCodable(v) }
         }
-        if let badges = firstPlayer["badges"] { raw["badges"] = AnyCodable(badges) }
+        if let badges = player["badges"] { raw["badges"] = AnyCodable(badges) }
         record.raw = raw.isEmpty ? nil : raw
 
         record.parsedAt = Date()
@@ -181,6 +218,16 @@ public struct STS2RunParser: RunFormatParser {
     }
 
     // MARK: - Helpers
+
+    /// The Steam ID in the file's own path first, then the given hints.
+    private func ownerHints(for url: URL) -> [String] {
+        var hints: [String] = []
+        for hint in [RunOwner.ownerID(inPath: url.path)].compactMap({ $0 }) + ownerIDs
+        where !hint.isEmpty && !hints.contains(hint) {
+            hints.append(hint)
+        }
+        return hints
+    }
 
     /// "CARD.STRIKE_DEFECT" → "strike_defect"
     /// "RELIC.CRACKED_CORE" → "cracked_core"

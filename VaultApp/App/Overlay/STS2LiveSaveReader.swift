@@ -164,10 +164,16 @@ final class STS2LiveSaveReader {
         // `players[0]` and a `map_point_history` array. Otherwise this is
         // a profile / settings save and we should give up cleanly.
         guard let players = obj["players"] as? [[String: Any]],
-              let player = players.first,
+              !players.isEmpty,
               let mapHistory = obj["map_point_history"] as? [[Any]] else {
             return nil
         }
+        // In co-op, coach the player whose Steam account folder holds the
+        // save, not whoever the save lists first (VaultCore.RunOwner).
+        let isCoop = players.count > 1
+        let owners = RunOwner.ownerID(inPath: sourceURL.path).map { [$0] } ?? []
+        let seat = RunOwner.localSeat(players: players, ownerIDs: owners)
+        let player = players[seat.index]
 
         let inProgress: Bool = {
             // Rule 1: filename says current_run.save → live, full stop.
@@ -197,7 +203,7 @@ final class STS2LiveSaveReader {
                 let type = liveRoomType(room: roomType, mapPoint: mapType)
                 lastRoomType = type
                 pathTail.append((floor, type))
-                if let stats = (point["player_stats"] as? [[String: Any]])?.first {
+                if let stats = RunOwner.statsRow(in: point, for: player, seat: seat.index, isCoop: isCoop) {
                     lastStats = stats
                 }
             }
