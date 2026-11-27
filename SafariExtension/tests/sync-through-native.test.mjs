@@ -7,11 +7,12 @@
 
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { cpSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createNativeReader } from "../WebExtension/native.js";
 import { syncOnce, setPastedFolder, STORE_ROOT } from "../../Extension/lib/sync.js";
+import { liveOnce } from "../../Extension/lib/live.js";
 import { fakeStore } from "../../Extension/tests/helpers/fake-disk.mjs";
 import { startNative } from "./helpers/native-cli.mjs";
 
@@ -24,7 +25,8 @@ const root = join(base, "home", "Library", "Application Support", "SlayTheSpire2
 cpSync(FIXTURE, root, { recursive: true });
 writeFileSync(join(base, "secret.txt"), "not a run");
 symlinkSync(join(base, "secret.txt"), join(root, "steam", ME, "profile1", "saves", "history", "1777999999.run"));
-writeFileSync(join(root, "steam", ME, "profile1", "saves", "current_run.save"), '{"current_act_index":0}');
+const LIVE_FIXTURE = new URL("../../Extension/tests/fixtures/live/current_run.save", import.meta.url).pathname;
+cpSync(LIVE_FIXTURE, join(root, "steam", ME, "profile1", "saves", "current_run.save"));
 
 const native = startNative({ root });
 const reader = createNativeReader(native.send);
@@ -59,7 +61,6 @@ test("a first sync hands over every run of the signed-in account, text exactly a
     "profile1/saves/history/1777003600.run",
     "profile2/saves/history/1777010000.run",
   ]);
-  const { readFileSync } = await import("node:fs");
   for (const file of result.files) {
     assert.equal(file.text, readFileSync(join(root, "steam", ME, file.key), "utf8"), file.key);
   }
@@ -95,7 +96,8 @@ test("the run in progress can be listed and read: the reader is not limited to h
   assert.equal(saves.ok, true);
   assert.match(saves.text, /current_run\.save/);
   const live = await reader.readUrl(`${(await reader.folderStatus()).rootUrl}steam/${ME}/profile1/saves/current_run.save`);
-  assert.deepEqual(live, { ok: true, text: '{"current_act_index":0}' });
+  assert.equal(live.ok, true);
+  assert.equal(live.text, readFileSync(LIVE_FIXTURE, "utf8"));
   const progress = await reader.readUrl(`${(await reader.folderStatus()).rootUrl}steam/${ME}/profile1/saves/progress.save`);
   assert.deepEqual(progress, { ok: false });
 });
@@ -116,4 +118,20 @@ test("without the native root remembered, lib/sync.js finds nothing: user folder
   assert.deepEqual(result, { ok: false, reason: "no-save-folder" });
   const homes = native.sent.filter((m) => m.path === "/Users/");
   assert.ok(homes.length > 0, "it asked for /Users/ and was refused");
+});
+
+test("the run you're on comes back through the native side cleaned, then \"same\" until it changes", async () => {
+  const first = await liveOnce(await deps(), { steamId: ME, known: null });
+  assert.equal(first.ok, true);
+  assert.equal(first.state, "live");
+  assert.equal(first.key, "profile1/saves/current_run.save");
+  assert.equal(typeof first.save, "object");
+  assert.equal("rng" in first.save, false, "the random-number state is removed before it leaves the extension");
+  const again = await liveOnce(await deps(), { steamId: ME, known: { key: first.key, size: first.size, mtime: first.mtime } });
+  assert.equal(again.state, "same");
+});
+
+test("no run in progress for an account with no live save", async () => {
+  const result = await liveOnce(await deps(), { steamId: "76561190000000002", known: null });
+  assert.deepEqual(result, { ok: true, state: "none" });
 });

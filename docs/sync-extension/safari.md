@@ -74,7 +74,7 @@ Changes, in order of need:
    - Step 3, `no-folder`: hide the paste box in Safari and say "There are no Slay the Spire 2 saves on this Mac yet. Play a run and it shows up here by itself."
    - Footer: "Works in Chrome, Edge, Brave, Arc and Opera on a computer" → add "and Safari on a Mac".
 
-5. **The `live` request**, when it ships: the Safari background (`SafariExtension/WebExtension/background.js`) needs the same three lines as the Chrome one: import `liveOnce` from `./lib/live.js`, answer `request.type === "live"` with `liveOnce(await deps(), request)` before the sync queue, and add `features: FEATURES` to `status()`. `lib/live.js` and the new `content.js` reach the app by themselves (Xcode copies `../Extension/lib` and `content.js`). The native reader already lists `saves/` and reads `current_run.save` / `current_run_mp.save`; this was run against the real save folder with the in-progress `lib/live.js` (live save found and cleaned, then `same` on the next ask).
+5. **The `live` request (the run-you're-on strip): done.** After `claude/sync-launch` was merged in, the Safari background answers `live` with `lib/live.js`'s `liveOnce` (outside the sync queue, as in Chrome) and `status` lists `features: ["live"]`. `lib/live.js` and the new `content.js` reach the app through the Xcode project, and the release script checks every `lib/` file is byte-identical to the Chrome extension's. Checked through the real native rules: Chrome's live-save fixture comes back cleaned (no random-number state), then `same`; an account with no run answers `none`; on the real save folder it found the open run earlier (106 KB) and answers `none` when no run is open. Not yet seen in Safari itself.
 
 ## What Safari does differently (found by running it)
 

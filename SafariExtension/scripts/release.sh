@@ -88,9 +88,10 @@ for bundle in "$APP" "$APPEX"; do
 done
 codesign -d --entitlements - "$APPEX" 2>/dev/null | grep -q "Application Support/SlayTheSpire2/" \
   || { echo "error: the extension lost its save-folder entitlement" >&2; exit 1; }
-for file in lib/sync.js lib/paths.js lib/listing.js lib/messages.js lib/diff.js content.js; do
-  cmp -s "../Extension/$file" "$APPEX/Contents/Resources/$file" \
-    || { echo "error: $file in the app differs from Extension/$file" >&2; exit 1; }
+for source in ../Extension/lib/*.js ../Extension/content.js; do
+  file=${source#../Extension/}
+  cmp -s "$source" "$APPEX/Contents/Resources/$file" \
+    || { echo "error: $file in the app differs from Extension/$file (or is missing)" >&2; exit 1; }
 done
 echo "ok: signed, hardened, no debugger entitlement, app.spirevault.app only, lib/ identical to the Chrome extension"
 

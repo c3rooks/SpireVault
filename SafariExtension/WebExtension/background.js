@@ -11,8 +11,9 @@
 // It keeps no account data, holds no sign-in, runs no remote code and never
 // writes to disk.
 
-import { PROTOCOL, POPUP_TYPES, parsePageRequest, isAllowedOrigin } from "./lib/messages.js";
+import { PROTOCOL, POPUP_TYPES, FEATURES, parsePageRequest, isAllowedOrigin } from "./lib/messages.js";
 import { syncOnce, setPastedFolder, forgetFolders, STORE_ROOT } from "./lib/sync.js";
+import { liveOnce } from "./lib/live.js";
 import { createNativeReader } from "./native.js";
 
 const api = globalThis.browser ?? globalThis.chrome;
@@ -57,7 +58,7 @@ async function deps() {
 async function status() {
   const folder = await native.folderStatus();
   const fileAccess = folder.reachable && folder.state !== "denied";
-  return { ok: true, protocol: PROTOCOL, version: manifest.version, fileAccess, os: "mac" };
+  return { ok: true, protocol: PROTOCOL, version: manifest.version, features: FEATURES, fileAccess, os: "mac" };
 }
 
 /** What the popup shows on top of that: the last sync, the folder it read, and whether the game has saved yet. */
@@ -121,6 +122,8 @@ async function handlePageRequest(request) {
     return result.ok ? { ok: true } : result;
   }
   if (request.type === "forget-folder") return forgetFolders(await deps());
+  // The run in progress: one small file, read only when it changed. Not queued behind a long sync.
+  if (request.type === "live") return liveOnce(await deps(), request);
   return inLine(async () => {
     const result = await syncOnce(await deps(), request);
     if (!result.ok) return result;
