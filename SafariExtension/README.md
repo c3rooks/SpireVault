@@ -32,7 +32,7 @@ Two locks, both read-only:
 1. **The sandbox** (`Extension/Extension.entitlements`). macOS lets the extension see one folder, `~/Library/Application Support/SlayTheSpire2/`, read-only. Everything else on the Mac is refused by the system.
 2. **SaveReader's rules** (`SaveFolderPolicy.swift`), inside that folder:
    - folders may be listed (up to six deep, which is the save layout);
-   - files may be read only if they sit under `steam/<17-digit Steam ID>/` and are named `*.run` or `current_run.save` / `current_run_mp.save` (the run in progress, for the coming live view), 2 MB at most;
+   - files may be read only if they sit under `steam/<17-digit Steam ID>/` and are named `*.run` or `current_run.save` / `current_run_mp.save` (the run in progress, for the run-you're-on strip), 2 MB at most;
    - links that lead out of the folder, `..`, and anything that is not a plain absolute path are refused.
 
 Nothing is ever written. The page can never send a path: it only says which runs it already has, as with Chrome.
