@@ -7,17 +7,17 @@
 // through show() / ended() / clear(). Nothing here leaves the browser.
 
 import {
-  sanitizeLiveSave, mapModel, historyLines, rankText, localPlayerIndex,
-  actName, potionName, bossSlug, clock, agoText, PAUSED_AFTER_MS,
-} from "/lib/live-run-model.js?v=1";
-import { stripHtml, recapHtml } from "/lib/live-run-view.js?v=1";
+  sanitizeLiveSave, mapModel, historyLines, rankText, localPlayerIndex, withPlayerIds,
+  actName, bossSlug, ancientSlug, clock, agoText, PAUSED_AFTER_MS,
+} from "/lib/live-run-model.js?v=2";
+import { stripHtml, recapHtml } from "/lib/live-run-view.js?v=2";
 
-const STYLESHEET = "/lib/live-run.css?v=1";
+const STYLESHEET = "/lib/live-run.css?v=2";
 const STORAGE_OPEN = "vault.live.open.v1";
 const TICK_MS = 5_000;
 
 /** @type {null | {
- *   parse: (raw: any) => any, runs: () => any[], steamId: () => string, isLadder: (run: any) => boolean,
+ *   parse: (raw: any, ownerIds: string[]) => any, runs: () => any[], steamId: () => string, isLadder: (run: any) => boolean,
  *   deck: (deckAtEnd: string[]) => any[], relic: (id: string) => { label: string, src: string | null },
  *   potion: (id: string) => { label: string, src: string | null }, boss: (slug: string) => { label: string, src: string | null },
  *   killerName: (id: string) => string, portrait: (character: string) => string, charName: (character: string) => string,
@@ -25,7 +25,7 @@ const TICK_MS = 5_000;
  *   openRun: (run: any) => void, share: (run: any) => void, onAppear: () => void,
  * }} */
 let deps = null;
-/** @type {null | { raw: any, run: any, savedAt: number }} */
+/** @type {null | { raw: any, run: any, savedAt: number, ownerIds: string[] }} */
 let live = null;
 /** @type {null | { run: any, at: number }} */
 let recap = null;
@@ -47,7 +47,7 @@ function addStylesheet() {
 /** The strip's data, from the sanitized save and the parsed run. */
 function liveModel(now) {
   const { raw, run, savedAt } = live;
-  const you = localPlayerIndex(raw, deps.steamId());
+  const you = localPlayerIndex(raw, live.ownerIds);
   const player = raw.players?.[you] || {};
   const actIndex = Number.isInteger(raw.current_act_index) ? raw.current_act_index : 0;
   const act = raw.acts?.[actIndex];
@@ -88,6 +88,11 @@ function liveModel(now) {
     agoText: agoText(now - savedAt),
     boss: bossId ? deps.boss(bossSlug(bossId)) : null,
     map: mapModel(raw),
+    mapExtras: {
+      climber: String(character || "").toLowerCase(),
+      ancient: ancientSlug(act?.rooms?.ancient_id),
+      bossSrc: bossId ? deps.boss(bossSlug(bossId)).src : null,
+    },
     party,
     lines: historyLines(deps.runs(), {
       character, charName, act: actIndex + 1, isLadder: deps.isLadder, killerName: deps.killerName,
@@ -117,7 +122,7 @@ function setTitle() {
   if (!baseTitle) baseTitle = document.title;
   const now = Date.now();
   if (live && now - live.savedAt <= PAUSED_AFTER_MS) {
-    const p = live.raw.players?.[localPlayerIndex(live.raw, deps.steamId())] || {};
+    const p = live.raw.players?.[localPlayerIndex(live.raw, live.ownerIds)] || {};
     document.title = `Floor ${live.run.floorReached || 0} · ${Number(p.current_hp) || 0}/${Number(p.max_hp) || 0} HP · SpireVault`;
   } else if (document.title !== baseTitle && /· SpireVault$/.test(document.title) && /^Floor \d+/.test(document.title)) {
     document.title = baseTitle;
@@ -162,17 +167,19 @@ function update() {
 /**
  * A new version of the live save arrived.
  * @param {any} rawSave the parsed save, as the game wrote it
- * @param {{ savedAt: number }} options when the game wrote it (ms)
+ * @param {{ savedAt: number, owner?: string }} options when the game wrote it (ms), and the Steam ID of the account folder it came from
  */
-export function show(rawSave, { savedAt }) {
+export function show(rawSave, { savedAt, owner = "" }) {
   if (!deps) return false;
   const raw = sanitizeLiveSave(rawSave);
   if (!raw) return false;
+  // Whose save: the account folder the extension read, then the signed-in Steam ID.
+  const ownerIds = [...new Set([owner, deps.steamId()].filter((id) => typeof id === "string" && id))];
   let run;
-  try { run = deps.parse(raw); } catch { run = null; }
+  try { run = deps.parse(withPlayerIds(raw), ownerIds); } catch { run = null; }
   if (!run) return false;
   addStylesheet();
-  live = { raw, run, savedAt: Number(savedAt) || Date.now() };
+  live = { raw, run, savedAt: Number(savedAt) || Date.now(), ownerIds };
   recap = null;
   update();
   return true;

@@ -86,6 +86,28 @@ function makeSaves() {
   return {
     root,
     rootUrl: `${pathToFileURL(root).href}/`,
+    /**
+     * A run in progress: the game's live save, which it rewrites after every
+     * room and deletes when the run ends, writing the finished .run in the
+     * same second.
+     */
+    startLiveRun() {
+      const savesDir = join(root, "steam", ACCOUNT, "profile1", "saves");
+      const file = join(savesDir, "current_run.save");
+      const save = JSON.parse(readFileSync(join(EXTENSION, "tests", "fixtures", "live", "current_run.save"), "utf8"));
+      writeFileSync(file, JSON.stringify(save));
+      return {
+        setHp(hp) {
+          save.players[0].current_hp = hp;
+          writeFileSync(file, JSON.stringify(save));
+        },
+        end({ killedBy }) {
+          rmSync(file, { force: true });
+          const run = JSON.parse(readFileSync(join(history, "1777000000.run"), "utf8"));
+          writeFileSync(join(history, `${save.start_time}.run`), JSON.stringify({ ...run, start_time: save.start_time, seed: "LIVE", win: false, killed_by_encounter: killedBy }));
+        },
+      };
+    },
     /** Writes one more finished run, as the game does when a run ends. */
     addRun(startTime) {
       const run = JSON.parse(readFileSync(join(history, "1777000000.run"), "utf8"));
@@ -333,6 +355,50 @@ async function main() {
     await context.close();
   }
 
+  // ── The run in progress (extension 0.2.0) ────────────────────────────
+  {
+    const saves = makeSaves();
+    const live = saves.startLiveRun();
+    const { context } = await launchWithExtension({ saves });
+    const { page, errors } = await openApp(context, "/");
+    const strip = page.locator('[data-live-run] .lr[data-state="live"]');
+
+    await check("a run in progress shows at the top of Overview by itself", async () => {
+      await strip.waitFor({ timeout: SYNC_TIMEOUT_MS });
+      assert.match(await strip.locator(".lr-stat-hp .lr-num").innerText(), /63\s*\/\s*87/);
+      assert.equal(await strip.locator("svg .lr-room").count() > 0, true, "the act map draws the game's room marks");
+      await page.waitForFunction(() => /^Floor \d+ · 63\/87 HP · SpireVault$/.test(document.title), null, { timeout: 5_000 });
+    });
+
+    await check("the page is never given what the game does not show", async () => {
+      const messages = (await page.evaluate(() => window.__fromExtension)).filter((text) => text.includes("current_act_index"));
+      assert.ok(messages.length > 0, "the live save arrived");
+      for (const word of ["relic_grab_bag", "\"rng\"", "\"odds\"", "unlock_state", "elite_encounter_ids", "file://"]) {
+        assert.equal(messages.some((text) => text.includes(word)), false, `${word} reached the page`);
+      }
+    });
+
+    await check("HP from the game's next save shows within a few seconds", async () => {
+      const started = Date.now();
+      live.setHp(9);
+      await page.waitForFunction(() => /^9\s*\/\s*87$/.test(document.querySelector("[data-live-run] .lr-stat-hp .lr-num")?.textContent.trim() || ""), null, { timeout: 10_000 });
+      process.stdout.write(`      (after ${((Date.now() - started) / 1000).toFixed(1)} s)\n`);
+    });
+
+    await check("the run ends: the strip becomes its recap, naming what ended it", async () => {
+      live.end({ killedBy: "ENCOUNTER.VANTOM_BOSS" });
+      const recap = page.locator('[data-live-run] .lr-recap[data-state="ended"]');
+      await recap.waitFor({ timeout: SYNC_TIMEOUT_MS * 2 });
+      assert.match(await recap.innerText(), /Vantom/);
+      await page.waitForFunction(() => !/^Floor \d+/.test(document.title), null, { timeout: 8_000 });
+      await waitForPill(page, /· 5 runs/);
+    });
+
+    await check("the run-in-progress screen reported no script errors", async () => {
+      assert.deepEqual(errors, []);
+    });
+  }
+
   // ── With the extension, signed in ─────────────────────────────────────
   {
     const saves = makeSaves();
@@ -421,14 +487,62 @@ async function main() {
   const browser = await chromium.launch();
   cleanups.push(() => browser.close());
 
-  await check("without the extension and before it is in a store, nothing new shows", async () => {
+  await check("without the extension, the toolbar offers it, and step one links to its Chrome Web Store page", async () => {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     await prepare(context);
     const { page } = await openApp(context, "/?ui=classic");
     await waitForPhase(page, ["absent"]);
-    assert.equal(await page.locator('[data-action="sync-setup"]').count(), 0);
-    assert.equal(await page.locator("link[data-svs-styles]").count(), 0);
-    assert.equal(await page.locator(".svs-nudge").count(), 0);
+    const button = page.locator(SETUP_BUTTON);
+    await button.waitFor({ state: "visible", timeout: SYNC_TIMEOUT_MS });
+    await button.click();
+    const dialog = page.locator("dialog.svs-dialog");
+    await dialog.waitFor({ state: "visible" });
+    assert.match(await dialog.innerText(), /Free in the Chrome Web Store/);
+    const link = dialog.locator('a[href="https://chromewebstore.google.com/detail/bddnnhbbkhjchdnnknfndjfmojabgnfh"]');
+    assert.equal(await link.count(), 1);
+    assert.equal(await link.isVisible(), true);
+    await context.close();
+  });
+
+  for (const [look, path] of [["classic", "/?ui=classic"], ["new", "/"]]) {
+    for (const width of [1024, 1100, 1280]) {
+      await check(`${look} look at ${width}px: the Auto-sync button, arriving after the page draws, never adds a line to the toolbar`, async () => {
+        const context = await browser.newContext({ viewport: { width, height: 900 } });
+        await prepare(context);
+        const { page } = await openApp(context, path);
+        await waitForPhase(page, ["absent"]);
+        await page.locator(SETUP_BUTTON).waitFor({ state: "attached", timeout: SYNC_TIMEOUT_MS });
+        const fit = await page.evaluate((selector) => {
+          const button = document.querySelector(selector);
+          const row = button.parentElement.parentElement;
+          const withIt = row.getBoundingClientRect().height;
+          const wasHidden = button.hidden;
+          button.hidden = true;
+          const without = row.getBoundingClientRect().height;
+          button.hidden = wasHidden;
+          return { withIt, without, form: wasHidden ? "none" : button.classList.contains("is-compact") ? "icon" : "label", name: button.getAttribute("aria-label") };
+        }, SETUP_BUTTON);
+        assert.ok(fit.withIt <= fit.without + 0.5, `the toolbar row went from ${fit.without}px to ${fit.withIt}px (${fit.form})`);
+        assert.equal(fit.name, "Auto-sync");
+        process.stdout.write(`      (shown as: ${fit.form})\n`);
+        await context.close();
+      });
+    }
+  }
+
+  await check("Edge is sent to the Chrome Web Store too, and the card says that store's name", async () => {
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0",
+    });
+    await prepare(context);
+    const { page } = await openApp(context, "/?ui=classic");
+    await waitForPhase(page, ["absent"]);
+    await page.locator(SETUP_BUTTON).click();
+    const dialog = page.locator("dialog.svs-dialog");
+    await dialog.waitFor({ state: "visible" });
+    assert.match(await dialog.innerText(), /Free in the Chrome Web Store/);
+    assert.equal(await dialog.locator('a[href^="https://chromewebstore.google.com/detail/"]').count(), 1);
     await context.close();
   });
 

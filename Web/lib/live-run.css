@@ -329,54 +329,53 @@ html[data-ui="next"] .lr[data-char="fool"] { --lr-char: var(--v-char-fool); }
 .lr-sec-head-sub { margin-top: 8px; }
 .lr-count { color: var(--lr-text-3); font-size: 12px; font-weight: 700; }
 
-/* The act map */
+/* The act map: the game's parchment, ink paths and hand-inked room marks.
+   The same in both looks, because it is the game's own map. */
 .lr-map {
+  --lr-ink-color: #3d2a1c;
+  --lr-trail: #8a2a1a;
   overflow-x: auto;
   border: var(--lr-outline);
   border-radius: var(--lr-radius-sm);
   background:
-    radial-gradient(ellipse at 50% 120%, color-mix(in srgb, var(--lr-char) 14%, transparent) 0%, transparent 60%),
-    color-mix(in srgb, var(--lr-raised) 70%, var(--lr-card));
+    radial-gradient(ellipse at 50% 45%, rgba(255, 246, 220, 0.55) 0%, rgba(255, 246, 220, 0) 62%),
+    radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(110, 72, 30, 0.28) 100%),
+    #e6d1a2;
+  box-shadow: inset 0 0 0 2px rgba(255, 248, 228, 0.35), inset 0 0 36px rgba(96, 62, 24, 0.32);
 }
 .lr-map-svg { display: block; width: 100%; height: auto; }
 .lr-map-up { display: none; }
 
 .lr-edge {
-  stroke: color-mix(in srgb, var(--lr-text-3) 70%, transparent);
-  stroke-width: 2.5;
+  stroke: var(--lr-ink-color);
+  stroke-opacity: 0.5;
+  stroke-width: 3;
   stroke-linecap: round;
-  stroke-dasharray: 0.5 7;
+  stroke-dasharray: 0.1 8;
 }
 .lr-edge.is-walked {
-  stroke: var(--lr-gold);
-  stroke-width: 4;
-  stroke-dasharray: none;
+  stroke: var(--lr-trail);
+  stroke-opacity: 0.95;
+  stroke-width: 4.5;
+  stroke-dasharray: 0.1 6.5;
 }
 .lr-node image { transition: opacity var(--lr-dur) var(--lr-ease); }
-.lr-node.is-passed image { opacity: 0.28; filter: grayscale(1); }
-.lr-node.is-ahead image { opacity: 0.85; }
-.lr-node.is-visited image { opacity: 0.6; }
-.lr-ring {
-  fill: color-mix(in srgb, var(--lr-gold) 14%, transparent);
-  stroke: var(--lr-gold);
-  stroke-width: 3;
+.lr-node.is-passed .lr-mark { opacity: 0.3; filter: grayscale(0.6); }
+.lr-node.is-visited .lr-mark { opacity: 0.92; }
+.lr-node.is-next .lr-mark,
+.lr-node.is-current .lr-mark {
+  transform-box: fill-box;
+  transform-origin: center;
 }
-.lr-node.is-next .lr-ring {
-  fill: none;
-  stroke: var(--lr-accent);
-  stroke-width: 2;
-  stroke-dasharray: 4 4;
-}
-.lr-node.is-current .lr-ring { animation: lr-ring 2.4s var(--lr-ease) infinite; transform-box: fill-box; transform-origin: center; }
-@keyframes lr-ring { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
-.lr-start { fill: var(--lr-gold); stroke: var(--lr-ink); stroke-width: 2; }
-.lr-you rect { fill: var(--lr-accent); stroke: var(--lr-ink); stroke-width: 2; }
-.lr-you text {
-  fill: var(--lr-on-accent);
-  font: 800 11px var(--lr-font);
-  text-anchor: middle;
-  letter-spacing: 0.04em;
-}
+/* The game bobs the rooms you can walk to next. */
+.lr-node.is-next .lr-mark { animation: lr-bob 1.6s ease-in-out infinite; }
+@keyframes lr-bob { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.14); } }
+.lr-circle { opacity: 0.9; }
+.lr-start { fill: var(--lr-ink-color); }
+/* On the group around the boss, never on an .lr-tint image: a CSS filter there replaces its ink filter. */
+.lr-boss-art { filter: drop-shadow(0 3px 0 rgba(61, 42, 28, 0.35)); }
+.lr-pin { animation: lr-pin 1.8s ease-in-out infinite; }
+@keyframes lr-pin { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
 
 .lr-boss {
   display: inline-flex;
@@ -584,7 +583,8 @@ html[data-ui="next"] .lr[data-char="fool"] { --lr-char: var(--v-char-fool); }
 
 @media (prefers-reduced-motion: reduce) {
   .lr-dot,
-  .lr-node.is-current .lr-ring { animation: none; }
+  .lr-node.is-next .lr-mark,
+  .lr-pin { animation: none; }
   .lr-hpbar i,
   .lr-toggle,
   .lr-btn,

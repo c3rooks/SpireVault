@@ -11,7 +11,7 @@
   const FROM_PAGE = "spirevault-page";
   const FROM_EXTENSION = "spirevault-sync";
   const PROTOCOL = 1;
-  const TYPES = ["status", "sync", "open-settings", "set-folder", "forget-folder"];
+  const TYPES = ["status", "sync", "live", "open-settings", "set-folder", "forget-folder"];
   /** These open a tab or change which folder is read: only right after the player clicked or typed. */
   const NEEDS_GESTURE = ["open-settings", "set-folder", "forget-folder"];
   const MAX_ID = 64;
@@ -78,7 +78,7 @@
     }
     // Only the fields the service worker reads are passed on.
     const request = { type: data.type };
-    if (data.type === "sync") {
+    if (data.type === "sync" || data.type === "live") {
       request.steamId = data.steamId;
       request.known = data.known;
     } else if (data.type === "set-folder") {

@@ -16,6 +16,10 @@ export const PROFILE_DIR = /^profile\d{1,3}$/;
 export const MODDED_DIR = "modded";
 /** A finished run. "<name>.run.backup" does not match and is never read. */
 export const RUN_FILE = /^[^\/\\]{1,200}\.run$/;
+/** The run in progress: `current_run.save`, or `current_run_mp.save` in co-op. "*.save.backup" does not match. */
+export const LIVE_FILE = /^current_run(?:_mp)?\.save$/;
+/** The live save's place below the account folder. */
+export const LIVE_KEY = /^(?:modded\/)?profile\d{1,3}\/saves\/current_run(?:_mp)?\.save$/;
 /** A run file's place below the account folder, as the page and the extension both name it. */
 export const RUN_KEY = /^(?:modded\/)?profile\d{1,3}\/saves\/history\/[^\/\\]{1,200}\.run$/;
 
@@ -77,6 +81,16 @@ export function accountUrl(rootUrl, steamId) {
 /** The history folder for a profile key such as "profile1" or "modded/profile2". */
 export function historyUrl(accountDirUrl, profileKey) {
   return `${accountDirUrl}${profileKey}/saves/history/`;
+}
+
+/** The saves folder for a profile key such as "profile1" or "modded/profile2". */
+export function savesUrl(accountDirUrl, profileKey) {
+  return `${accountDirUrl}${profileKey}/saves/`;
+}
+
+/** @param {string} accountDirUrl @param {string} key a LIVE_KEY */
+export function liveFileUrl(accountDirUrl, key) {
+  return LIVE_KEY.test(key) ? `${accountDirUrl}${key}` : null;
 }
 
 /** @param {string} accountDirUrl @param {string} key a RUN_KEY */

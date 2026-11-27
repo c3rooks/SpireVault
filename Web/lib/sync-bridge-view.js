@@ -64,9 +64,13 @@ export function needsSetup(phase) {
  *   storeUrl: string,
  *   storeName: string,
  *   actions: { openSettings: () => void, setFolder: (path: string) => Promise<{ ok: boolean, reason?: string }>, recheck: () => void, resume: () => void },
+ *   onToolbarChange?: () => void,
  * }} options
+ *   onToolbarChange: the toolbar button appeared, went or changed form after
+ *   the page was laid out; the header lays its scene out again (it re-fits on
+ *   its own only when its width changes).
  */
-export function createView({ getState, runCount, storeUrl, storeName, actions }) {
+export function createView({ getState, runCount, storeUrl, storeName, actions, onToolbarChange = () => {} }) {
   /** @type {HTMLDialogElement | null} */
   let dialog = null;
   /** @type {Record<string, HTMLElement>} */
@@ -196,25 +200,83 @@ export function createView({ getState, runCount, storeUrl, storeName, actions })
     return Boolean(dialog && dialog.open);
   }
 
+  /**
+   * Shows a toolbar's button in the widest form that keeps the toolbar row as
+   * tall as it is without it: "Auto-sync" with its icon, then the icon alone,
+   * then not at all (the import screen and the setup card still offer it).
+   * The button arrives after the page has drawn (once the page knows whether
+   * the extension is there), so it must never add a line and move the page
+   * under the player: at 1024px the label alone pushed the toolbar under the
+   * status line and the header grew by 35px.
+   * @param {HTMLElement} button
+   */
+  function fitToolbarButton(button) {
+    const row = button.parentElement?.parentElement;
+    if (!row) return;
+    const rowHeight = () => row.getBoundingClientRect().height;
+    button.classList.remove("is-compact");
+    button.hidden = true;
+    if (row.getBoundingClientRect().width === 0) { button.hidden = false; return; } // a hidden tab: fitted when it shows
+    const allowed = rowHeight() + 0.5;
+    button.hidden = false;
+    if (rowHeight() <= allowed) return;
+    button.classList.add("is-compact");
+    if (rowHeight() <= allowed) return;
+    button.classList.remove("is-compact");
+    button.hidden = true;
+  }
+
+  /** What the toolbar shows of the button: "none", "icon" or "label". */
+  const formOf = (button) => (button.hidden ? "none" : button.classList.contains("is-compact") ? "icon" : "label");
+
+  /** Fits a row's button again when the row first gets a size (its tab shows) or the window changes width. */
+  const rowWidths = new WeakMap();
+  const rowObserver = typeof ResizeObserver === "function"
+    ? new ResizeObserver((entries) => {
+      if (!needsSetup(getState().phase)) return;
+      for (const entry of entries) {
+        const width = Math.round(entry.contentRect.width);
+        if (rowWidths.get(entry.target) === width) continue;
+        rowWidths.set(entry.target, width);
+        const button = entry.target.querySelector('[data-action="sync-setup"]');
+        if (!button) continue;
+        const before = formOf(button);
+        fitToolbarButton(button);
+        if (formOf(button) !== before) onToolbarChange();
+      }
+    })
+    : null;
+
   /** One button per toolbar, before Refresh. Shown only while setup is still needed. */
   function renderToolbar() {
     const state = getState();
     const isShown = needsSetup(state.phase);
+    let isChanged = false;
     document.querySelectorAll('.app-toolbar-right [data-action="reload-saves"]').forEach((refresh) => {
       let button = refresh.parentElement.querySelector('[data-action="sync-setup"]');
+      const before = button ? formOf(button) : "none";
       if (!button) {
         if (!isShown) return;
         button = el("button", {
           className: "btn-ghost btn-icon-text svs-toolbar-btn",
-          attrs: { type: "button", "data-action": "sync-setup", title: "New runs show up by themselves" },
+          // The name stays when the label is hidden for room (is-compact).
+          attrs: { type: "button", "data-action": "sync-setup", title: "New runs show up by themselves", "aria-label": "Auto-sync" },
         }, [syncIcon(), el("span", { text: "Auto-sync" })]);
         button.addEventListener("click", open);
         refresh.before(button);
       }
-      button.hidden = !isShown;
       // The extension is in but cannot read yet: mark the button so it reads as unfinished.
       button.classList.toggle("is-attention", isShown && state.phase !== "absent");
+      if (isShown) fitToolbarButton(button);
+      else button.hidden = true;
+      if (formOf(button) !== before) isChanged = true;
+      const row = button.parentElement?.parentElement;
+      if (isShown && row && rowObserver && !rowWidths.has(row)) {
+        rowWidths.set(row, Math.round(row.getBoundingClientRect().width));
+        rowObserver.observe(row);
+      }
     });
+    if (isChanged) onToolbarChange();
   }
 
   /** On the import screen (no runs yet): one line offering the same card. */

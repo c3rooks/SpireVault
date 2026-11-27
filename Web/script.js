@@ -24,8 +24,8 @@ import * as RunDates from "/lib/run-dates.js?v=1";
 import * as CharInfo from "/lib/character-info.js?v=3";
 import * as RelicInfo from "/lib/relic-info.js?v=4";
 import * as OverlayEngine from "/lib/overlay-engine.js?v=1";
-import * as SyncBridge from "/lib/sync-bridge.js?v=2";
-import * as LiveRun from "/lib/live-run.js?v=1";
+import * as SyncBridge from "/lib/sync-bridge.js?v=3";
+import * as LiveRun from "/lib/live-run.js?v=2";
 import * as CloudWire from "/lib/cloud-run-wire.js?v=4";
 // Co-op is one-tap Play (lib/coop-play.js). The Play module is loaded on demand, for signed-in players only: it draws
 // the inked climbers from /lib/ui/, and signed-out visitors (classic look by
@@ -93,7 +93,7 @@ const STS2_APP_ID = "2868840";
  * on an old client — instruct hard refresh. If it DOES match, the
  * bug is real and we can stop chasing cache ghosts.
  */
-const VAULT_BUILD = "v956-2026-11-24-live-run-local-only";
+const VAULT_BUILD = "v957-2026-11-27-live-run-local-only";
 
 /** True on wrangler pages dev / local loopback — not production hostnames. */
 function isLocalDevHost() {
@@ -3195,6 +3195,11 @@ async function boot() {
     toast,
     onChange: () => { renderSyncPill(); renderToolbarEmptyPill(); },
     isDesktopHost: IS_DESKTOP_HOST,
+    live: LiveRun,
+    // The Auto-sync button lands in the toolbar after the header was laid
+    // out (once the page knows the extension is not there): lay the scene
+    // out again, or the balloon can end up under the wider toolbar.
+    onToolbarChange: () => { if (UI) UI.Stage.fitStages(); },
   });
 
   // Cross-device sync. Two paths feed this same call:
@@ -3667,7 +3672,7 @@ function switchTab(tab) {
  * thing I read still the latest thing published?" — without forcing
  * a chronological compare that could go wrong on a typo.
  */
-const LATEST_NEWS_POST_ID = "post-016-2026-11-19-arrange-your-overview";
+const LATEST_NEWS_POST_ID = "post-017-2026-11-27-spirevault-sync";
 const STORAGE_NEWS_LAST_READ = "vault.web.news.lastRead";
 
 /** Show the "NEW" pill on the sidebar News button when the user
@@ -9925,7 +9930,7 @@ function startLiveRun() {
   void import("./lib/sts2-run-parser.js?v=6").then((mod) => { liveRunParser = mod.parseSTS2Run; });
   const words = (id) => String(id || "").toLowerCase().split("_").map((w) => (w ? w[0].toUpperCase() + w.slice(1) : "")).join(" ");
   LiveRun.start({
-    parse: (raw) => (liveRunParser ? liveRunParser(raw, "current_run.save") : null),
+    parse: (raw, ownerIds) => (liveRunParser ? liveRunParser(raw, "current_run.save", { ownerIds }) : null),
     runs: () => (isDemoMode ? [] : parsedRuns),
     steamId: () => session?.steamID || "",
     isLadder: isLadderRun,

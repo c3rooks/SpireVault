@@ -62,6 +62,8 @@ html[data-ui="next"] .svs {
 /* ── Toolbar button ─────────────────────────────────────────────────────── */
 
 .svs-toolbar-btn[hidden] { display: none; }
+/* No room on the row for the label: the icon alone (the button keeps its name for screen readers). */
+.svs-toolbar-btn.is-compact > span { display: none; }
 
 /* The extension is in but cannot read yet: a gold dot says "unfinished". */
 .svs-toolbar-btn.is-attention { position: relative; }

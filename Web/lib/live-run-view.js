@@ -2,7 +2,13 @@
 // and the run-over recap. HTML strings only; every name and number from the
 // save passes through esc(). Styles: lib/live-run.css (both looks).
 
-const ICON_BASE = "/assets/sts2/map-icons";
+/** The game's own map pictures (scripts/build-map-icons.mjs). */
+const MAP_ART = "/assets/sts2/map-game";
+const ART_VERSION = "v1";
+const ROOM_ART = new Set(["monster", "elite", "rest", "shop", "chest", "unknown"]);
+const ANCIENTS = new Set(["neow", "darv", "nonupeipe", "orobas", "pael", "tanx", "tezcatara", "vakuu", "zlatir"]);
+const CLIMBERS = new Set(["ironclad", "silent", "defect", "regent", "necrobinder", "fool"]);
+const art = (name) => `${MAP_ART}/${name}-${ART_VERSION}.webp`;
 
 export function esc(value) {
   return String(value ?? "")
@@ -11,13 +17,13 @@ export function esc(value) {
 }
 
 const NODE_NAMES = Object.freeze({
-  combat: "Enemy", elite: "Elite", rest: "Rest site", shop: "Merchant", chest: "Treasure", event: "Unknown", boss: "Boss", start: "Ancient",
+  monster: "Enemy", elite: "Elite", rest: "Rest site", shop: "Merchant", chest: "Treasure", unknown: "Unknown", boss: "Boss", start: "Ancient",
 });
 
 /** Map geometry per orientation: across (desktop, start on the left) or up (phone, start at the bottom, like the game). */
 const LAYOUT = Object.freeze({
-  across: { step: 56, lane: 46, pad: 40, icon: 30, boss: 46 },
-  up: { step: 50, lane: 46, pad: 40, icon: 30, boss: 46 },
+  across: { step: 58, lane: 50, pad: 46, icon: 36, boss: 72, start: 54 },
+  up: { step: 52, lane: 50, pad: 46, icon: 36, boss: 72, start: 54 },
 });
 
 function point(node, map, orientation) {
@@ -27,12 +33,15 @@ function point(node, map, orientation) {
 }
 
 /**
- * The act map as an SVG: the game's rooms and paths, the road walked so far,
- * where you are, and the rooms you can go to next.
+ * The act map as an SVG, drawn with the game's own pictures on parchment:
+ * every room, the dotted paths, the trail you walked, a hand-drawn circle
+ * round each room you entered, your climber's pin where you are, and the
+ * rooms you can go to next.
  * @param {any} map the act map from mapModel() in lib/live-run-model.js
  * @param {"across" | "up"} orientation
+ * @param {{ climber: string, ancient: string, bossSrc: string | null }} extras
  */
-export function mapSvg(map, orientation) {
+export function mapSvg(map, orientation, extras = { climber: "", ancient: "", bossSrc: null }) {
   if (!map) return "";
   const g = LAYOUT[orientation];
   const across = orientation === "across";
@@ -45,29 +54,46 @@ export function mapSvg(map, orientation) {
     if (!a || !b) return "";
     return `<line class="lr-edge${e.walked ? " is-walked" : ""}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`;
   }).join("");
+  // White game pictures (the visited circle, the ancient) are inked on the page, as the game tints them.
+  const tint = `url(#lr-ink-${orientation})`;
+  const img = (href, x, y, w, h, cls = "") => `<image${cls ? ` class="${cls}"` : ""}${cls.includes("lr-tint") ? ` filter="${tint}"` : ""} href="${href}" x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}"/>`;
   const nodes = map.nodes.map((n) => {
     const p = at.get(n.id);
-    const size = n.kind === "boss" ? g.boss : g.icon;
     const state = n.current ? "is-current" : n.visited ? "is-visited" : n.next ? "is-next" : n.passed ? "is-passed" : "is-ahead";
     const label = `${NODE_NAMES[n.kind] || "Room"}${n.current ? ", you are here" : n.next ? ", you can go here next" : n.visited ? ", visited" : ""}`;
-    const mark = n.kind === "start"
-      ? `<rect class="lr-start" x="${p.x - 7}" y="${p.y - 7}" width="14" height="14" transform="rotate(45 ${p.x} ${p.y})"/>`
-      : `<image href="${ICON_BASE}/${n.kind}.webp" x="${p.x - size / 2}" y="${p.y - size / 2}" width="${size}" height="${size}"/>`;
-    const ring = n.current || n.next ? `<circle class="lr-ring" cx="${p.x}" cy="${p.y}" r="${size / 2 + 6}"/>` : "";
-    return `<g class="lr-node ${state}" data-kind="${n.kind}"><title>${esc(label)}</title>${ring}${mark}</g>`;
+    let mark;
+    if (n.kind === "boss") {
+      mark = extras.bossSrc ? `<g class="lr-boss-art">${img(extras.bossSrc, p.x, p.y, g.boss, g.boss, "lr-tint")}</g>` : img(art("elite"), p.x, p.y, g.icon * 1.4, g.icon * 1.4);
+    } else if (n.kind === "start") {
+      mark = ANCIENTS.has(extras.ancient)
+        ? img(art(`ancient-${extras.ancient}`), p.x, p.y, g.start, g.start, "lr-tint")
+        : `<rect class="lr-start" x="${p.x - 8}" y="${p.y - 8}" width="16" height="16" transform="rotate(45 ${p.x} ${p.y})"/>`;
+    } else {
+      mark = img(art(ROOM_ART.has(n.kind) ? n.kind : "unknown"), p.x, p.y, g.icon, g.icon, "lr-room");
+    }
+    const ring = n.visited && n.kind !== "start" && n.kind !== "boss" ? img(art("circle"), p.x, p.y, g.icon * 1.65, g.icon * 1.65, "lr-tint lr-circle") : "";
+    return `<g class="lr-node ${state}" data-kind="${n.kind}"><title>${esc(label)}</title><g class="lr-mark">${mark}</g>${ring}</g>`;
   }).join("");
   const here = map.nodes.find((n) => n.current);
-  let you = "";
+  let pin = "";
   if (here) {
     const p = at.get(here.id);
-    const tagY = across ? p.y - g.icon / 2 - 14 : p.y - g.icon / 2 - 14;
-    you = `<g class="lr-you" aria-hidden="true"><rect x="${p.x - 19}" y="${tagY - 11}" width="38" height="18" rx="9"/><text x="${p.x}" y="${tagY + 2}">You</text></g>`;
+    // The pin is the game's 49 x 64 picture: never drawn larger than that at 2x.
+    const w = 19;
+    const h = 25;
+    const pinArt = CLIMBERS.has(extras.climber) ? art(`marker-${extras.climber}`) : null;
+    pin = pinArt
+      ? `<g class="lr-pin" aria-hidden="true">${img(pinArt, p.x, p.y - g.icon / 2 - h / 2 - 2, w, h)}</g>`
+      : "";
   }
   return `
     <svg class="lr-map-svg lr-map-${orientation}" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="Act map: the road you took and where you are">
+      <defs>
+        <filter id="lr-ink-${orientation}" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.24  0 0 0 0 0.16  0 0 0 0 0.11  0 0 0 0.9 0"/></filter>
+      </defs>
       <g class="lr-edges">${edges}</g>
       <g class="lr-nodes">${nodes}</g>
-      ${you}
+      ${pin}
     </svg>`;
 }
 
@@ -181,8 +207,8 @@ function mapHtml(model) {
     <section class="lr-sec lr-sec-map" aria-labelledby="lr-map-h">
       <header class="lr-sec-head"><h4 id="lr-map-h">Act ${model.actNumber}${model.actName ? ` · ${esc(model.actName)}` : ""}</h4>${boss}</header>
       <div class="lr-map" data-lr-map>
-        ${mapSvg(model.map, "across")}
-        ${mapSvg(model.map, "up")}
+        ${mapSvg(model.map, "across", model.mapExtras)}
+        ${mapSvg(model.map, "up", model.mapExtras)}
       </div>
     </section>`;
 }

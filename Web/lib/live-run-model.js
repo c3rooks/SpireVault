@@ -8,6 +8,8 @@
 // sanitizeLiveSave), plus the player's finished runs for the "From your
 // runs" lines.
 
+import { sameId } from "./run-owner.js?v=1";
+
 /** A save not rewritten for this long means the game is closed or idle: the run is paused, not live. */
 export const PAUSED_AFTER_MS = 10 * 60_000;
 
@@ -39,8 +41,13 @@ export function sanitizeLiveSave(raw) {
         const kept = { id: act.id };
         // The map of the act you are in is on screen in the game; the next acts' maps are not.
         if (index === actIndex && act.saved_map) kept.saved_map = act.saved_map;
-        // Only the boss of the act you are in: the game draws it at the top of the map.
-        if (index === actIndex && act.rooms && typeof act.rooms.boss_id === "string") kept.rooms = { boss_id: act.rooms.boss_id };
+        // Only the boss and the ancient of the act you are in: the game draws both on the map.
+        if (index === actIndex && act.rooms) {
+          const rooms = {};
+          if (typeof act.rooms.boss_id === "string") rooms.boss_id = act.rooms.boss_id;
+          if (typeof act.rooms.ancient_id === "string") rooms.ancient_id = act.rooms.ancient_id;
+          kept.rooms = rooms;
+        }
         return kept;
       })
     : raw.acts;
@@ -65,17 +72,22 @@ export function bossSlug(encounterId) {
   return String(encounterId || "").replace(/^ENCOUNTER\./i, "").toLowerCase().replace(/_boss$/, "");
 }
 
-/** The map's room kinds, in the names the app's map icons use (assets/sts2/map-icons). */
+/** The map's room kinds, in the names of the game's own map pictures (assets/sts2/map-game). */
 const NODE_KIND = Object.freeze({
-  monster: "combat",
+  monster: "monster",
   elite: "elite",
   rest_site: "rest",
   shop: "shop",
   treasure: "chest",
-  unknown: "event",
+  unknown: "unknown",
   boss: "boss",
   ancient: "start",
 });
+
+/** "EVENT.NEOW" → "neow": the ancient whose node starts the act. */
+export function ancientSlug(eventId) {
+  return String(eventId || "").replace(/^EVENT\./i, "").toLowerCase();
+}
 
 const key = (coord) => `${coord.col},${coord.row}`;
 
@@ -108,7 +120,7 @@ export function mapModel(save) {
     const id = key(p.coord);
     return {
       id, col: p.coord.col, row: p.coord.row,
-      kind: NODE_KIND[p.type] || "event",
+      kind: NODE_KIND[p.type] || "unknown",
       visited: visited.has(id), current: id === current, next: nextIds.has(id),
       passed: !visited.has(id) && p.coord.row <= currentRow,
     };
@@ -124,14 +136,33 @@ export function mapModel(save) {
   return { width: Number(map.width) || 7, height: Math.max(...all.map((p) => p.coord.row)), nodes, edges };
 }
 
-/** Which player in a save is this person: the one whose id is their Steam ID, else the first. */
-export function localPlayerIndex(save, steamId) {
+/**
+ * Which player in a save is this person: the first whose id (`net_id` in a
+ * live save) is one of theirs, else the first listed. A co-op id is a
+ * 17-digit Steam ID; the extension quotes it so no digit is lost, and
+ * sameId still matches one that went through JSON.parse as a number.
+ * @param {any} save
+ * @param {string[]} ownerIds most trusted first
+ */
+export function localPlayerIndex(save, ownerIds) {
   const players = Array.isArray(save?.players) ? save.players : [];
-  if (steamId) {
-    const at = players.findIndex((p) => String(p?.net_id ?? p?.id ?? "") === String(steamId));
+  if (players.length <= 1) return 0;
+  for (const owner of ownerIds || []) {
+    if (!owner) continue;
+    const at = players.findIndex((p) => sameId(p?.net_id ?? p?.id, owner));
     if (at >= 0) return at;
   }
   return 0;
+}
+
+/**
+ * The save with each player's `net_id` also under `id`, the key the run
+ * parser reads to find the local player. A new object; the save is untouched.
+ * @param {any} save
+ */
+export function withPlayerIds(save) {
+  if (!save || !Array.isArray(save.players)) return save;
+  return { ...save, players: save.players.map((p) => (p && typeof p === "object" && p.id == null && p.net_id != null ? { ...p, id: p.net_id } : p)) };
 }
 
 const pct = (n, d) => (d > 0 ? Math.round((n / d) * 100) : 0);

@@ -19,7 +19,7 @@ import {
   mergeWithLoaded, updateKnown, parseKnown, readableFiles, isRecordStale,
   isSupportedBrowser, storeFor, statusLine, nextPullAt,
 } from "/lib/sync-bridge-core.js?v=1";
-import { createView } from "/lib/sync-bridge-view.js?v=1";
+import { createView } from "/lib/sync-bridge-view.js?v=2";
 
 export { mergeWithLoaded };
 
@@ -27,9 +27,9 @@ export { mergeWithLoaded };
 
 /** The extension's store pages. Empty until it is published; setup is then offered
  *  only where the extension is already installed or with ?sync=1 (for testing). */
-const STORE_URLS = Object.freeze({ chrome: "", edge: "" });
+const STORE_URLS = Object.freeze({ chrome: "https://chromewebstore.google.com/detail/bddnnhbbkhjchdnnknfndjfmojabgnfh", edge: "" });
 
-const STYLESHEET = "/lib/sync-bridge.css?v=2";
+const STYLESHEET = "/lib/sync-bridge.css?v=3";
 
 /** How often an open tab asks the extension for new runs. */
 const EXT_SYNC_VISIBLE_MS = 45_000;
@@ -53,6 +53,18 @@ const CLOUD_PULL_MAX_BACKOFF_MS = 30 * 60_000;
 
 const TICK_MS = 5_000;
 
+/** The run in progress: how often the page asks for the live save. */
+const LIVE_ACTIVE_MS = 3_000;        // a run is on and the tab is visible
+const LIVE_ACTIVE_HIDDEN_MS = 30_000;
+const LIVE_IDLE_MS = 10_000;         // no run yet: notice one starting
+const LIVE_IDLE_HIDDEN_MS = 60_000;
+const LIVE_BUSY_RETRY_MS = 1_200;    // caught mid-write
+/** A save older than this is a paused run: no need to ask every few seconds. */
+const LIVE_STALE_MS = 10 * 60_000;
+/** After a run ends, how many times to look for its finished .run before letting the strip go. */
+const LIVE_END_TRIES = 4;
+const LIVE_END_GAP_MS = 2_500;
+
 const STORAGE_KNOWN = "vault.sync.known.v1";
 const STORAGE_ANNOUNCED = "vault.sync.announced.v1";
 const STORAGE_PREVIEW = "vault.sync.preview.v1";
@@ -68,12 +80,17 @@ const SYNC_EPOCH = 1;
  * "paused" (the player cleared their runs here) · "reading" · "connected" ·
  * "no-folder" · "no-account"
  */
-const state = { phase: "unknown", os: "", version: "", lastOkAt: 0 };
+const state = { phase: "unknown", os: "", version: "", lastOkAt: 0, features: /** @type {string[]} */ ([]) };
+
+/** The live save this tab has shown, and the run it belongs to. */
+const liveState = { known: /** @type {null | { key: string, size: number, mtime: number }} */ (null), runId: "", isActive: false, timer: 0, isAsking: false };
 
 /** @type {null | {
  *   getSteamId: () => string, isSignedIn: () => boolean, runCount: () => number,
  *   ingest: (files: File[], from?: { owner: string }) => Promise<boolean>, pullCloud: () => Promise<{ failed?: boolean } | undefined>,
  *   toast: (message: string) => void, onChange: () => void, isDesktopHost: boolean,
+ *   live?: { show: (save: any, o: { savedAt: number, owner?: string }) => boolean, endedById: (id: string) => boolean, clear: () => void },
+ *   onToolbarChange?: () => void,
  * }} */
 let deps = null;
 let view = null;
@@ -149,6 +166,7 @@ function onWindowMessage(event) {
     // The extension just arrived in this tab: added, updated, or back after the file switch.
     applyStatus(data.reply);
     void syncNow();
+    scheduleLive(400);
   } else if (data.type === "gone") {
     // Restarted or removed. A restart says hello again within a second or two.
     failWaiting();
@@ -160,6 +178,7 @@ function applyStatus(reply) {
   if (!reply || reply.ok !== true || reply.protocol !== PROTOCOL) return false;
   state.os = typeof reply.os === "string" ? reply.os : "";
   state.version = typeof reply.version === "string" ? reply.version : "";
+  state.features = Array.isArray(reply.features) ? reply.features.filter((f) => typeof f === "string") : [];
   if (!reply.fileAccess) setPhase("needs-switch");
   else if (isPaused()) setPhase("paused");
   else if (["unknown", "absent", "needs-switch", "paused"].includes(state.phase)) setPhase("reading");
@@ -378,6 +397,7 @@ function tick() {
 /** The tab came back to the front: the likeliest moment a game just ended. */
 function onShown() {
   if (!isVisible()) return;
+  if (canAskLive()) scheduleLive(100);
   const now = Date.now();
   if (state.phase === "absent" || state.phase === "needs-switch") void probe().then(() => syncNow());
   else if (canSync() && now >= retryNotBefore && now - lastSyncTryAt >= EXT_SYNC_MIN_GAP_MS) void syncNow();
@@ -387,6 +407,66 @@ function onShown() {
 // ── Public surface ────────────────────────────────────────────────────────
 
 /** True while the extension is reading the save folder for this tab. */
+// ── The run in progress ───────────────────────────────────────────────────
+
+/** The extension can read the live save (version 0.2 and later) and this page can show it. */
+function canAskLive() {
+  return Boolean(deps?.live) && state.features.includes("live") && (state.phase === "connected" || state.phase === "reading");
+}
+
+function scheduleLive(ms) {
+  clearTimeout(liveState.timer);
+  liveState.timer = setTimeout(() => { void pollLive(); }, ms);
+}
+
+function nextLiveDelay() {
+  const visible = isVisible();
+  const isFresh = liveState.isActive && liveState.known && Date.now() - liveState.known.mtime * 1000 < LIVE_STALE_MS;
+  if (isFresh) return visible ? LIVE_ACTIVE_MS : LIVE_ACTIVE_HIDDEN_MS;
+  return visible ? LIVE_IDLE_MS : LIVE_IDLE_HIDDEN_MS;
+}
+
+/** Asks for the live save once, shows it, and notices when the run ends. */
+async function pollLive() {
+  if (!canAskLive()) { scheduleLive(LIVE_IDLE_MS); return; }
+  if (liveState.isAsking) return;
+  liveState.isAsking = true;
+  let next = 0;
+  try {
+    const reply = await ask("live", { steamId: deps.getSteamId() || "", known: liveState.known }, 15_000);
+    if (!reply || reply.ok !== true) return;
+    if (reply.state === "busy") { next = LIVE_BUSY_RETRY_MS; return; }
+    if (reply.state === "live" && reply.save && typeof reply.save === "object") {
+      liveState.known = { key: reply.key, size: reply.size, mtime: reply.mtime };
+      liveState.runId = Number.isFinite(reply.save.start_time) ? `sts2-${reply.save.start_time}` : "";
+      const isShown = deps.live.show(reply.save, { savedAt: reply.mtime * 1000, owner: typeof reply.steamId === "string" ? reply.steamId : "" }) !== false;
+      liveState.isActive = isShown;
+      // Not shown (the run parser still loading, say): forget the version so the next ask reads it again.
+      if (!isShown) { liveState.known = null; next = LIVE_BUSY_RETRY_MS; }
+      return;
+    }
+    if (reply.state === "none" && liveState.isActive) {
+      const runId = liveState.runId;
+      liveState.isActive = false;
+      liveState.known = null;
+      void recapEndedRun(runId);
+    }
+  } finally {
+    liveState.isAsking = false;
+    scheduleLive(next || nextLiveDelay());
+  }
+}
+
+/** The run's save is gone: take in its finished .run, then show its recap (or let the strip go). */
+async function recapEndedRun(runId) {
+  for (let attempt = 0; attempt < LIVE_END_TRIES; attempt += 1) {
+    await syncNow();
+    if (runId && deps.live.endedById(runId)) return;
+    await new Promise((resolve) => setTimeout(resolve, LIVE_END_GAP_MS));
+  }
+  deps.live.clear();
+}
+
 export function isConnected() {
   return state.phase === "connected" || state.phase === "reading";
 }
@@ -439,17 +519,20 @@ export function start(options) {
     return;
   }
   const store = storeFor(navigator);
+  // Edge has no listing of its own yet. It installs from the Chrome Web Store, so the card names that store.
+  const ownUrl = STORE_URLS[store];
   const viewOptions = {
-    storeUrl: STORE_URLS[store] || STORE_URLS.chrome,
-    storeName: store === "edge" ? "Edge Add-ons store" : "Chrome Web Store",
+    storeUrl: ownUrl || STORE_URLS.chrome,
+    storeName: ownUrl && store === "edge" ? "Edge Add-ons store" : "Chrome Web Store",
   };
   const isOffered = Boolean(viewOptions.storeUrl) || isPreview();
   window.addEventListener("message", onWindowMessage);
   void probe().then((phase) => {
-    // Until the extension is in a store, players who do not have it see nothing new.
+    // With no store listing (a fork, say), players who do not have the extension see nothing new.
     if (phase === "absent" && !isOffered) return;
     mountView(viewOptions);
     void syncNow();
+    scheduleLive(800);
   });
   // An extension added later says hello; make sure the card exists by then.
   window.addEventListener("message", function onHello(event) {
@@ -477,6 +560,7 @@ function mountView({ storeUrl, storeName }) {
       recheck: () => { void probe().then(() => syncNow()); },
       resume,
     },
+    onToolbarChange: () => deps?.onToolbarChange?.(),
   });
   view.render();
   // The import screen is redrawn with every tab render; put the offer back when it is.

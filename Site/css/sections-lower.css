@@ -192,6 +192,32 @@
 .way .version:empty {
   display: none;
 }
+/* SpireVault Sync, under the browser row: an add-on to it, not a fourth way in. */
+.way-addon {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding-top: var(--s-4);
+  border-top: 1.5px dashed color-mix(in srgb, var(--v-text) 28%, transparent);
+}
+.way--web .way-addon p {
+  flex: 1 1 22rem;
+  max-width: 44rem;
+  margin-top: 0;
+  color: var(--v-text-2);
+  font-size: var(--t-md);
+}
+.way-addon strong {
+  color: var(--v-text);
+}
+.way-addon p a {
+  color: var(--v-text);
+  font-weight: 800;
+  text-underline-offset: 4px;
+}
 .install-foot {
   margin-top: var(--s-6);
   color: var(--v-on-paper-2);

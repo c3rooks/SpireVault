@@ -197,7 +197,7 @@
         // flattens that to one. The tokens must match the imports exactly
         // (check-asset-versions fails the build when one file is referenced
         // at two tokens).
-        '<link rel="modulepreload" href="/script.js?v=956">' +
+        '<link rel="modulepreload" href="/script.js?v=957">' +
         '<link rel="modulepreload" href="/lib/stats-engine.js?v=11">' +
         '<link rel="modulepreload" href="/lib/history-store.js?v=9">' +
         '<link rel="modulepreload" href="/lib/ui/index.js?v=23">' +
@@ -1108,6 +1108,70 @@
             <!-- exactly what goes wrong if you reference a webp that isn't uploaded     -->
             <!-- yet (Cloudflare caches the SPA-fallback HTML at that path for a year).  -->
             <!-- Add the <figure class="news-post-banner"> block back once art ships.    -->
+            <!-- ====== Post 017, Nov 27 2026: SpireVault Sync in the Chrome Web Store, the run you're on ====== -->
+            <!-- LATEST_NEWS_POST_ID in script.js: "post-017-2026-11-27-spirevault-sync".          -->
+            <!-- Ships only once SpireVault Sync 0.2.0 (the run you're on) is live in the Chrome   -->
+            <!-- Web Store; set the date in the eyebrow and the id to the day it ships.            -->
+            <!-- Banner is a real screenshot of the Climbing now strip with the act map open; its  -->
+            <!-- three files ship in the same deploy as this markup (see the post-007 note below). -->
+            <article class="news-post" id="news-017" data-news-id="017" data-news-eyebrow="Update · November 27, 2026" data-news-tags="Update,Sync,Overview" aria-labelledby="news-017-title">
+              <figure class="news-post-banner">
+                <picture>
+                  <source media="(max-width: 720px)" srcset="/assets/news/post-017-phone-720-v1.webp 1x, /assets/news/post-017-phone-1440-v1.webp 2x" />
+                  <img loading="lazy" src="/assets/news/post-017-banner-v1.webp" alt="The Climbing now strip on SpireVault's Overview with the act map open: Act 2, Hive, drawn in the game's own map marks, with the path walked in red up to the boss, Kaiser Crab, where The Fool's marker stands. On phones the picture also shows the strip's top line: The Fool at A3 on floor 32, 67 of 94 HP, 758 gold, 18:20 on the clock." decoding="async" />
+                </picture>
+              </figure>
+              <header class="news-post-head">
+                <span class="news-post-eyebrow">Update &middot; November 27, 2026</span>
+                <h3 class="news-post-title" id="news-017-title">New runs show up by themselves, and so does the run you&rsquo;re on</h3>
+                <p class="news-post-byline">
+                  Corey
+                  <span class="news-post-byline-sep">&middot;</span>
+                  <span class="news-post-byline-meta">~3 min read</span>
+                </p>
+              </header>
+
+              <div class="news-post-body">
+                <p class="news-lede">
+                  Last time I said I&rsquo;d post here when the extension was in the Chrome Web Store. It is. SpireVault Sync reads your Slay the Spire&nbsp;2 save folder, so finished runs show up without an import, and the run you&rsquo;re on sits at the top of Overview while you play.
+                </p>
+
+                <h4 class="news-post-section">Set it up once</h4>
+                <ul class="news-bullets">
+                  <li><strong>Add it.</strong> <a href="https://chromewebstore.google.com/detail/bddnnhbbkhjchdnnknfndjfmojabgnfh" target="_blank" rel="noopener">SpireVault Sync in the Chrome Web Store</a>. Edge can add it from the same page.</li>
+                  <li><strong>Let it read your saves.</strong> In the extension&rsquo;s details, turn on <strong>Allow access to file URLs</strong>. SpireVaultThe <strong>Auto-sync</strong> button in SpireVault walks you through it.rsquo;s <strong>Auto-sync</strong> card walks you through it.</li>
+                  <li><strong>Open SpireVault.</strong> Your runs load by themselves. From then on, a finished run shows up within about a minute, in every SpireVault tab you have open.</li>
+                </ul>
+
+                <h4 class="news-post-section">The run you&rsquo;re on</h4>
+                <p>
+                  While you climb, Overview opens with <strong>Climbing now</strong>: your climber, HP, gold, potions and the time on the run, a few seconds behind the game. The tab&rsquo;s title shows your floor and HP, so you can keep an eye on it from another tab.
+                </p>
+                <p>
+                  <strong>Show run</strong> opens the act map, drawn with the game&rsquo;s own map marks: the rooms you walked, where you are, where you can go next, and the act&rsquo;s boss at the end. Your deck and relics sit beside it.
+                </p>
+                <p>
+                  <strong>From your runs</strong> sets this climb against your own history once you have a few runs with that climber: how often you reach the next act, your best win and fastest time, and who usually ends your runs in this act.
+                </p>
+                <p>
+                  In co-op, your party&rsquo;s HP shows too, and SpireVault knows which climber is you.
+                </p>
+                <p>
+                  When the run ends, the strip turns into its recap: how it ended, what ended it, and where it ranks among your runs with that climber. <strong>Open run</strong> takes you to it.
+                </p>
+
+                <h4 class="news-post-section">No spoilers, no changes</h4>
+                <p>
+                  Your save holds more than the game shows you: the seed, the relics and fights still to come, and the maps of acts you haven&rsquo;t reached. The extension takes all of that out before SpireVault sees it. It only reads. It never changes a save file, and it sends nothing anywhere by itself. <a href="https://spirevault.app/sync-privacy" target="_blank" rel="noopener">The privacy page</a> lists exactly what it reads.
+                </p>
+
+                <h4 class="news-post-section">Other browsers</h4>
+                <p>
+                  Safari, Firefox and phones can&rsquo;t run it, so nothing changes there. Press <strong>Refresh</strong> and pick your folder, or sign in with Steam and your runs come from your Steam copy. A Safari version is in the works.
+                </p>
+              </div>
+            </article>
+
             <!-- ====== Post 016, Nov 19 2026: arrange your Overview, stat filters, runs by date, pings on every device ====== -->
             <!-- LATEST_NEWS_POST_ID in script.js: "post-016-2026-11-19-arrange-your-overview".   -->
             <!-- UI_BETA_NEWS_POST_ID stays "015": every "What's new" button still opens the      -->
@@ -2666,6 +2730,6 @@
   })();
   </script>
   <script src="/run-coach.js?v=5" defer></script>
-  <script src="/script.js?v=956" type="module"></script>
+  <script src="/script.js?v=957" type="module"></script>
 </body>
 </html>
