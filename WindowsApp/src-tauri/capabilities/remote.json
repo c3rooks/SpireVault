@@ -1,0 +1,10 @@
+{
+  "$schema": "https://schema.tauri.app/config/2/capability.json",
+  "identifier": "spirevault-page",
+  "description": "What app.spirevault.app may ask of the desktop app: only the vaultHost bridge (Refresh, Link saves, ready, sign-in, tab changes).",
+  "windows": ["main", "overlay"],
+  "remote": {
+    "urls": ["https://app.spirevault.app"]
+  },
+  "permissions": ["allow-vault-host-message"]
+}

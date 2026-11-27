@@ -1,314 +1,559 @@
 // run_history.rs
 // ─────────────────────────────────────────────────────────────────────────────
-// Reads all completed `.run` files from the STS2 save folder and returns them
-// as `RunRecord` values. These are ingested into the embedded WebView2 via
-// `window.SpireVault.ingestDesktopRuns(json)` — the same JS call the macOS
-// WKWebView uses.
+// Reads Slay the Spire 2's finished runs (`…\profile1\saves\history\<start>.run`)
+// into `RunRecord`s, which the WebView takes through
+// `window.SpireVault.ingestDesktopRuns(runs)`, the call the Mac app makes.
 //
-// The JSON shape matches what the web companion's `reviveRun()` / `parseRunRecord()`
-// expects — camelCase keys, ISO date strings.
+// A record has the fields the Mac reader writes (VaultCore's `RunRecord`,
+// `TheVault/Sources/VaultCore/Parsing/STS2RunParser.swift`), with the same
+// names and meaning, plus the few the web's own reader adds that the page
+// draws from (`Web/lib/sts2-run-parser.js`): game mode, abandoned, modifiers,
+// the path walked act by act, and the build. `schemaVersion` is the save's
+// schema, as on the web's records, not VaultCore's record version.
+//
+// Everything about the player (climber, deck, relics, potions, card and relic
+// picks, HP, gold, badges) is the local player's: in co-op, the one whose
+// Steam account folder holds the file (`run_owner`).
 // ─────────────────────────────────────────────────────────────────────────────
 
-use serde::{Deserialize, Serialize};
+use crate::run_owner::{self, Seat};
+use crate::save_folder;
+use chrono::{DateTime, SecondsFormat, Utc};
+use serde::Serialize;
+use serde_json::{Map, Value};
 use std::path::Path;
 
-/// Matches the RunRecord shape in VaultCore + the web companion.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// Keys of the save kept verbatim under `raw`: the Mac reader's, plus
+/// `is_custom_game`, which the page also reads.
+const RAW_KEYS: [&str; 9] = [
+    "is_custom_game",
+    "was_abandoned",
+    "build_id",
+    "game_mode",
+    "killed_by_encounter",
+    "killed_by_event",
+    "schema_version",
+    "modifiers",
+    "platform_type",
+];
+/// The web reader keeps at most this many daily modifiers.
+const MAX_MODIFIERS: usize = 8;
+/// The web reader clamps a game mode to this many characters.
+const MAX_GAME_MODE_LEN: usize = 24;
+
+/// One finished run, in the shape the page's `reviveRun` takes.
+#[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct RunRecord {
     pub id: String,
-    pub character: Option<String>,
-    pub ascension: Option<i32>,
-    pub floor_reached: Option<i32>,
-    pub won: Option<bool>,
-    pub killed_by: Option<String>,
-    pub killed_by_floor: Option<i32>,
-    pub ended_at: Option<String>,
+    /// The save's `schema_version`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub schema_version: Option<i64>,
+    /// The file's name, shown on the run's page ("From 1795067131.run").
+    pub source_file: String,
     pub parsed_at: String,
-    pub play_time_seconds: Option<f64>,
-    pub deck: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub character: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ascension: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub seed: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub won: Option<bool>,
+    pub floor_reached: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub play_time_seconds: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub started_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ended_at: Option<String>,
+    pub deck_at_end: Vec<String>,
     pub relics: Vec<String>,
     pub potions: Vec<String>,
-    pub act_1_boss: Option<String>,
-    pub act_2_boss: Option<String>,
-    pub act_3_boss: Option<String>,
-    pub seed: Option<String>,
-    pub game_mode: Option<String>,
-    pub modifiers: Vec<String>,
-    pub gold: Option<i32>,
-    pub score: Option<i32>,
-    pub path_taken: Vec<String>,
-    pub build_version: Option<String>,
-    // In-progress flag for the live save bridge.
+    pub card_picks: Vec<CardPick>,
+    pub relic_picks: Vec<RelicPick>,
+    #[serde(rename = "maxHP", skip_serializing_if = "Option::is_none")]
+    pub max_hp: Option<i64>,
+    #[serde(rename = "currentHP", skip_serializing_if = "Option::is_none")]
+    pub current_hp: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub in_progress: Option<bool>,
+    pub gold: Option<i64>,
+    /// Co-op only: how many players the save lists.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub party_size: Option<usize>,
+    /// Co-op only: everyone's climber in the save's order, null where unknown.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub party: Option<Vec<Option<String>>>,
+    /// Co-op only: the local player's index in `party`. Left off when the
+    /// save's folder named none of its players (the record then shows the
+    /// first one).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub seat: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub game_mode: Option<String>,
+    pub was_abandoned: bool,
+    /// A run from the game's Custom Run screen, which the page keeps out of
+    /// win streaks. Sent only when true, as the web reader sends it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub is_custom: bool,
+    pub modifiers: Vec<String>,
+    pub path_by_act: Vec<ActPath>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub build_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub raw: Option<Map<String, Value>>,
 }
 
-fn normalize_id(prefix: &str, raw: &str) -> String {
-    raw.strip_prefix(prefix).unwrap_or(raw).to_lowercase()
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct CardPick {
+    pub floor: usize,
+    pub offered: Vec<String>,
+    /// Left off when the player skipped.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub picked: Option<String>,
+    pub source: PickSource,
 }
 
-const EMPTY_POTION_IDS: &[&str] = &["empty_potion", "placeholder", "empty", "none", ""];
-
-fn extract_string_or_id(v: &serde_json::Value) -> Option<String> {
-    v.as_str()
-        .map(|s| s.to_string())
-        .or_else(|| v.get("id").and_then(|id| id.as_str()).map(|s| s.to_string()))
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct RelicPick {
+    pub floor: usize,
+    #[serde(rename = "relicID")]
+    pub relic_id: String,
+    pub source: PickSource,
 }
 
-/// Parse a single `.run` file JSON blob into a `RunRecord`.
-pub fn parse_run_json(json_str: &str, file_stem: &str) -> Option<RunRecord> {
-    let obj: serde_json::Value = serde_json::from_str(json_str).ok()?;
+/// Where a pick was offered; VaultCore's `PickSource` values.
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum PickSource {
+    CombatReward,
+    EliteReward,
+    BossReward,
+    Shop,
+    Event,
+    Chest,
+    Unknown,
+}
 
-    // Unique run ID — prefer the embedded `id`, fall back to file stem.
-    let id = obj
-        .get("id")
-        .or_else(|| obj.get("seed"))
-        .and_then(|v| v.as_str())
-        .map(|s| s.to_string())
-        .unwrap_or_else(|| file_stem.to_string());
+/// One act of the path the player walked (the page's "Act Timeline").
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct ActPath {
+    pub act: usize,
+    pub nodes: Vec<PathNode>,
+}
 
-    let player = obj.get("player").unwrap_or(&obj);
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct PathNode {
+    pub floor: usize,
+    #[serde(rename = "type")]
+    pub kind: &'static str,
+}
 
-    // Character
-    let character = player
-        .get("character")
-        .or_else(|| obj.get("character"))
-        .and_then(|v| extract_string_or_id(v))
-        .map(|s| normalize_id("CHARACTER.", &s));
+/// What one walk over `map_point_history` finds for the local player.
+#[derive(Default)]
+struct FloorWalk<'a> {
+    card_picks: Vec<CardPick>,
+    relic_picks: Vec<RelicPick>,
+    path_by_act: Vec<ActPath>,
+    last_stats: Option<&'a Value>,
+}
 
-    // Ascension
-    let ascension = obj
-        .get("ascension_level")
-        .or_else(|| obj.get("ascensionLevel"))
-        .or_else(|| obj.get("ascension"))
-        .and_then(|v| v.as_i64())
-        .map(|v| v as i32);
+/// Parse one `.run` file. `path` is where it sits: its folders say whose
+/// saves they are. Returns `None` for anything that is not a run (profile,
+/// progress and settings saves have no `players` and `map_point_history`).
+pub fn parse_run_json(json: &str, path: &Path) -> Option<RunRecord> {
+    let save: Value = serde_json::from_str(json).ok()?;
+    let players = save.get("players")?.as_array().filter(|p| !p.is_empty())?;
+    let acts = save.get("map_point_history")?.as_array()?;
 
-    // Floor
-    let floor_reached = obj
-        .get("floor_reached")
-        .or_else(|| obj.get("floorReached"))
-        .or_else(|| obj.get("floor_num"))
-        .and_then(|v| v.as_i64())
-        .map(|v| v as i32);
+    let path_text = path.to_string_lossy();
+    let owners: Vec<String> = run_owner::owner_id_in_path(&path_text)
+        .into_iter()
+        .collect();
+    let is_coop = players.len() > 1;
+    let seat = run_owner::local_seat(players, &owners);
+    let player = &players[seat.index];
 
-    // Outcome
-    let won = obj
-        .get("victory")
-        .or_else(|| obj.get("won"))
-        .or_else(|| obj.get("win"))
-        .and_then(|v| v.as_bool());
-
-    // Killed by
-    let killed_by = obj
-        .get("killed_by")
-        .or_else(|| obj.get("killedBy"))
-        .and_then(|v| v.as_str())
-        .map(|s| normalize_id("", s));
-    let killed_by_floor = obj
-        .get("killed_by_floor")
-        .or_else(|| obj.get("killedByFloor"))
-        .and_then(|v| v.as_i64())
-        .map(|v| v as i32);
-
-    // Time
-    let ended_at = obj
-        .get("ended_at")
-        .or_else(|| obj.get("endedAt"))
-        .and_then(|v| v.as_str())
-        .map(|s| s.to_string());
-    let play_time_seconds = obj
-        .get("play_time")
-        .or_else(|| obj.get("playTime"))
-        .or_else(|| obj.get("play_time_seconds"))
-        .and_then(|v| v.as_f64());
-    let parsed_at = chrono::Utc::now().to_rfc3339();
-
-    // Deck
-    let deck: Vec<String> = player
-        .get("deck")
-        .and_then(|v| v.as_array())
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|c| {
-                    let raw = extract_string_or_id(c)?;
-                    let stripped = normalize_id("CARD.", &raw);
-                    let upgrade = c
-                        .get("current_upgrade_level")
-                        .or_else(|| c.get("upgrades"))
-                        .and_then(|v| v.as_i64())
-                        .unwrap_or(0);
-                    if upgrade > 0 {
-                        Some(format!("{}+{}", stripped, upgrade))
-                    } else {
-                        Some(stripped)
-                    }
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-
-    // Relics
-    let relics: Vec<String> = player
-        .get("relics")
-        .and_then(|v| v.as_array())
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|r| extract_string_or_id(r).map(|s| normalize_id("RELIC.", &s)))
-                .collect()
-        })
-        .unwrap_or_default();
-
-    // Potions (filter empty)
-    let potions: Vec<String> = player
-        .get("potions")
-        .and_then(|v| v.as_array())
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|p| {
-                    let id = extract_string_or_id(p).map(|s| normalize_id("POTION.", &s))?;
-                    if EMPTY_POTION_IDS.contains(&id.as_str()) {
-                        None
-                    } else {
-                        Some(id)
-                    }
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-
-    // Boss kills — look in nested `boss_relics` history or flat kill markers.
-    let act_1_boss = obj
-        .get("act_1_boss_kill")
-        .or_else(|| obj.get("act1Boss"))
-        .and_then(|v| v.as_str())
-        .map(|s| s.to_lowercase());
-    let act_2_boss = obj
-        .get("act_2_boss_kill")
-        .or_else(|| obj.get("act2Boss"))
-        .and_then(|v| v.as_str())
-        .map(|s| s.to_lowercase());
-    let act_3_boss = obj
-        .get("act_3_boss_kill")
-        .or_else(|| obj.get("act3Boss"))
-        .and_then(|v| v.as_str())
-        .map(|s| s.to_lowercase());
-
-    // Seed / Game mode / Modifiers
-    let seed = obj
-        .get("seed")
-        .or_else(|| obj.get("seed_played"))
-        .and_then(|v| v.as_str())
-        .map(|s| s.to_string());
-    let game_mode = obj
-        .get("game_mode")
-        .or_else(|| obj.get("gameMode"))
-        .and_then(|v| v.as_str())
-        .map(|s| s.to_lowercase());
-    let modifiers: Vec<String> = obj
-        .get("modifiers")
-        .and_then(|v| v.as_array())
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|m| {
-                    extract_string_or_id(m).map(|s| normalize_id("MODIFIER.", &s))
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-
-    // Gold
-    let gold = player
-        .get("gold")
-        .and_then(|v| v.as_i64())
-        .map(|v| v as i32);
-    let score = obj.get("score").and_then(|v| v.as_i64()).map(|v| v as i32);
-
-    // Path
-    let path_taken: Vec<String> = obj
-        .get("path_taken")
-        .or_else(|| obj.get("pathTaken"))
-        .and_then(|v| v.as_array())
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|p| {
-                    p.as_str()
-                        .map(|s| s.to_string())
-                        .or_else(|| extract_string_or_id(p))
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-
-    let build_version = obj
-        .get("build_version")
-        .or_else(|| obj.get("buildVersion"))
-        .and_then(|v| v.as_str())
-        .map(|s| s.to_string());
+    let start = int(&save, "start_time");
+    let play_time = int(&save, "run_time");
+    let started_at = start.and_then(iso_from_epoch);
+    let ended_at = start
+        .zip(play_time)
+        .and_then(|(s, t)| iso_from_epoch(s + t));
+    let walk = walk_floors(acts, player, seat, is_coop);
+    let stat = |key: &str| walk.last_stats.and_then(|stats| int(stats, key));
+    let character = parse_character(player.get("character"));
+    let (party_size, party, seat_out) = party_fields(players, seat, &character);
 
     Some(RunRecord {
-        id,
+        id: run_id(start, path),
+        schema_version: int(&save, "schema_version"),
+        source_file: file_name(path),
+        parsed_at: now_iso(),
         character,
-        ascension,
-        floor_reached,
-        won,
-        killed_by,
-        killed_by_floor,
+        ascension: int(&save, "ascension"),
+        seed: text(&save, "seed"),
+        won: flag(save.get("win")),
+        floor_reached: acts.iter().filter_map(Value::as_array).map(Vec::len).sum(),
+        play_time_seconds: play_time,
+        started_at,
         ended_at,
-        parsed_at,
-        play_time_seconds,
-        deck,
-        relics,
-        potions,
-        act_1_boss,
-        act_2_boss,
-        act_3_boss,
-        seed,
-        game_mode,
-        modifiers,
-        gold,
-        score,
-        path_taken,
-        build_version,
-        in_progress: None,
+        deck_at_end: deck(player),
+        relics: id_list(player.get("relics"), "RELIC."),
+        potions: id_list(player.get("potions"), "POTION."),
+        max_hp: stat("max_hp"),
+        current_hp: stat("current_hp"),
+        gold: stat("current_gold"),
+        card_picks: walk.card_picks,
+        relic_picks: walk.relic_picks,
+        party_size,
+        party,
+        seat: seat_out,
+        game_mode: save
+            .get("game_mode")
+            .and_then(Value::as_str)
+            .and_then(normalize_game_mode),
+        was_abandoned: flag(save.get("was_abandoned")) == Some(true),
+        is_custom: is_custom_run(&save),
+        modifiers: modifiers(save.get("modifiers")),
+        path_by_act: walk.path_by_act,
+        build_id: text(&save, "build_id"),
+        raw: raw_fields(&save, player),
     })
 }
 
-/// Scan a save folder for all `.run` files and return parsed records.
-/// Runs that fail to parse are silently skipped (same as VaultCore).
-pub fn scan_run_files(save_folder: &Path) -> Vec<RunRecord> {
-    let mut runs: Vec<RunRecord> = Vec::new();
-
-    let dir = match std::fs::read_dir(save_folder) {
-        Ok(d) => d,
-        Err(_) => return runs,
-    };
-
-    for entry in dir.flatten() {
-        let path = entry.path();
-        if path.extension().and_then(|e| e.to_str()) != Some("run") {
-            continue;
-        }
-        let stem = path
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or("unknown")
-            .to_string();
-        let json = match std::fs::read_to_string(&path) {
-            Ok(s) => s,
-            Err(_) => continue,
-        };
-        if let Some(rec) = parse_run_json(&json, &stem) {
-            runs.push(rec);
-        }
-    }
-
-    // Sort newest first (by ended_at, then parsed_at)
-    runs.sort_by(|a, b| {
-        let at = |r: &RunRecord| r.ended_at.as_deref().unwrap_or(&r.parsed_at).to_string();
-        at(b).cmp(&at(a))
-    });
-
+/// Every finished run under `root`, newest first. Files that are not runs,
+/// or cannot be read, are skipped, as the Mac reader skips them.
+pub fn scan_run_files(root: &Path) -> Vec<RunRecord> {
+    let mut runs: Vec<RunRecord> = save_folder::run_files(root)
+        .into_iter()
+        .filter_map(|path| {
+            let json = std::fs::read_to_string(&path).ok()?;
+            parse_run_json(&json, &path)
+        })
+        .collect();
+    runs.sort_by(|a, b| b.ended_at.cmp(&a.ended_at).then_with(|| b.id.cmp(&a.id)));
     runs
 }
+
+// ─── Floors ──────────────────────────────────────────────────────────────────
+
+/// Card and relic picks, the path, and the last stats row, all the local
+/// player's. Floors are counted across acts from 1, as STS2 stores no floor
+/// number on a pick.
+fn walk_floors<'a>(acts: &'a [Value], player: &Value, seat: Seat, is_coop: bool) -> FloorWalk<'a> {
+    let mut walk = FloorWalk::default();
+    let mut floor = 0;
+    for (act_index, act) in acts.iter().filter_map(Value::as_array).enumerate() {
+        let mut nodes = Vec::new();
+        for point in act.iter().filter(|p| p.is_object()) {
+            floor += 1;
+            nodes.push(PathNode {
+                floor,
+                kind: path_kind(point),
+            });
+            let Some(stats) = run_owner::stats_row(point, player, seat.index, is_coop) else {
+                continue;
+            };
+            walk.last_stats = Some(stats);
+            let source = pick_source(point);
+            walk.card_picks.extend(card_pick(stats, floor, source));
+            walk.relic_picks.extend(relic_picks(stats, floor, source));
+        }
+        walk.path_by_act.push(ActPath {
+            act: act_index + 1,
+            nodes,
+        });
+    }
+    walk
+}
+
+fn card_pick(stats: &Value, floor: usize, source: PickSource) -> Option<CardPick> {
+    let choices = stats.get("card_choices")?.as_array()?;
+    let card_id = |choice: &Value| {
+        choice
+            .get("card")
+            .and_then(|card| card.get("id"))
+            .and_then(Value::as_str)
+            .map(|id| normalize("CARD.", id))
+    };
+    let offered: Vec<String> = choices.iter().filter_map(card_id).collect();
+    let picked = choices
+        .iter()
+        .find(|choice| choice.get("was_picked").and_then(Value::as_bool) == Some(true))
+        .and_then(card_id);
+    (!offered.is_empty() || picked.is_some()).then_some(CardPick {
+        floor,
+        offered,
+        picked,
+        source,
+    })
+}
+
+/// Picked relics only; a skipped relic has no place in `RelicPick`.
+fn relic_picks(stats: &Value, floor: usize, source: PickSource) -> Vec<RelicPick> {
+    let Some(choices) = stats.get("relic_choices").and_then(Value::as_array) else {
+        return Vec::new();
+    };
+    choices
+        .iter()
+        .filter(|choice| choice.get("was_picked").and_then(Value::as_bool) == Some(true))
+        .filter_map(|choice| choice.get("choice").and_then(Value::as_str))
+        .map(|id| RelicPick {
+            floor,
+            relic_id: normalize("RELIC.", id),
+            source,
+        })
+        .collect()
+}
+
+fn room_type(point: &Value) -> String {
+    point
+        .get("rooms")
+        .and_then(Value::as_array)
+        .and_then(|rooms| rooms.first())
+        .and_then(|room| room.get("room_type"))
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_lowercase()
+}
+
+fn map_point_type(point: &Value) -> String {
+    text(point, "map_point_type")
+        .unwrap_or_default()
+        .to_lowercase()
+}
+
+/// The Mac reader's mapping of a floor to a pick source.
+fn pick_source(point: &Value) -> PickSource {
+    match map_point_type(point).as_str() {
+        "boss" => return PickSource::BossReward,
+        "elite" => return PickSource::EliteReward,
+        "shop" => return PickSource::Shop,
+        _ => {}
+    }
+    match room_type(point).as_str() {
+        "monster" | "combat" => PickSource::CombatReward,
+        "elite" => PickSource::EliteReward,
+        "boss" => PickSource::BossReward,
+        "shop" => PickSource::Shop,
+        "event" => PickSource::Event,
+        "ancient" | "treasure" => PickSource::Chest,
+        _ => PickSource::Unknown,
+    }
+}
+
+/// The web reader's room type for the path (`pickSource` there).
+fn path_kind(point: &Value) -> &'static str {
+    match map_point_type(point).as_str() {
+        "boss" => return "boss",
+        "elite" => return "elite",
+        "shop" => return "shop",
+        "rest" | "campfire" => return "rest",
+        _ => {}
+    }
+    match room_type(point).as_str() {
+        "monster" | "combat" => "combat",
+        "elite" => "elite",
+        "boss" => "boss",
+        "shop" => "shop",
+        "event" => "event",
+        "rest" | "campfire" => "rest",
+        "ancient" | "treasure" => "chest",
+        _ => "unknown",
+    }
+}
+
+// ─── Player ──────────────────────────────────────────────────────────────────
+
+fn deck(player: &Value) -> Vec<String> {
+    objects(player.get("deck"))
+        .filter_map(|card| {
+            let base = normalize("CARD.", card.get("id")?.as_str()?);
+            let upgrade = int(card, "current_upgrade_level").unwrap_or(0);
+            Some(if upgrade > 0 {
+                format!("{base}+{upgrade}")
+            } else {
+                base
+            })
+        })
+        .collect()
+}
+
+fn id_list(items: Option<&Value>, prefix: &str) -> Vec<String> {
+    objects(items)
+        .filter_map(|item| item.get("id").and_then(Value::as_str))
+        .map(|id| normalize(prefix, id))
+        .collect()
+}
+
+/// `partySize`, `party` and `seat` for a co-op run; nothing for a solo run,
+/// so a solo record is what it always was.
+fn party_fields(
+    players: &[Value],
+    seat: Seat,
+    character: &Option<String>,
+) -> (Option<usize>, Option<Vec<Option<String>>>, Option<usize>) {
+    if players.len() <= 1 {
+        return (None, None, None);
+    }
+    let party = players
+        .iter()
+        .enumerate()
+        .map(|(index, entry)| {
+            let climber = if index == seat.index {
+                character.clone()
+            } else {
+                parse_character(entry.get("character"))
+            };
+            climber.filter(|c| c != "unknown")
+        })
+        .collect();
+    (
+        Some(players.len()),
+        Some(party),
+        seat.is_known.then_some(seat.index),
+    )
+}
+
+/// "CHARACTER.DEFECT" → "defect"; a climber this reader does not know is
+/// "unknown", as VaultCore's `Character.from` has it.
+fn parse_character(value: Option<&Value>) -> Option<String> {
+    let stripped = normalize("CHARACTER.", value?.as_str()?);
+    let key = stripped.replace(' ', "");
+    let climber = match key.as_str() {
+        "fool" | "thefool" | "the_fool" => "fool",
+        "ironclad" | "ic" => "ironclad",
+        "silent" | "si" => "silent",
+        "regent" | "re" | "rg" => "regent",
+        "necrobinder" | "nb" | "binder" => "necrobinder",
+        "defect" | "df" | "de" => "defect",
+        _ => "unknown",
+    };
+    Some(climber.to_string())
+}
+
+fn raw_fields(save: &Value, player: &Value) -> Option<Map<String, Value>> {
+    let mut raw: Map<String, Value> = RAW_KEYS
+        .iter()
+        .filter_map(|key| save.get(*key).map(|v| ((*key).to_string(), v.clone())))
+        .collect();
+    if let Some(badges) = player.get("badges") {
+        raw.insert("badges".to_string(), badges.clone());
+    }
+    (!raw.is_empty()).then_some(raw)
+}
+
+// ─── Run ─────────────────────────────────────────────────────────────────────
+
+/// "sts2-<start_time>", the id the web and Mac readers give the same run.
+fn run_id(start: Option<i64>, path: &Path) -> String {
+    match start {
+        Some(start) => format!("sts2-{start}"),
+        None => {
+            let stem = path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("unknown");
+            format!("sts2-{stem}")
+        }
+    }
+}
+
+/// Whether a save is a Custom Run, by the web reader's rule (`isCustomRun`):
+/// since v0.113 the game writes `is_custom_game` (such a run can still say
+/// `game_mode: "standard"`); older builds wrote `game_mode: "custom"`.
+fn is_custom_run(save: &Value) -> bool {
+    let mode_is_custom = save
+        .get("game_mode")
+        .and_then(Value::as_str)
+        .is_some_and(|mode| mode.trim().eq_ignore_ascii_case("custom"));
+    flag(save.get("is_custom_game")) == Some(true) || mode_is_custom
+}
+
+/// The web reader's game mode: lower-cased, Blitz and Dread folded to their
+/// names (the stats keep them off the Ascension ladder), clamped.
+fn normalize_game_mode(raw: &str) -> Option<String> {
+    let mode = raw.trim().to_lowercase();
+    if mode.is_empty() {
+        return None;
+    }
+    if mode.contains("blitz") {
+        return Some("blitz".to_string());
+    }
+    if mode.contains("dread") {
+        return Some("dread".to_string());
+    }
+    Some(mode.chars().take(MAX_GAME_MODE_LEN).collect())
+}
+
+/// Daily modifiers, as strings or `{ "id": … }`, without the prefix.
+fn modifiers(value: Option<&Value>) -> Vec<String> {
+    value
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|m| m.as_str().or_else(|| m.get("id").and_then(Value::as_str)))
+                .map(|id| normalize("MODIFIER.", id))
+                .filter(|id| !id.is_empty())
+                .take(MAX_MODIFIERS)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+// ─── Small readers ───────────────────────────────────────────────────────────
+
+/// "CARD.STRIKE_DEFECT" → "strike_defect".
+pub(crate) fn normalize(prefix: &str, raw: &str) -> String {
+    raw.strip_prefix(prefix).unwrap_or(raw).to_lowercase()
+}
+
+pub(crate) fn int(value: &Value, key: &str) -> Option<i64> {
+    value.get(key).and_then(Value::as_i64)
+}
+
+pub(crate) fn text(value: &Value, key: &str) -> Option<String> {
+    value.get(key).and_then(Value::as_str).map(str::to_string)
+}
+
+/// `true`/`false`, or the 1/0 some saves write.
+fn flag(value: Option<&Value>) -> Option<bool> {
+    match value? {
+        Value::Bool(b) => Some(*b),
+        Value::Number(n) => match n.as_i64() {
+            Some(1) => Some(true),
+            Some(0) => Some(false),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+pub(crate) fn objects(value: Option<&Value>) -> impl Iterator<Item = &Value> {
+    value
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter(|item| item.is_object())
+}
+
+fn file_name(path: &Path) -> String {
+    path.file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
+fn iso_from_epoch(seconds: i64) -> Option<String> {
+    DateTime::<Utc>::from_timestamp(seconds, 0)
+        .map(|t| t.to_rfc3339_opts(SecondsFormat::Secs, true))
+}
+
+fn now_iso() -> String {
+    Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true)
+}
+
+#[cfg(test)]
+#[path = "run_history_tests.rs"]
+mod tests;
