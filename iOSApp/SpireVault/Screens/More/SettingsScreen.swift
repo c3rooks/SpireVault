@@ -85,6 +85,7 @@ struct SettingsScreen: View {
                     VStack(alignment: .leading, spacing: 10) {
                         link("SpireVault on the web", "https://app.spirevault.app")
                         link("Marketing site", "https://spirevault.app")
+                        link("Privacy policy", "https://spirevault.app/app-privacy")
                     }
                 }
             }

@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en" data-theme="inked">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SpireVault for iPhone privacy · SpireVault</title>
+  <meta name="description" content="What the SpireVault iPhone app collects, what it does with it, who else handles it, and how to delete it." />
+  <meta name="theme-color" content="#0f0a22" />
+  <link rel="canonical" href="https://spirevault.app/app-privacy" />
+
+  <link rel="icon" type="image/png" sizes="16x16" href="/assets/art/crest-favicon-16-v1.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/art/crest-favicon-32-v1.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/art/crest-touch-180-v1.png" />
+  <link rel="preload" href="/assets/fonts/figtree-latin-var-v1.woff2" as="font" type="font/woff2" crossorigin />
+
+  <link rel="stylesheet" href="/css/tokens.css?v=29" />
+  <link rel="stylesheet" href="/css/base.css?v=29" />
+  <link rel="stylesheet" href="/css/components.css?v=29" />
+  <link rel="stylesheet" href="/css/sections-lower.css?v=29" />
+  <link rel="stylesheet" href="/css/doc.css?v=29" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="/" aria-label="SpireVault home">
+        <img class="brand-emblem" src="/assets/art/crest-trim-96-v1.webp" alt="" width="34" height="40" />
+        <span class="brand-name">SpireVault</span>
+      </a>
+      <a class="btn btn--primary" href="https://app.spirevault.app">Open SpireVault</a>
+    </div>
+  </header>
+
+  <main id="main" class="doc">
+    <article class="wrap doc-page" aria-labelledby="doc-title">
+      <header class="doc-head">
+        <span class="chip">Privacy</span>
+        <h1 id="doc-title">SpireVault for iPhone</h1>
+        <p class="doc-lead">SpireVault for iPhone is the phone version of SpireVault, a free, fan-made stats tracker for Slay the Spire&nbsp;2. It shows the run history that SpireVault on your computer keeps for you, and it can ping you when a co-op party is found. This page says what the app collects, what it does with it, who else handles it, and how to delete it.</p>
+        <p class="doc-date">Last updated November 28, 2026</p>
+      </header>
+
+      <section class="doc-section" aria-labelledby="guest">
+        <h2 id="guest">Without signing in</h2>
+        <p>You can look around with sample climbs without an account. Nothing about you leaves the phone: the app only downloads SpireVault's pictures from <code>app.spirevault.app</code>.</p>
+      </section>
+
+      <section class="doc-section" aria-labelledby="collects">
+        <h2 id="collects">What it collects, only after you sign in with Steam</h2>
+        <ul role="list">
+          <li>Your Steam ID, Steam name and avatar. You sign in on Steam's own page, so SpireVault never sees your Steam password. SpireVault's server then asks Steam for your public profile: your name, your avatar, and whether Steam shows you playing Slay the Spire&nbsp;2.</li>
+          <li>A sign-in, kept in the phone's Keychain. It ends 30 days after you last use it, or as soon as you sign out.</li>
+          <li>Your run history. The app downloads the copy that SpireVault on your computer keeps in your account. The phone only reads that copy; it never uploads runs.</li>
+          <li>When you look for a co-op party: your climber pick, the game version you play (stable or beta), and your search while it's open. Players you're matched with see your Steam name, your avatar and a link to your Steam profile.</li>
+          <li>When you turn pings on: the push address Apple gives your phone, whether it's an iPhone or an iPad, and when it was added and last used. You can see it in your Devices list in Co-op.</li>
+          <li>In Highlights: the reactions and comments you post. Other signed-in players see them with your Steam name and avatar.</li>
+          <li>When you first signed in, the days you signed in, and your Steam name, so the developer can count how many people use SpireVault. The day records delete themselves within 90 days.</li>
+        </ul>
+      </section>
+
+      <section class="doc-section" aria-labelledby="uses">
+        <h2 id="uses">What it does with it</h2>
+        <p>Only what the app needs to work: show you your runs, find you a co-op party and tell you when one is ready, and show your name next to what you post. Nothing is sold, used for advertising, or shared with anyone for their own use.</p>
+        <p>When the phone connects, SpireVault's server sees its IP address, as any website does. The server turns it into a one-way code to stop spam and forgets that code within about an hour. IP addresses are never logged.</p>
+      </section>
+
+      <section class="doc-section" aria-labelledby="phone">
+        <h2 id="phone">What stays on your phone</h2>
+        <p>A copy of your climbs, so the app opens without waiting. It's removed when you sign out or tap <strong>Clear the copy on this phone</strong> in Settings.</p>
+        <p>Your theme and your co-op picks, until you delete the app. Your co-op picks are sent only when you look for a party.</p>
+      </section>
+
+      <section class="doc-section" aria-labelledby="never">
+        <h2 id="never">What it never does</h2>
+        <ul role="list">
+          <li>Show ads or track you across other apps and websites. The app has no advertising or analytics code.</li>
+          <li>Sell your data, or share it with anyone for advertising.</li>
+          <li>Ask for or see your Steam password.</li>
+          <li>Read your Steam friends list, or your contacts, photos, location or anything else on your phone.</li>
+        </ul>
+      </section>
+
+      <section class="doc-section" aria-labelledby="others">
+        <h2 id="others">Who else handles it</h2>
+        <ul role="list">
+          <li><strong>Steam (Valve)</strong> signs you in and gives SpireVault your public profile.</li>
+          <li><strong>Apple</strong> delivers pings to your phone. A ping's text says who is in the party you were matched with, for example "Mako is ready to climb".</li>
+          <li><strong>Cloudflare</strong> runs SpireVault's server and stores its data.</li>
+        </ul>
+        <p>Nobody else gets your data.</p>
+      </section>
+
+      <section class="doc-section" aria-labelledby="delete">
+        <h2 id="delete">Deleting it</h2>
+        <p>In the app, go to <strong>More &rsaquo; Settings &rsaquo; Account</strong> and tap <strong>Delete my SpireVault data</strong>. SpireVault's server then deletes:</p>
+        <ul role="list">
+          <li>the copy of your run history;</li>
+          <li>every highlight you shared, with its comments;</li>
+          <li>your saved Steam name and avatar;</li>
+          <li>your co-op devices, your search and any party that hasn't started;</li>
+          <li>the records used to count players;</li>
+          <li>the sign-in on that phone.</li>
+        </ul>
+        <p>The day records delete themselves within 90 days. Comments you left on other players' highlights stay; delete them one at a time first if you want them gone. Your Steam account and your save files aren't touched.</p>
+        <p>Other devices where you're signed in keep their sign-in until you sign out there or it runs out. While SpireVault on your computer is signed in, it sends your runs again, so sign out there too if you want them gone for good.</p>
+        <p>To stop pings, turn them off in Co-op, remove the phone from your Devices list, or turn off notifications for SpireVault in the iPhone's Settings. Signing out removes the phone's push address too, and so does Apple telling SpireVault the phone no longer takes pings. Deleting the app removes what's on the phone; what's on the server stays until you delete it from the app.</p>
+      </section>
+
+      <section class="doc-section" aria-labelledby="children">
+        <h2 id="children">Children</h2>
+        <p>SpireVault isn't made for children under 13, and Steam accounts are for people 13 and older.</p>
+      </section>
+
+      <section class="doc-section" aria-labelledby="changes">
+        <h2 id="changes">Changes</h2>
+        <p>When this page changes, the date at the top changes too.</p>
+      </section>
+
+      <section class="doc-section" aria-labelledby="contact">
+        <h2 id="contact">Questions</h2>
+        <p>Every line of SpireVault is public in the <a href="https://github.com/c3rooks/SpireVault" target="_blank" rel="noopener">SpireVault repository on GitHub</a>: the app is in the <code>iOSApp</code> folder and the server in <code>Backend</code>. Ask anything there with <a href="https://github.com/c3rooks/SpireVault/issues/new" target="_blank" rel="noopener">a new issue</a>.</p>
+      </section>
+    </article>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div class="footer-brand">
+        <img class="brand-emblem" src="/assets/art/crest-trim-96-v1.webp" alt="" width="34" height="40" loading="lazy" />
+        <p><strong>SpireVault</strong> is free, open source and fan-made, built by <a href="https://coreycrooks.com" target="_blank" rel="noopener">Corey Crooks</a>. Not affiliated with Mega Crit Games.</p>
+      </div>
+      <nav class="footer-links" aria-label="More">
+        <a href="/">SpireVault home</a>
+        <a href="https://app.spirevault.app">Web app</a>
+        <a href="https://github.com/c3rooks/SpireVault">GitHub</a>
+        <a href="https://github.com/c3rooks/SpireVault/issues/new">Report an issue</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>
