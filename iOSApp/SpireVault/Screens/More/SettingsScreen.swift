@@ -76,7 +76,7 @@ struct SettingsScreen: View {
                             }
                             .buttonStyle(.plain)
                             .disabled(app.deleting)
-                            Text("Deletes your synced runs, the highlights you shared, your co-op devices and search, and signs you out everywhere. Your Steam account and your save files are not touched.")
+                            Text("Deletes your synced runs, the highlights you shared, your co-op devices and search, and signs this phone out. Your Steam account and your save files are not touched.")
                                 .font(Theme.text(12)).foregroundStyle(Theme.text3)
                         }
                     }
@@ -99,7 +99,7 @@ struct SettingsScreen: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Your synced runs, shared highlights and co-op devices are deleted from SpireVault's server, and every device is signed out. This can't be undone. Your Steam account and save files stay as they are; signing in again starts a fresh copy from your computer.")
+            Text("Your synced runs, shared highlights and co-op devices are deleted from SpireVault's server, and this phone is signed out. This can't be undone. Sign out on your computer too: while SpireVault there is signed in, it sends your runs again. Your Steam account and save files stay as they are.")
         }
         .confirmationDialog("Clear the climbs saved on this phone?", isPresented: $confirmClear, titleVisibility: .visible) {
             Button("Clear and download again", role: .destructive) {

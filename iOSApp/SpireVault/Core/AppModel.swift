@@ -79,7 +79,10 @@ final class AppModel {
         do {
             _ = try await API.raw("DELETE", "account")
         } catch .signedOut {
-            // The session already ended; nothing to delete with it.
+            // The session had already ended, so the server deleted nothing.
+            // Say so instead of looking done: the player signs in and retries.
+            sessionEnded()
+            return "Your sign-in had ended, so nothing was deleted. Sign in with Steam again, then tap Delete my SpireVault data."
         } catch {
             return "Couldn't reach SpireVault to delete your data. Check your connection and try again."
         }
