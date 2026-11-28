@@ -5,6 +5,7 @@ import { spawn } from "node:child_process";
 import { join } from "node:path";
 import {
   BASE, OUT, ONLY, OUR_ORIGINS, REPO_ROOT, BOOT_TIMEOUT_MS, IMPORT_TIMEOUT_MS, SETTLE_MS, DESKTOP,
+  TOUR_KEY, SESSION_KEY, E2E_PROFILE,
 } from "./config.mjs";
 
 /** @type {{ name: string, ok: boolean, problems: string[], notes: string[], shot: string|null, ms: number }[]} */
@@ -88,9 +89,33 @@ export async function waitBoot(page) {
 }
 
 /**
+ * Signs a context in without Steam or a Worker: the page keeps a local-dev
+ * session (127.0.0.1 accepts local-* Steam ids) and /api/_session confirms
+ * it. Every other /api call answers 404, which the watcher ignores, so the
+ * Steam-only tabs open with their controls and their "could not load" text.
+ * @param {import("playwright").BrowserContext} context
+ */
+async function signIn(context) {
+  const blob = JSON.stringify({ ...E2E_PROFILE, sessionToken: "__cookie__", viaCookie: true, signedInAt: new Date().toISOString() });
+  await context.addInitScript(([key, value]) => {
+    try { localStorage.setItem(key, value); } catch { /* storage blocked */ }
+  }, [SESSION_KEY, blob]);
+  await context.route(/\/api\//, (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/_session") return route.fulfill({ json: E2E_PROFILE });
+    return route.fulfill({ status: 404, json: { error: "not_in_e2e" } });
+  });
+}
+
+/**
  * A fresh, storage-isolated session on the new look.
+ *
+ * The Overview tour waits for a first visit that did not come from a ?ui=
+ * link, which is every visit after a reload (the page drops the parameter),
+ * and it dims the page and keeps focus in its card. So it is marked as
+ * skipped unless `tour` is set; check 16 is the one that wants it.
  * @param {import("playwright").Browser} browser
- * @param {{ viewport?: {width: number, height: number}, phone?: boolean, path?: string }} [opts]
+ * @param {{ viewport?: {width: number, height: number}, phone?: boolean, path?: string, tour?: boolean, signedIn?: boolean }} [opts]
  */
 export async function session(browser, opts = {}) {
   const context = await browser.newContext({
@@ -100,6 +125,12 @@ export async function session(browser, opts = {}) {
   });
   // Hermetic: fonts and analytics stay off the network.
   await context.route((url) => url.hostname !== "127.0.0.1" && url.hostname !== "localhost", (route) => route.abort());
+  if (!opts.tour) {
+    await context.addInitScript((key) => {
+      try { if (!localStorage.getItem(key)) localStorage.setItem(key, "skip"); } catch { /* storage blocked */ }
+    }, TOUR_KEY);
+  }
+  if (opts.signedIn) await signIn(context);
   const page = await context.newPage();
   watch(page);
   page.on("dialog", (dialog) => void dialog.accept());
@@ -160,6 +191,13 @@ export function inspectTab(page, tab) {
     if (document.documentElement.scrollWidth > vw + 1) problems.push(`page scrolls sideways (${document.documentElement.scrollWidth}px > ${vw}px)`);
     const panel = document.querySelector(`.tab-panel[data-tab="${t}"]`);
     if (!panel || panel.hidden) return [...problems, "panel not shown"];
+    // A Steam-only tab shows a guest its sign-in screen in place of the body.
+    const lock = panel.querySelector(`.tab-lock[data-tab-lock="${t}"]`);
+    if (document.documentElement.dataset.steam === "out" && lock) {
+      if (lock.getClientRects().length === 0) problems.push("signed out, but the sign-in screen is not shown");
+      else if (!lock.querySelector('[data-action="signin-cta"]')) problems.push("sign-in screen has no Sign in with Steam button");
+      return problems;
+    }
     const body = panel.querySelector(`#${t}-body`) || panel;
     if (body.innerText.trim().length < 10) problems.push("tab body is empty");
     return problems;

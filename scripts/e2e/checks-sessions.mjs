@@ -1,5 +1,6 @@
 // Checks that need their own browser session: every tab at 375 and the phone
-// bar (2b, 11), the empty state (14), and the full history (6c and its import).
+// bar (2b, 11), signed in (9c), the empty state (14), the Overview tour (16),
+// and the full history (6c and its import).
 
 import { readFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -7,6 +8,7 @@ import { chromium } from "playwright";
 import {
   OUT, DESKTOP, PHONE, TABS, STATS_TABS, THEMES, ROSTER, CLIMBERS, PHONE_BAR_TABS, PHONE_SHEET_TABS,
   RELIC_MIN_RUNS, RELIC_TOP_N, RUNS_PAGE, KEYBOARD_TAB_STOPS, BOOT_TIMEOUT_MS, IMPORT_TIMEOUT_MS, PROD_HOST, PROD_PORT,
+  STEAM_LOCKED_TABS, TOUR_KEY,
 } from "./config.mjs";
 import {
   check, watch, settle, waitBoot, session, gotoTab, overviewCount, importFolder, loadImages, inspectTab,
@@ -93,6 +95,45 @@ export async function sessionChecks(ctx) {
   });
   await phone.context.close();
 
+  // 9c. Signed in: the Steam-only tabs open; Highlights and Run Coach keep their settings
+  const signed = await session(browser, { signedIn: true });
+  const sp = signed.page;
+  await check("9c. signed in: Settings opens Run Coach; Highlights' filter and sort and Run Coach's switches survive a reload", async ({ expect, use }) => {
+    use(sp);
+    expect(await sp.evaluate(() => document.documentElement.dataset.steam) === "in", "the stubbed session did not sign the page in");
+    for (const tab of STEAM_LOCKED_TABS) {
+      await gotoTab(sp, tab);
+      expect(!(await sp.locator(`.tab-lock[data-tab-lock="${tab}"]`).isVisible()), `${tab}: still shows the sign-in screen when signed in`);
+    }
+    await gotoTab(sp, "highlights");
+    await sp.click('.h-filter-chip[data-h-filter="week"]');
+    await sp.selectOption("#h-sort-select", "floor");
+    await settle(sp);
+    expect(await sp.getAttribute('.h-filter-chip[data-h-filter="week"]', "aria-pressed") === "true", "This week chip not pressed after click");
+    await gotoTab(sp, "settings");
+    await sp.click('#settings-body [data-action="open-run-coach"]');
+    await sp.waitForFunction(() => window.SpireVault.activeTab() === "beta", null, { timeout: 5000 }).catch(() => {});
+    expect(await sp.evaluate(() => window.SpireVault.activeTab()) === "beta", "Open Run Coach in Settings did not open Run Coach");
+    const shot = '#beta-body [data-rc-action="set-screenshot"]';
+    const provider = (name) => `#beta-body [data-rc-action="set-provider"][data-provider="${name}"]`;
+    await sp.waitForSelector(shot, { state: "attached", timeout: 5000 });
+    const before = await sp.isChecked(shot);
+    await sp.locator(shot).setChecked(!before, { force: true });
+    await sp.click(provider("anthropic"));
+    await settle(sp);
+    await reload(sp);
+    await gotoTab(sp, "highlights");
+    expect(await sp.getAttribute('.h-filter-chip[data-h-filter="week"]', "aria-pressed") === "true", "Highlights filter did not survive the reload");
+    expect(await sp.inputValue("#h-sort-select") === "floor", "Highlights sort did not survive the reload");
+    await settle(sp, 800);
+    expect((await sp.textContent("#highlights-feed"))?.trim().length > 10, "Highlights feed is empty with no message when the server answers nothing");
+    await gotoTab(sp, "beta");
+    await sp.waitForSelector(shot, { state: "attached", timeout: 5000 });
+    expect(await sp.isChecked(shot) === !before, "Run Coach screenshot switch did not survive the reload");
+    expect(await sp.getAttribute(provider("anthropic"), "aria-checked") === "true", "Run Coach provider did not survive the reload");
+  });
+  await signed.context.close();
+
   // 14. Empty state and sample data ------------------------------------------------
   await check("14. empty state: fresh profile shows sample data + import path; no runs shows the empty state", async ({ expect, use, note }) => {
     const fresh = await session(browser);
@@ -154,6 +195,40 @@ export async function sessionChecks(ctx) {
     note(`after a reload the Overview shows ${await overviewCount(fp) ?? "no count"} runs`);
     await fresh.context.close();
   });
+
+  // 16. Overview tour --------------------------------------------------------------
+  // Every other session marks the tour as skipped (harness.mjs); this one is a
+  // real first visit at "/", where the "new look" notice is asked first.
+  const first = await session(browser, { tour: true, path: "/" });
+  const tp = first.page;
+  await check("16. overview tour: starts once on a first visit, keeps focus in its card, Skip ends it for good", async ({ expect, use, note }) => {
+    use(tp);
+    await gotoTab(tp, "overview");
+    const keep = tp.locator('#v-look-notice [data-look-notice="keep"]');
+    if (await keep.waitFor({ state: "visible", timeout: 6000 }).then(() => true).catch(() => false)) await keep.click();
+    else note("no \"new look\" notice on this first visit");
+    const card = tp.locator(".v-tour .v-tour-card");
+    const started = await card.waitFor({ state: "visible", timeout: 10000 }).then(() => true).catch(() => false);
+    expect(started, "the tour did not start on a first visit");
+    if (!started) return;
+    const count = (await tp.textContent(".v-tour-count"))?.trim();
+    expect(/^Step 1 of \d+$/.test(count || ""), `tour opens on "${count}", expected step 1`);
+    let inside = true;
+    for (let i = 0; i < 6; i += 1) {
+      await tp.keyboard.press("Tab");
+      inside = inside && await tp.evaluate(() => !!document.activeElement?.closest(".v-tour-card"));
+    }
+    expect(inside, "Tab moved focus out of the tour card");
+    await tp.click('.v-tour [data-tour="skip"]');
+    await tp.locator(".v-tour").waitFor({ state: "detached", timeout: 3000 }).catch(() => {});
+    expect(!(await tp.locator(".v-tour").count()), "Skip tour did not close the tour");
+    expect(await tp.evaluate((key) => localStorage.getItem(key), TOUR_KEY) === "skip", "Skip tour was not remembered");
+    await reload(tp);
+    await gotoTab(tp, "overview");
+    await settle(tp, 3500);
+    expect(!(await tp.locator(".v-tour").count()), "the tour started again after a reload");
+  });
+  await first.context.close();
 
   // Full history -----------------------------------------------------------------
   const all = await session(browser);

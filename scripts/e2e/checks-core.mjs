@@ -26,13 +26,13 @@ import { charKey, floorsOf } from "./history.mjs";
  */
 export async function coreChecks(ctx) {
   const { browser, page, data, exp, fullExp, historyDir, knownCards, knownRelics } = ctx;
-  // 15 (part): before Fool runs exist, the picker must not offer The Fool.
-  await check("15a. header stage: no Fool in the climber picker before any Fool run", async ({ expect, use }) => {
+  // 15 (part): The Fool is offered to everyone, before any run of theirs is in.
+  await check("15a. header stage: every climber, The Fool included, is in the picker before any import", async ({ expect, use }) => {
     use(page);
     await gotoTab(page, "overview");
     const ids = await page.$$eval('.tab-panel[data-tab="overview"] .companion-picker [data-companion-id]', (els) => els.map((el) => el.dataset.companionId));
-    expect(ids.length >= 6, `picker lists ${ids.length} options`);
-    expect(!ids.includes("fool"), "The Fool is listed with sample data only (it is beta-gated on having Fool runs)");
+    const missing = CLIMBERS.filter((key) => !ids.includes(key));
+    expect(missing.length === 0, `picker on a fresh profile lists [${ids.join(", ")}], missing [${missing.join(", ")}]`);
   });
 
   // 1. Import ------------------------------------------------------------------
@@ -53,8 +53,13 @@ export async function coreChecks(ctx) {
     const summary = (await page.textContent("#runs-body .v-runs-summary"))?.replace(/\s+/g, " ").trim();
     expect(summary === `All ${exp.total} runs`, `Recent Runs says "${summary}", expected "All ${exp.total} runs"`);
     await gotoTab(page, "settings");
-    const loaded = (await page.textContent("#settings-body .settings-stat-value"))?.trim();
-    expect(loaded === String(exp.total), `Settings "Runs loaded" is ${loaded}, expected ${exp.total}`);
+    const loaded = await page.evaluate(() => {
+      const cell = [...document.querySelectorAll("#settings-body .settings-status-cell")]
+        .find((c) => c.querySelector(".settings-stat-label")?.textContent.trim() === "Runs loaded");
+      return cell?.querySelector(".settings-stat-value")?.textContent.trim() ?? null;
+    });
+    const wantLoaded = `${exp.total.toLocaleString("en-US")} run${exp.total === 1 ? "" : "s"}`;
+    expect(loaded === wantLoaded, `Settings "Runs loaded" says "${loaded}", expected "${wantLoaded}"`);
     await gotoTab(page, "overview");
     const toast = await toastText(page);
     if (toast) note(`toast after import: "${toast}"`);
@@ -169,22 +174,22 @@ export async function coreChecks(ctx) {
   });
 
   // 5. Ascensions ----------------------------------------------------------------
-  await check("5. ascensions: every storey's numbers match; tapping one opens its row", async ({ expect, use }) => {
+  await check("5. ascensions: every story's numbers match; tapping one opens its row", async ({ expect, use }) => {
     use(page);
     await gotoTab(page, "ascensions");
-    const storeys = await page.$$eval("#ascensions-body .v-asc-st", (els) => els.map((el) => ({
+    const stories = await page.$$eval("#ascensions-body .v-asc-st", (els) => els.map((el) => ({
       level: Number(el.querySelector("[data-asc-jump]").dataset.ascJump),
       runs: el.querySelector(".v-asc-st-runs")?.textContent.trim() || null,
       wr: el.querySelector(".v-asc-st-wr")?.textContent.replace(/\s/g, "") || null,
       peak: el.classList.contains("is-peak"),
     })));
-    expect(storeys.length === 11, `${storeys.length} storeys, expected A0–A10`);
-    for (const st of storeys) {
+    expect(stories.length === 11, `${stories.length} stories, expected A0–A10`);
+    for (const st of stories) {
       const b = exp.byAsc[st.level];
       if (b) {
-        expect(st.runs === plural(b.runs, "run"), `A${st.level} storey says "${st.runs}", expected ${plural(b.runs, "run")}`);
-        expect(st.wr === `${((b.wins / b.runs) * 100).toFixed(1)}%`, `A${st.level} storey win rate ${st.wr}, expected ${((b.wins / b.runs) * 100).toFixed(1)}%`);
-      } else expect(st.runs === null, `A${st.level} has no runs but its storey shows "${st.runs}"`);
+        expect(st.runs === plural(b.runs, "run"), `A${st.level} story says "${st.runs}", expected ${plural(b.runs, "run")}`);
+        expect(st.wr === `${((b.wins / b.runs) * 100).toFixed(1)}%`, `A${st.level} story win rate ${st.wr}, expected ${((b.wins / b.runs) * 100).toFixed(1)}%`);
+      } else expect(st.runs === null, `A${st.level} has no runs but its story shows "${st.runs}"`);
       expect(st.peak === (st.level === exp.peak), `A${st.level} peak flag ${st.peak}`);
     }
     for (const level of Object.keys(exp.byAsc).map(Number)) {
@@ -271,13 +276,17 @@ export async function coreChecks(ctx) {
     await settle(page, 400);
   };
 
-  await check("7a. runs: character chips (The Fool included) filter to the right runs", async ({ expect, use }) => {
+  await check("7a. runs: a chip per climber (The Fool included), unplayed ones off; each filters to the right runs", async ({ expect, use }) => {
     use(page);
     await gotoTab(page, "runs");
     await clearFilters();
-    const chips = await page.$$eval('#runs-body .v-runs-chip[data-filter-kind="character"]', (els) => els.map((el) => el.dataset.filterValue));
-    const want = ["all", ...Object.keys(exp.byChar)].sort();
+    const states = await page.$$eval('#runs-body .v-runs-chip[data-filter-kind="character"]', (els) => els.map((el) => ({ key: el.dataset.filterValue, off: el.disabled })));
+    const chips = states.map((c) => c.key);
+    const want = ["all", ...CLIMBERS].sort();
     expect([...chips].sort().join(",") === want.join(","), `character chips [${chips.join(", ")}], expected [${want.join(", ")}]`);
+    const wrong = states.filter((c) => c.key !== "all" && c.off === Boolean(exp.byChar[c.key]));
+    expect(wrong.length === 0, `chips in the wrong state: ${wrong.map((c) => `${c.key} is ${c.off ? "off with" : "on with no"} runs`).join(", ")}`);
+    expect(!states.find((c) => c.key === "all")?.off, "the All chip is off");
     for (const [key, b] of Object.entries(exp.byChar)) {
       if (!chips.includes(key)) continue;
       await clickChip("character", key);

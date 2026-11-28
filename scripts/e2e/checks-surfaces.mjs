@@ -1,6 +1,6 @@
 // Checks 8–10, 12, 13 and 15c on the same desktop session: co-op offline,
-// Highlights/News/Beta/Settings persistence, themes and the layout round
-// trip, keyboard, export/refresh, and every climber on the header stage.
+// the guest sign-in screens, News/Settings persistence, themes and the layout
+// round trip, keyboard, export/refresh, and every climber on the header stage.
 
 import { readFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -8,6 +8,7 @@ import { chromium } from "playwright";
 import {
   OUT, DESKTOP, PHONE, TABS, STATS_TABS, THEMES, ROSTER, CLIMBERS, PHONE_BAR_TABS, PHONE_SHEET_TABS,
   RELIC_MIN_RUNS, RELIC_TOP_N, RUNS_PAGE, KEYBOARD_TAB_STOPS, BOOT_TIMEOUT_MS, IMPORT_TIMEOUT_MS, PROD_HOST, PROD_PORT,
+  STEAM_LOCKED_TABS,
 } from "./config.mjs";
 import {
   check, watch, settle, waitBoot, session, gotoTab, overviewCount, importFolder, loadImages, inspectTab,
@@ -27,7 +28,7 @@ import { charKey, floorsOf } from "./history.mjs";
 export async function surfaceChecks(ctx) {
   const { browser, page, data, exp, fullExp, historyDir, knownCards, knownRelics } = ctx;
   // 8. Co-op without a server ---------------------------------------------------
-  await check("8. co-op without a server: the offline state renders and nothing throws", async ({ expect, use }) => {
+  await check("8. co-op as a guest with no server: the panel says why and nothing throws", async ({ expect, use }) => {
     use(page);
     await gotoTab(page, "coop");
     await settle(page, 2500);
@@ -37,21 +38,35 @@ export async function surfaceChecks(ctx) {
     (await inspectTab(page, "coop")).forEach((p) => expect(false, p));
   });
 
-  // 9. Highlights, News, Beta, Settings — persistence ----------------------------
-  await check("9a. highlights: filter and sort persist across a reload", async ({ expect, use }) => {
+  // 9. Guest locks, News, Settings — persistence ----------------------------------
+  // Highlights and Run Coach need a Steam account; their signed-in checks (9c)
+  // run in a session of their own (checks-sessions.mjs).
+  await check("9a. guest: Co-op, Highlights and Run Coach show the Steam sign-in screen", async ({ expect, use }) => {
     use(page);
-    await gotoTab(page, "highlights");
-    await page.click('.h-filter-chip[data-h-filter="week"]');
-    await page.selectOption("#h-sort-select", "floor");
-    await settle(page);
-    expect(await page.getAttribute('.h-filter-chip[data-h-filter="week"]', "aria-pressed") === "true", "This week chip not pressed after click");
-    await reload(page);
-    await gotoTab(page, "highlights");
-    expect(await page.getAttribute('.h-filter-chip[data-h-filter="week"]', "aria-pressed") === "true", "filter did not survive the reload");
-    expect(await page.inputValue("#h-sort-select") === "floor", "sort did not survive the reload");
-    expect((await page.textContent("#highlights-feed"))?.trim().length > 10, "highlights feed is empty (no message either)");
-    await page.click('.h-filter-chip[data-h-filter="all"]');
-    await page.selectOption("#h-sort-select", "recent");
+    expect(await page.evaluate(() => document.documentElement.dataset.steam) === "out", "the test profile is not signed out");
+    for (const tab of STEAM_LOCKED_TABS) {
+      await gotoTab(page, tab);
+      const lock = await page.evaluate((t) => {
+        const el = document.querySelector(`.tab-panel[data-tab="${t}"] .tab-lock[data-tab-lock="${t}"]`);
+        const body = document.getElementById(`${t}-body`);
+        return el && {
+          shown: el.getClientRects().length > 0,
+          title: el.querySelector(".tab-lock-title")?.textContent.trim() || "",
+          cta: !!el.querySelector('[data-action="signin-cta"]'),
+          bodyShown: !!body && body.getClientRects().length > 0,
+        };
+      }, tab);
+      expect(lock?.shown, `${tab}: no sign-in screen`);
+      expect(/^Sign in/.test(lock?.title || ""), `${tab}: sign-in screen title "${lock?.title}"`);
+      expect(lock?.cta, `${tab}: sign-in screen has no Sign in with Steam button`);
+      expect(!lock?.bodyShown, `${tab}: the locked body shows under the sign-in screen`);
+    }
+    const locked = await page.$$eval(".sidebar .nav-row.is-locked", (els) => els.map((el) => el.dataset.tab));
+    const wantRows = STEAM_LOCKED_TABS.filter((t) => t !== "beta");
+    expect(locked.sort().join() === [...wantRows].sort().join(), `locked sidebar rows [${locked.join(", ")}], expected [${wantRows.join(", ")}]`);
+    await gotoTab(page, "settings");
+    expect(await page.locator('#settings-body .settings-card--beta [data-action="signin-cta"]').count() === 1, "Settings' Run Coach card does not offer sign-in to a guest");
+    expect(!(await page.locator('#settings-body [data-action="open-run-coach"]').count()), "Settings offers a guest Open Run Coach");
   });
 
   await check("9b. news: every post opens (015 release and 014 included) with its own URL hash", async ({ expect, use, note }) => {
@@ -121,31 +136,6 @@ export async function surfaceChecks(ctx) {
       await prodBrowser.close();
       server.kill();
     }
-  });
-
-  await check("9c. beta tab: its switches persist across a reload", async ({ expect, use, note }) => {
-    use(page);
-    await gotoTab(page, "beta");
-    const shot = '#beta-body [data-rc-action="set-screenshot"]';
-    const coop = '#beta-body [data-rc-action="set-coop-beta"]';
-    const before = { shot: await page.isChecked(shot), coop: (await page.locator(coop).count()) ? await page.isChecked(coop) : null };
-    await page.locator(shot).setChecked(!before.shot, { force: true });
-    await page.click('#beta-body [data-rc-action="set-provider"][data-provider="anthropic"]');
-    await settle(page);
-    if (before.coop !== null) { await page.locator(coop).click({ force: true }); await settle(page, 500); }
-    await reload(page);
-    await gotoTab(page, "beta");
-    expect(await page.isChecked(shot) === !before.shot, "screenshot switch did not survive the reload");
-    expect(await page.getAttribute('#beta-body [data-rc-action="set-provider"][data-provider="anthropic"]', "aria-checked") === "true", "provider choice did not survive the reload");
-    if (before.coop !== null) {
-      await page.waitForSelector(coop, { timeout: 3000 }).catch(() => {});
-      expect(await page.isChecked(coop) === !before.coop, "Co-op Lobby Beta switch did not survive the reload");
-    } else note("no Co-op Lobby Beta switch on this build");
-    expect(await page.locator('#beta-body [data-ui-beta-card] [data-action="ui-set"][data-ui="classic"]').count() === 1, "Beta tab has no layout switch back to classic");
-    // Put things back.
-    await page.locator(shot).click({ force: true });
-    await page.click('#beta-body [data-rc-action="set-provider"][data-provider="openai"]');
-    if (before.coop !== null) { await page.locator(coop).click({ force: true }); await settle(page, 500); }
   });
 
   await check("9d. settings: every preference toggle persists across a reload", async ({ expect, use }) => {
