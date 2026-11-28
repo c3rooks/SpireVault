@@ -32,7 +32,16 @@ export const THEMES = ["inked", "vault", "auto", "ironclad", "silent", "defect",
 export const ROSTER = ["ironclad", "silent", "defect", "regent", "necrobinder"];
 export const CLIMBERS = ["ironclad", "silent", "defect", "regent", "necrobinder", "fool"];
 export const PHONE_BAR_TABS = ["overview", "characters", "runs", "coop"];
-export const PHONE_SHEET_TABS = ["ascensions", "relics", "cards", "highlights", "news", "beta", "settings"];
+// Run Coach (data-tab="beta") has no sidebar row or More tile: it opens from its card in Settings.
+export const PHONE_SHEET_TABS = ["ascensions", "relics", "cards", "highlights", "news", "settings"];
+/** Tabs a signed-out visitor sees as a Steam sign-in screen (STEAM_LOCKED_TABS in Web/script.js). */
+export const STEAM_LOCKED_TABS = ["coop", "highlights", "beta"];
+/** Set once the Overview tour is finished or skipped (TOUR_KEY in Web/lib/ui/overview/index.js). */
+export const TOUR_KEY = "vault.web.overview.tour.v1";
+/** The signed-in session blob (STORAGE_SESSION in Web/script.js). */
+export const SESSION_KEY = "vault.web.session";
+/** A local-dev Steam id: the page accepts local-* ids on 127.0.0.1 only, never in production. */
+export const E2E_PROFILE = Object.freeze({ steamID: "local-e2e", personaName: "E2E Climber" });
 export const RELIC_MIN_RUNS = 3;
 export const RELIC_TOP_N = 15;
 export const RUNS_PAGE = 20;

@@ -18,8 +18,16 @@
  * expected to 404 on the static dev server) and saves a screenshot when it
  * fails.
  *
+ * Sessions are guests, as on a first visit, with the Overview tour marked as
+ * skipped (check 16 is the one real first visit). Check 9c signs in without
+ * Steam: a local-* session id that only 127.0.0.1 accepts, confirmed by a
+ * stubbed /api/_session; no Worker is needed.
+ *
+ * The default --base-url is the main checkout's dev server; pass the server
+ * you mean (the release branch is staged on 127.0.0.1:8850).
+ *
  *   node scripts/verify-ui-next-e2e.mjs
- *   node scripts/verify-ui-next-e2e.mjs --base-url http://127.0.0.1:8788 --out /tmp/e2e
+ *   node scripts/verify-ui-next-e2e.mjs --base-url http://127.0.0.1:8850 --out /tmp/e2e
  *   node scripts/verify-ui-next-e2e.mjs --only runs,phone      (substring match on check names)
  *   STS2_HISTORY=/path/to/history node scripts/verify-ui-next-e2e.mjs
  *
