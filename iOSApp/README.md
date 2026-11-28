@@ -104,8 +104,9 @@ Still to do, in order:
 1. **Deploy the Worker** (with Corey's OK): pings, devices and `DELETE /account`
    are not live yet. Then deploy the site, so `news.json` is live too.
 2. **APNs key** and the three Worker secrets (above).
-3. **Privacy policy page** on spirevault.app (App Store Connect requires a URL);
-   link it from Settings → About.
+3. **Privacy policy page:** written as `Site/app-privacy.html` and linked from
+   Settings → About. App Store Connect wants its URL,
+   `https://spirevault.app/app-privacy`, so deploy the site page before submitting.
 4. **App Store Connect:** new app "SpireVault", category Utilities or
    Reference, age rating, privacy answers (Steam ID, persona and runs are kept
    to show your stats and sync them; no tracking, no ads).
