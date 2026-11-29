@@ -22,7 +22,7 @@ made from the Simulator with real climbs; they live outside the repo.
 | Subtitle (30) | Run stats and co-op pings |
 | Category | Primary: Reference. Secondary: Entertainment |
 | Content rights | Yes, it shows third-party content: Slay the Spire 2 names and art (see App Review notes) |
-| Age rating | Answer "None" everywhere except user-generated content: Yes (Highlights comments). No ads, no purchases, no web browsing, no gambling |
+| Age rating | Answer "None" or "No" everywhere. User-generated content: No. The app shows runs other players shared (game stats with their Steam name and avatar) but no text anyone wrote; comments and captions stay on the website. No ads, purchases, web browsing or gambling |
 | Privacy policy URL | https://spirevault.app/app-privacy |
 
 ## App Privacy
@@ -34,7 +34,7 @@ player (it's stored under their Steam ID) and none of it is used for tracking.
 | --- | --- | --- |
 | Identifiers → User ID | Steam ID and Steam name | App Functionality, Analytics |
 | User Content → Gameplay Content | the account copy of their runs, their co-op pick and search | App Functionality |
-| User Content → Other User Content | Highlights reactions and comments | App Functionality |
+| User Content → Other User Content | Highlights reactions | App Functionality |
 | Usage Data → Product Interaction | first sign-in and sign-in days (to count players) | Analytics |
 
 Not collected: contact info, location, contacts, photos, health, financial,
@@ -106,6 +106,8 @@ an email code they cannot read. Contact: your name and email.
 > Account deletion: More › Settings › Account › Delete my SpireVault data.
 >
 > Notifications are opt-in, from the switch on the Co-op tab.
+>
+> Highlights (More › Highlights, signed in) shows runs other players shared from SpireVault's website: game stats with their Steam name and avatar, plus emoji reactions. Nobody can write text in the app, and comments and captions from the website are not shown in it.
 >
 > Content: the app is fan-made and free, with no ads or purchases, and says on its first screen and in Settings that it is not affiliated with Mega Crit Games. Mega Crit's content policy (https://megacrit.com/content-policy/) welcomes fan creations that are not monetized and do not claim to be official.
 

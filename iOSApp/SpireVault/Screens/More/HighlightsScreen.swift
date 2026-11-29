@@ -34,31 +34,14 @@ struct Highlight: Decodable, Sendable, Identifiable, Equatable {
     var featured: Bool { totalReactions >= 5 }
 }
 
-struct HighlightComment: Decodable, Sendable, Identifiable, Equatable {
-    let id: String
-    let authorID: String
-    let authorPersona: String
-    let authorAvatar: String?
-    let text: String
-    let createdAt: String
-}
-
 enum HighlightsAPI {
     static let emojis = ["🔥", "❤️", "👏", "🎯", "💀", "😂"]
     private struct List: Decodable { let items: [Highlight] }
     private struct One: Decodable { let highlight: Highlight }
-    private struct Comments: Decodable { let comments: [HighlightComment] }
 
     static func feed() async throws(API.Failure) -> [Highlight] { try await API.call("GET", "highlights", as: List.self).items }
     static func react(_ id: String, _ emoji: String) async throws(API.Failure) -> Highlight {
         try await API.call("POST", "highlights/\(id)/reactions", body: ["emoji": emoji], as: One.self).highlight
-    }
-    static func comments(_ id: String) async throws(API.Failure) -> [HighlightComment] { try await API.call("GET", "highlights/\(id)/comments", as: Comments.self).comments }
-    static func comment(_ id: String, _ text: String) async throws(API.Failure) -> Highlight {
-        try await API.call("POST", "highlights/\(id)/comments", body: ["text": text], as: One.self).highlight
-    }
-    static func delete(_ id: String, comment: String) async throws(API.Failure) {
-        _ = try await API.raw("DELETE", "highlights/\(id)/comments/\(comment)")
     }
 
     /// "just now", "5 min ago", "3h ago", "2d ago".
@@ -71,8 +54,10 @@ enum HighlightsAPI {
     }
 }
 
-/// Community highlights: runs other players chose to share. React, comment,
-/// filter and sort (script.js renderHighlights).
+/// Community highlights: runs other players chose to share. React, filter and
+/// sort (script.js renderHighlights). Comments and captions stay on the web:
+/// the app has no way to report or block what players write, which App
+/// Review requires of any app that shows it (guideline 1.2).
 struct HighlightsScreen: View {
     @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var phase
@@ -84,10 +69,10 @@ struct HighlightsScreen: View {
     @State private var toast: String?
 
     var body: some View {
-        TabPage(title: "Community highlights", subtitle: "Runs the community is excited to share. React, leave a quick comment, or post your own from the share sheet on any run.", header: .title, pushed: true) {
+        TabPage(title: "Community highlights", subtitle: "Runs the community is excited to share. React to them here, or share your own from SpireVault on the web.", header: .title, pushed: true) {
             if app.isGuest {
                 LockedPanel(eyebrow: "Highlights · signed-in players", title: "Sign in to see community highlights",
-                            text: "Runs other players chose to share. React, leave a comment, or post one of your own.")
+                            text: "Runs other players chose to share. React to them, or share your own from SpireVault on the web.")
             } else {
                 VStack(alignment: .leading, spacing: 20) {
                     controls
@@ -113,11 +98,11 @@ struct HighlightsScreen: View {
                 Menu {
                     Picker("Sort", selection: $sort) {
                         Text("Newest").tag("recent"); Text("Most reactions").tag("reactions")
-                        Text("Most comments").tag("comments"); Text("Highest floor").tag("floor")
+                        Text("Highest floor").tag("floor")
                     }
                 } label: {
                     HStack {
-                        Text(["recent": "Newest", "reactions": "Most reactions", "comments": "Most comments", "floor": "Highest floor"][sort] ?? "Newest")
+                        Text(["recent": "Newest", "reactions": "Most reactions", "floor": "Highest floor"][sort] ?? "Newest")
                             .font(Theme.text(16, .semibold)).foregroundStyle(Theme.text)
                         Spacer()
                         Image(systemName: "chevron.down").font(.system(size: 12, weight: .heavy)).foregroundStyle(Theme.text2)
@@ -138,10 +123,10 @@ struct HighlightsScreen: View {
         if let items {
             let shown = arranged(items)
             if items.isEmpty {
-                EmptyPanel(symbol: "star.fill", title: "No highlights yet.", text: "Finish a run you're proud of, open it from Recent Runs, tap Share, and post it to the community.")
+                EmptyPanel(symbol: "star.fill", title: "No highlights yet.", text: "Share a run you're proud of from SpireVault on the web, and it shows up here.")
             } else if shown.isEmpty {
                 EmptyPanel(symbol: "star.fill", title: "Nothing here.", text: [
-                    "mine": "You haven't shared a highlight yet. Open a run from Recent Runs and hit Share.",
+                    "mine": "You haven't shared a highlight yet. Share one from SpireVault on the web.",
                     "week": "Nothing new in the last 7 days. Try All to see the full feed.",
                     "featured": "No featured highlights yet — those are runs with 5+ reactions.",
                 ][filter] ?? "No highlights match this view.")
@@ -179,7 +164,6 @@ struct HighlightsScreen: View {
         return filtered.sorted { a, b in
             switch sort {
             case "reactions" where a.totalReactions != b.totalReactions: return a.totalReactions > b.totalReactions
-            case "comments" where a.commentCount != b.commentCount: return a.commentCount > b.commentCount
             case "floor" where a.run.floorReached != b.run.floorReached: return a.run.floorReached > b.run.floorReached
             default: return a.created > b.created
             }
@@ -199,20 +183,15 @@ struct HighlightsScreen: View {
     }
 }
 
-/// One shared run: the hero plate, who shared it, the stats, relics and
-/// cards, reactions and comments (script.js renderHighlightCard).
+/// One shared run: the hero plate, who shared it, the stats, relics, cards
+/// and reactions (script.js renderHighlightCard, without caption or comments).
 private struct HighlightCard: View {
     let item: Highlight
     let me: String?
     let replace: (Highlight) -> Void
     let toast: (String) -> Void
 
-    @State private var commentsOpen = false
-    @State private var comments: [HighlightComment]?
-    @State private var draft = ""
-    @State private var posting = false
     @State private var copied = false
-    @State private var pendingDelete: HighlightComment?
 
     var body: some View {
         let run = item.run
@@ -230,10 +209,6 @@ private struct HighlightCard: View {
                         Text(HighlightsAPI.ago(item.created)).font(Theme.text(12)).foregroundStyle(Theme.text3)
                     }
                 }
-                if let caption = item.caption, !caption.isEmpty {
-                    Text(caption).font(Theme.text(15).italic()).foregroundStyle(Theme.text)
-                        .padding(.leading, 12).overlay(alignment: .leading) { Rectangle().fill(color).frame(width: 3) }
-                }
                 stats(run)
                 if !run.relics.isEmpty { strip("Relics", run.relics.count) { ForEach(run.relics, id: \.self) { relic in
                     ArtImage(Names.relicArt(relic)).frame(width: 34, height: 34).frame(width: 46, height: 46)
@@ -244,16 +219,12 @@ private struct HighlightCard: View {
                         .accessibilityLabel(Names.card(card) + (card.contains("+") ? "+" : ""))
                 } } }
                 footer
-                if commentsOpen { commentsSection }
             }
             .padding(16)
         }
         .background(Theme.surface1)
         .clipShape(RoundedRectangle(cornerRadius: Theme.radiusLarge, style: .continuous))
         .inkPanel(radius: Theme.radiusLarge)
-        .confirmationDialog("Delete this comment?", isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }), titleVisibility: .visible) {
-            Button("Delete", role: .destructive) { if let comment = pendingDelete { Task { await deleteComment(comment) } } }
-        }
     }
 
     private func hero(_ run: Highlight.ShareRun, color: Color) -> some View {
@@ -352,15 +323,6 @@ private struct HighlightCard: View {
                     .padding(.horizontal, 12).frame(height: 34).background(Capsule().fill(Theme.pageDeep))
             }
             Button {
-                withAnimation { commentsOpen.toggle() }
-                if commentsOpen && comments == nil { Task { await loadComments() } }
-            } label: {
-                Text(item.commentCount > 0 ? "💬 \(Stats.plural(item.commentCount, "comment"))" : "💬 Comment")
-                    .font(Theme.text(14, .heavy)).foregroundStyle(Theme.text)
-                    .padding(.horizontal, 12).frame(height: 34).background(Capsule().fill(Theme.pageDeep))
-            }
-            .buttonStyle(.plain)
-            Button {
                 UIPasteboard.general.string = "https://app.spirevault.app/?tab=highlights#h-\(item.id)"
                 copied = true
                 toast("Highlight link copied.")
@@ -374,53 +336,6 @@ private struct HighlightCard: View {
         .sensoryFeedback(.selection, trigger: item.viewerReactions ?? [])
     }
 
-    private var commentsSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            DashedRule()
-            if let comments {
-                if comments.isEmpty { Text("No comments yet.").font(Theme.text(14)).foregroundStyle(Theme.text3) }
-                ForEach(comments) { comment in
-                    HStack(alignment: .top, spacing: 10) {
-                        ArtImage([comment.authorAvatar.flatMap(URL.init(string:))], contentMode: .fill)
-                            .background { ZStack { Theme.surface2; Image("Crest").resizable().scaledToFit().padding(3) } }
-                            .frame(width: 28, height: 28).clipShape(Circle())
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack(spacing: 6) {
-                                Text(comment.authorPersona).font(Theme.text(13, .heavy)).foregroundStyle(Theme.text)
-                                Text(HighlightsAPI.ago(WireDate.parse(comment.createdAt) ?? .now)).font(Theme.text(11)).foregroundStyle(Theme.text3)
-                            }
-                            Text(comment.text).font(Theme.text(14)).foregroundStyle(Theme.text)
-                        }
-                        Spacer()
-                        if comment.authorID == me {
-                            Button { pendingDelete = comment } label: {
-                                Image(systemName: "xmark").font(.system(size: 11, weight: .heavy)).foregroundStyle(Theme.text3).frame(width: 30, height: 30)
-                            }
-                            .accessibilityLabel("Delete your comment")
-                        }
-                    }
-                }
-            } else {
-                Text("Loading comments…").font(Theme.text(14)).foregroundStyle(Theme.text3)
-            }
-            VStack(alignment: .trailing, spacing: 6) {
-                TextField("", text: $draft, prompt: Text("Add a comment…").foregroundStyle(Theme.text3), axis: .vertical)
-                    .font(Theme.text(15)).foregroundStyle(Theme.text).lineLimit(2...5)
-                    .padding(12).background(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).fill(Theme.pageDeep))
-                    .onChange(of: draft) { _, text in if text.count > 280 { draft = String(text.prefix(280)) } }
-                HStack {
-                    Text("\(draft.count) / 280").font(Theme.text(12)).foregroundStyle(Theme.text3)
-                    Spacer()
-                    Button { Task { await post() } } label: {
-                        Text("Post").font(Theme.text(14, .heavy)).foregroundStyle(Theme.ink).padding(.horizontal, 16).frame(height: 36)
-                    }
-                    .buttonStyle(InkSquareStyle(fill: Theme.accent))
-                    .disabled(posting || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-            }
-        }
-    }
-
     private func react(_ emoji: String) {
         Task {
             do {
@@ -430,33 +345,6 @@ private struct HighlightCard: View {
             } catch {
                 toast("Reaction failed.")
             }
-        }
-    }
-
-    private func loadComments() async {
-        do { comments = try await HighlightsAPI.comments(item.id) } catch { comments = []; toast("Couldn't load comments.") }
-    }
-
-    private func post() async {
-        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
-        posting = true
-        defer { posting = false }
-        do {
-            replace(try await HighlightsAPI.comment(item.id, text))
-            draft = ""
-            await loadComments()
-        } catch {
-            if case .server(429, _) = error { toast("Slow down — give it a moment.") } else { toast("Couldn't post that.") }
-        }
-    }
-
-    private func deleteComment(_ comment: HighlightComment) async {
-        do {
-            try await HighlightsAPI.delete(item.id, comment: comment.id)
-            await loadComments()
-        } catch {
-            toast("Couldn't delete that comment.")
         }
     }
 }
