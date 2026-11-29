@@ -91,19 +91,19 @@ Change all three together.
 
 ## App Review information
 
-Sign-in required: **yes**. Enter a Steam test account in the sign-in fields,
-never in this file. Turn Steam Guard off on that account, or the reviewer gets
-an email code they cannot read. Contact: your name and email.
+Sign-in required: **no**. The sample climbs show every stats page without an
+account, so no demo account is given. If App Review asks for one to try co-op,
+answer then. Contact: your name, phone and email.
 
 **Notes**
 
 > SpireVault is a free companion app for the PC game Slay the Spire 2. It shows the player's own run history, which SpireVault's website and browser extension read from the game's save files on their computer.
 >
-> To see the app without an account, tap "Look around with sample climbs" on the first screen. Every stats page (Overview, Characters, Runs, run details, Cards, Ascensions, Top Relics) works with the sample data.
+> No sign-in is needed to review the app: tap "Look around with sample climbs" on the first screen. Every stats page (Overview, Characters, Runs, run details, Cards, Ascensions, Top Relics) works with the sample data.
 >
-> "Sign in with Steam" opens Steam's own sign-in page in Apple's sign-in sheet (ASWebAuthenticationSession). SpireVault has no accounts of its own: it shows the player's Steam game data and matches Steam players for co-op, so the Steam account is the account (guideline 4.8). The test account above has no runs of its own, so its pages show empty states; the sample climbs show them filled.
+> "Sign in with Steam" is optional. It opens Steam's own sign-in page in Apple's sign-in sheet (ASWebAuthenticationSession). SpireVault has no accounts of its own: it shows the player's Steam game data and matches Steam players for co-op, so the Steam account is the account (guideline 4.8). Co-op Play, Highlights and pings need a Steam account, which anyone can create for free at store.steampowered.com.
 >
-> Account deletion: More › Settings › Account › Delete my SpireVault data.
+> Account deletion (once signed in): More › Settings › Account › Delete my SpireVault data.
 >
 > Notifications are opt-in, from the switch on the Co-op tab.
 >
