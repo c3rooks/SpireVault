@@ -49,12 +49,14 @@ enum AppConfig {
     }
 
     /// Debug only: seed the app's session for a local test stack, whose
-    /// sandbox players never get a real sign-in hand-off ("<steamID>|<token>").
+    /// sandbox players never get a real sign-in hand-off
+    /// ("<steamID>|<token>", or "<steamID>|<token>|<name to show>").
     static func seedDebugSession() {
         #if DEBUG
         guard let raw = UserDefaults.standard.string(forKey: "debugSession") else { return }
-        let parts = raw.split(separator: "|", maxSplits: 1).map(String.init)
-        guard parts.count == 2, let session = PlayerSession(steamID: parts[0], persona: parts[0], token: parts[1]) else { return }
+        let parts = raw.split(separator: "|", maxSplits: 2).map(String.init)
+        let persona = parts.count == 3 ? parts[2] : parts.first ?? ""
+        guard parts.count >= 2, let session = PlayerSession(steamID: parts[0], persona: persona, token: parts[1]) else { return }
         SessionStore.save(session)
         #endif
     }
