@@ -48,6 +48,8 @@ You need Xcode and XcodeGen (`brew install xcodegen`).
 
 Debug builds also answer `http://127.0.0.1` (any port); Release builds answer `https://app.spirevault.app` only. A local SpireVault build must also treat Safari as a supported browser; see the page changes in the docs.
 
+"Open SpireVault" (the app's button and the toolbar popup's) goes to `SV_APP_URL` in `project.yml`: `http://127.0.0.1:8850/` (the local release copy) in Debug, `https://app.spirevault.app/` in Release. A test build never sends you to the live site, and `release.sh` refuses a build whose buttons open anything but the live site. A Debug build's setup window also says it needs **Allow unsigned extensions**.
+
 To sign Debug builds with your own certificate instead of ad-hoc, put `DEVELOPMENT_TEAM` and `CODE_SIGN_IDENTITY = Apple Development` in `Config/Local.xcconfig` (not committed). Safari still wants **Allow unsigned extensions** for a build that is not notarized.
 
 ## Test

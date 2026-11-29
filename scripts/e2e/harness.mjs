@@ -95,16 +95,24 @@ export async function waitBoot(page) {
  * Steam-only tabs open with their controls and their "could not load" text.
  * @param {import("playwright").BrowserContext} context
  */
-async function signIn(context) {
+async function signIn(context, { sessionDelayMs = 0 } = {}) {
   const blob = JSON.stringify({ ...E2E_PROFILE, sessionToken: "__cookie__", viaCookie: true, signedInAt: new Date().toISOString() });
   await context.addInitScript(([key, value]) => {
     try { localStorage.setItem(key, value); } catch { /* storage blocked */ }
   }, [SESSION_KEY, blob]);
-  await context.route(/\/api\//, (route) => {
+  /** Each /api/_session the page asked for, in order. */
+  const sessionCalls = [];
+  await context.route(/\/api\//, async (route) => {
     const path = new URL(route.request().url()).pathname;
-    if (path === "/api/_session") return route.fulfill({ json: E2E_PROFILE });
+    if (path === "/api/_session") {
+      sessionCalls.push(Date.now());
+      // The first answer can be held back, the way Safari queues it behind the page's files.
+      if (sessionCalls.length === 1 && sessionDelayMs) await new Promise((done) => setTimeout(done, sessionDelayMs));
+      return route.fulfill({ json: E2E_PROFILE }).catch(() => {});
+    }
     return route.fulfill({ status: 404, json: { error: "not_in_e2e" } });
   });
+  return sessionCalls;
 }
 
 /**
@@ -115,12 +123,13 @@ async function signIn(context) {
  * and it dims the page and keeps focus in its card. So it is marked as
  * skipped unless `tour` is set; check 16 is the one that wants it.
  * @param {import("playwright").Browser} browser
- * @param {{ viewport?: {width: number, height: number}, phone?: boolean, path?: string, tour?: boolean, signedIn?: boolean }} [opts]
+ * @param {{ viewport?: {width: number, height: number}, phone?: boolean, path?: string, tour?: boolean, signedIn?: boolean, sessionDelayMs?: number, userAgent?: string }} [opts]
  */
 export async function session(browser, opts = {}) {
   const context = await browser.newContext({
     viewport: opts.viewport || DESKTOP,
     acceptDownloads: true,
+    ...(opts.userAgent ? { userAgent: opts.userAgent } : {}),
     ...(opts.phone ? { hasTouch: true, deviceScaleFactor: 2 } : {}),
   });
   // Hermetic: fonts and analytics stay off the network.
@@ -130,13 +139,13 @@ export async function session(browser, opts = {}) {
       try { if (!localStorage.getItem(key)) localStorage.setItem(key, "skip"); } catch { /* storage blocked */ }
     }, TOUR_KEY);
   }
-  if (opts.signedIn) await signIn(context);
+  const sessionCalls = opts.signedIn ? await signIn(context, { sessionDelayMs: opts.sessionDelayMs }) : [];
   const page = await context.newPage();
   watch(page);
   page.on("dialog", (dialog) => void dialog.accept());
   await page.goto(`${BASE}${opts.path || "/?ui=next"}`, { waitUntil: "domcontentloaded" });
   await waitBoot(page);
-  return { context, page };
+  return { context, page, sessionCalls };
 }
 
 /** @param {import("playwright").Page} page @param {string} tab */

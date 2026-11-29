@@ -24,7 +24,7 @@ import * as RunDates from "/lib/run-dates.js?v=1";
 import * as CharInfo from "/lib/character-info.js?v=3";
 import * as RelicInfo from "/lib/relic-info.js?v=4";
 import * as OverlayEngine from "/lib/overlay-engine.js?v=1";
-import * as SyncBridge from "/lib/sync-bridge.js?v=6";
+import * as SyncBridge from "/lib/sync-bridge.js?v=7";
 import * as LiveRun from "/lib/live-run.js?v=3";
 import * as CloudWire from "/lib/cloud-run-wire.js?v=5";
 import * as RoomIcons from "/lib/run-history-icons.js?v=1";
@@ -94,7 +94,7 @@ const STS2_APP_ID = "2868840";
  * on an old client — instruct hard refresh. If it DOES match, the
  * bug is real and we can stop chasing cache ghosts.
  */
-const VAULT_BUILD = "v270-2026-11-27-big-release";
+const VAULT_BUILD = "v271-2026-11-29-setup-paths";
 
 /** True on wrangler pages dev / local loopback — not production hostnames. */
 function isLocalDevHost() {
@@ -2104,9 +2104,24 @@ async function restoreSessionCookie(token) {
   }
 }
 
-async function rehydrateSessionFromCookie() {
+/** How long a retry of the session check waits, and when the retries run (after boot). */
+const SESSION_RECHECK_TIMEOUT_MS = 8000;
+const SESSION_RECHECK_DELAYS_MS = [2000, 6000, 15000];
+
+/**
+ * Checks the sign-in cookie with /api/_session. At boot it waits only briefly
+ * (the page paints first), so a slow answer is common: the browser queues the
+ * call behind the page's own files. A slow or failed answer says nothing about
+ * the session, so it is checked again in the background; only the server
+ * saying the session is gone signs the player out. (A real expiry also shows
+ * up as a 401 on the first heartbeat, which raises the banner.)
+ *
+ * @param {{ timeoutMs?: number, isRetry?: boolean }} [options]
+ * @returns {Promise<"ok" | "signed-out" | "transient" | "guest">}
+ */
+async function rehydrateSessionFromCookie({ timeoutMs = isLocalDevHost() ? 500 : 2800, isRetry = false } = {}) {
   const hadLocalSession = !!session;
-  const timeoutMs = isLocalDevHost() ? 500 : 2800;
+  let outcome = "transient";
   try {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -2118,9 +2133,8 @@ async function rehydrateSessionFromCookie() {
     });
     clearTimeout(t);
     if (r.ok) {
-      sessionCookieVerified = true;
-      sessionCookieMissing = false;
       adoptSessionProfile(await r.json());
+      outcome = "ok";
     } else if (r.status === 401) {
       // `no_cookie`: the cookie is gone (it aged out, or cookies were
       // cleared) but this browser may still hold the bearer itself; send
@@ -2133,39 +2147,63 @@ async function rehydrateSessionFromCookie() {
       const restore = code === "no_cookie" && holdsRealBearer(session)
         ? await restoreSessionCookie(session.sessionToken)
         : "none";
-      if (restore === "restored") {
-        sessionCookieVerified = true;
-        sessionCookieMissing = false;
-      } else if (restore === "unreachable") {
-        console.info("[Vault] session cookie restore unreachable, retaining local session");
-        sessionCookieMissing = true;
-      } else {
-        session = null;
-        syncSteamLock();
-        sessionCookieVerified = false;
-        sessionCookieMissing = false;
-        try { localStorage.removeItem(STORAGE_SESSION); } catch {}
-        if (isLocalDevHost()) {
-          try {
-            bootShellCommitted = false;
-            bootShellFirstPaint();
-          } catch { /* ignore */ }
-        }
-      }
-    } else if (r.status === 503) {
-      console.info("[Vault] /api/_session transient, retaining local session");
-      if (hadLocalSession && session) sessionCookieMissing = true;
-    } else if (hadLocalSession && session) {
-      sessionCookieMissing = true;
+      outcome = restore === "restored" ? "ok" : restore === "unreachable" ? "transient" : "signed-out";
     }
+    // 503 and anything else: the server is having a moment; check again.
   } catch {
-    if (session) sessionCookieMissing = true;
+    // Timed out or offline: check again.
+  }
+  if (outcome === "ok") {
+    sessionCookieVerified = true;
+    sessionCookieMissing = false;
+    // A banner raised by an earlier failed check goes away (none exists at boot).
+    const $expired = document.querySelector(".session-expired-notice");
+    if ($expired) {
+      $expired.remove();
+      sessionExpiredBannerShown = false;
+    }
+  } else if (outcome === "signed-out") {
+    const wasSignedIn = !!session;
+    session = null;
+    syncSteamLock();
+    sessionCookieVerified = false;
+    sessionCookieMissing = false;
+    try { localStorage.removeItem(STORAGE_SESSION); } catch {}
+    if (isRetry && wasSignedIn) {
+      // Boot already drew the signed-in app: say so instead of leaving it half signed in.
+      sessionCookieMissing = true;
+      showSessionExpiredBanner();
+    } else if (isLocalDevHost()) {
+      try {
+        bootShellCommitted = false;
+        bootShellFirstPaint();
+      } catch { /* ignore */ }
+    }
+  } else if (hadLocalSession && session) {
+    console.info("[Vault] /api/_session slow or unreachable, checking again in the background");
   }
   if (!session) {
     try { setGuestStatus(); } catch {}
-  } else if (isLocalDevHost() && sessionCookieVerified) {
+    return outcome === "signed-out" ? "signed-out" : "guest";
+  }
+  if (isLocalDevHost() && sessionCookieVerified) {
     try { setStatus("online", "Ready (local)"); } catch {}
   }
+  return outcome;
+}
+
+/** After a slow or failed boot check, checks the session again a few times in the background. */
+function recheckSessionInBackground(attempt = 0) {
+  if (attempt >= SESSION_RECHECK_DELAYS_MS.length) return;
+  setTimeout(async () => {
+    if (!session) return;
+    const outcome = await rehydrateSessionFromCookie({ timeoutMs: SESSION_RECHECK_TIMEOUT_MS, isRetry: true });
+    if (outcome === "ok") {
+      schedulePush(0);
+      return;
+    }
+    if (outcome === "transient") recheckSessionInBackground(attempt + 1);
+  }, SESSION_RECHECK_DELAYS_MS[attempt]);
 }
 
 try {
@@ -2183,14 +2221,16 @@ if (isLocalDevHost()) {
 
 (async () => {
   if (isLocalDevHost()) {
-    void rehydrateSessionFromCookie().then(() => {
+    void rehydrateSessionFromCookie().then((outcome) => {
       vaultDevBootStep("session");
       boot();
+      if (outcome === "transient") recheckSessionInBackground();
     });
     return;
   }
-  await rehydrateSessionFromCookie();
+  const outcome = await rehydrateSessionFromCookie();
   boot();
+  if (outcome === "transient") recheckSessionInBackground();
 })();
 
 // =========================================================================
@@ -4541,13 +4581,6 @@ function showSessionExpiredBanner() {
   sessionExpiredBannerShown = true;
   const $host = document.getElementById("app-content");
   if (!$host) return;
-  const isLocalDev = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-  const personaSlug = (session?.personaName || "c3rooks")
-    .replace(/[^\w-]+/g, "")
-    .toLowerCase() || "c3rooks";
-  const devLoginHref = isLocalDev
-    ? `/api/_dev-login?as=${encodeURIComponent(personaSlug)}`
-    : null;
   const div = document.createElement("div");
   div.className = "private-mode-notice session-expired-notice";
   div.setAttribute("role", "alert");
@@ -4558,9 +4591,7 @@ function showSessionExpiredBanner() {
     <span class="private-mode-text">
       <strong>Session expired — sign in again.</strong>
       Your browser lost the sign-in cookie; co-op and cloud sync won't work until you re-authenticate.
-      ${devLoginHref
-        ? `<a class="session-expired-link" href="${esc(devLoginHref)}">Dev sign-in</a>`
-        : `<button type="button" class="session-expired-link" data-action="signin-cta">Sign in with Steam</button>`}
+      <button type="button" class="session-expired-link" data-action="signin-cta">Sign in with Steam</button>
     </span>
     <button type="button" class="private-mode-close" aria-label="Dismiss">&times;</button>`;
   $host.insertBefore(div, $host.firstChild);

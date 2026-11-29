@@ -12,7 +12,7 @@
 
 import { isSupportedBrowser, isSafariDesktop, agoLabel, runsLabel } from "./sync-bridge-core.js?v=2";
 
-const STYLESHEET = "/lib/sync-settings.css?v=1";
+const STYLESHEET = "/lib/sync-settings.css?v=2";
 const PRIVACY_URL = "https://spirevault.app/sync-privacy";
 const SWITCH_NAME = "Allow access to file URLs";
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -52,18 +52,78 @@ export function browserName(nav) {
   return "Chrome";
 }
 
+/** The setup that each device's own steps belong to, for "You're here" in the list of ways. */
+const WAY_HERE = Object.freeze({ chromium: "chrome", "safari-mac": "safari", "safari-old": "safari", "desktop-app": "apps", ios: "phone", android: "phone" });
+
 /**
- * What the card shows. Tones follow their meaning everywhere in the app:
+ * How to set up SpireVault Sync in Safari, one thing to do per line, in Safari's own words.
+ * @param {string} host the address the player allows it on
+ */
+export function safariHow(host = "app.spirevault.app") {
+  return [
+    "Download SpireVault Sync for Mac, drag it into Applications and open it once.",
+    "In Safari, choose Safari > Settings > Extensions and tick SpireVault Sync.",
+    "Back on SpireVault, click the SpireVault Sync button in Safari's toolbar and choose Always Allow on This Website.",
+    `No button? In Safari > Settings > Websites, choose SpireVault Sync on the left and set ${host} to Allow.`,
+  ];
+}
+
+/**
+ * Every way runs can reach SpireVault, with where to get each and how to set
+ * it up, so a player on any device can see all of them, not only this one's.
+ * @param {{ platform: string, links?: { chrome?: string, safari?: string, apps?: string }, host?: string }} input
+ */
+export function waysFor({ platform, links = {}, host = "app.spirevault.app" }) {
+  const here = WAY_HERE[platform] || "";
+  const ways = [
+    {
+      key: "chrome", name: "Chrome, Edge, Brave or Arc", what: "SpireVault Sync, a free browser extension",
+      link: links.chrome ? { label: "Add to Chrome", href: links.chrome } : null,
+      steps: [
+        "Add SpireVault Sync from the Chrome Web Store.",
+        `Open its Details page (Extensions, then SpireVault Sync) and turn on ${SWITCH_NAME}.`,
+        "Open SpireVault. Your runs load, and each new one shows up about a minute after you finish it.",
+      ],
+    },
+    {
+      key: "safari", name: "Safari on a Mac", what: "SpireVault Sync for Mac, a free app that adds the Safari extension",
+      link: links.safari ? { label: "Download for Mac", href: links.safari } : null,
+      steps: safariHow(host),
+    },
+    {
+      key: "apps", name: "Mac and Windows apps", what: "SpireVault in its own window, reading your saves by itself",
+      link: links.apps ? { label: "Get the app", href: links.apps } : null,
+      steps: ["Download the app for your computer and open it.", "It finds your Slay the Spire 2 save folder by itself. There is nothing else to set up."],
+    },
+    {
+      key: "phone", name: "iPhone and Android", what: "Your runs from your Steam copy",
+      link: null,
+      steps: ["Set up one of the ways above on your computer, and sign in with Steam there.", "Sign in with Steam on your phone: the runs your computer reads show up there too."],
+    },
+  ];
+  return ways.map((way) => ({ ...way, isHere: way.key === here }));
+}
+
+/**
+ * What the card shows: this device's own setup, then every way in.
+ * @param {Parameters<typeof deviceModel>[0] & { links?: { chrome?: string, safari?: string, apps?: string }, host?: string }} input
+ */
+export function cardModel(input) {
+  return { ...deviceModel(input), ways: waysFor(input) };
+}
+
+/**
+ * This device's part of the card. Tones follow their meaning everywhere in the app:
  * ok (on), checking, warn (one thing for the player to do), off.
  * @param {{
  *   platform: ReturnType<typeof platformFor>, phase: string, browser?: string, storeUrl?: string, store?: string,
  *   lastOkAt?: number, runCount?: number, profiles?: number, os?: string, isSignedIn?: boolean,
- *   hasLive?: boolean, isLiveOn?: boolean, now?: number,
+ *   hasLive?: boolean, isLiveOn?: boolean, now?: number, host?: string,
  * }} input
  */
-export function cardModel(input) {
+function deviceModel(input) {
   const { platform, phase, browser = "Chrome", storeUrl = "", store = "chrome", lastOkAt = 0, runCount = 0, profiles = 0,
-    os = "", isSignedIn = false, hasLive = false, isLiveOn = true, now = Date.now() } = input;
+    os = "", isSignedIn = false, hasLive = false, isLiveOn = true, now = Date.now(), host = "app.spirevault.app" } = input;
   const base = { title: "Your runs, by themselves", foot: "privacy" };
 
   // Connected looks the same in every browser that runs SpireVault Sync.
@@ -83,7 +143,7 @@ export function cardModel(input) {
   }
 
   if (platform === "chromium" || platform === "safari-mac") {
-    const steps = platform === "safari-mac" ? safariSteps(phase, { storeUrl }) : chromiumSteps(phase, { browser, storeUrl, store, os });
+    const steps = platform === "safari-mac" ? safariSteps(phase, { storeUrl, host }) : chromiumSteps(phase, { browser, storeUrl, store, os });
     const chip = {
       reading: ["checking", "Reading your saves…"],
       "needs-switch": platform === "safari-mac" ? ["warn", "Needs a look"] : ["warn", "One step left"],
@@ -183,14 +243,16 @@ function chromiumSteps(phase, { browser, storeUrl, store, os }) {
 }
 
 /**
- * The three steps in Safari 18.4+ on a Mac. The extension comes in a Mac app;
- * Safari runs it on SpireVault only once the player allows it there, and
- * until then the page cannot tell it is installed (phase "absent"). It reads
- * only the game's own folder, so there is no folder to paste.
+ * The four steps in Safari 18.4+ on a Mac. The extension comes in a Mac app;
+ * Safari runs it on SpireVault only once the player has turned it on and
+ * allowed it there, and until then the page cannot tell it is installed
+ * (phase "absent"), so the first three steps stay readable instructions. It
+ * reads only the game's own folder, so there is no folder to paste.
  */
-function safariSteps(phase, { storeUrl }) {
+function safariSteps(phase, { storeUrl, host }) {
   const isAllowed = !["absent", "unknown", "probing", "unsupported"].includes(phase);
   const isBroken = phase === "needs-switch";
+  const how = safariHow(host);
   const doneText = {
     reading: "Reading your saves…",
     "no-folder": "There are no Slay the Spire 2 saves on this Mac yet. Play a run and it shows up here by itself.",
@@ -200,14 +262,20 @@ function safariSteps(phase, { storeUrl }) {
   return [
     {
       key: "install", state: isAllowed ? "done" : "now", title: "Get SpireVault Sync for Mac",
-      text: isAllowed ? "Added." : "A free Mac app. Download it, open it once, and turn on SpireVault Sync in Safari Settings, Extensions. Already have it? Click SpireVault Sync in Safari's toolbar and choose Always Allow on This Website.",
-      action: isAllowed || !storeUrl ? null : { kind: "link", label: "Get SpireVault Sync for Mac", href: storeUrl },
+      text: isAllowed ? "Added." : `${how[0]} Already have it? Go on to step 2.`,
+      action: isAllowed || !storeUrl ? null : { kind: "link", label: "Download for Mac", href: storeUrl },
+    },
+    {
+      key: "enable", state: isAllowed ? "done" : "todo", title: "Turn it on in Safari",
+      text: isAllowed ? "On." : how[1],
+      action: null,
     },
     {
       key: "allow", state: !isAllowed ? "todo" : isBroken ? "now" : "done", title: "Allow it on SpireVault",
       text: isBroken
         ? "SpireVault Sync can't read your save folder. Open the SpireVault Sync app; it says what to fix."
-        : isAllowed ? "Done." : "In Safari's toolbar, click SpireVault Sync, then Always Allow on This Website.",
+        : isAllowed ? "Done." : how[2],
+      hint: isAllowed || isBroken ? "" : how[3],
       action: isBroken ? { kind: "open-switch", label: "Open SpireVault Sync" } : null,
     },
     {
@@ -294,12 +362,48 @@ function stepsNode(model, actions) {
     el("div", { className: "sset-step-body" }, [
       el("h4", { className: "sset-step-title", text: step.title }),
       el("p", { className: "sset-step-text", text: step.text }),
+      step.hint ? el("p", { className: "sset-step-hint", text: step.hint }) : null,
       step.showSwitch ? switchPicture() : null,
       step.folderForm ? folderForm(step.folderForm, actions) : null,
       step.state === "now" ? actionNode(step.action, actions) : null,
     ]),
   ]));
-  return el("ol", { className: "sset-steps", attrs: { "aria-label": "Setup steps" } }, items);
+  return el("ol", { className: "sset-steps", attrs: { "aria-label": "Setup steps", "data-count": String(items.length) } }, items);
+}
+
+/**
+ * Every way runs reach SpireVault, each with its download and, behind "How to
+ * set it up", its steps. This device's own way is marked and its steps are the
+ * ones above, so it gets no second copy.
+ * @param {ReturnType<typeof waysFor>} ways
+ * @param {Set<string>} openKeys the ways whose steps were open before this draw
+ */
+function waysNode(ways, openKeys) {
+  const items = ways.map((way) => {
+    const link = !way.isHere && way.link
+      ? el("a", { className: "btn-ghost sm sset-btn sset-way-link", text: way.link.label, attrs: { href: way.link.href, target: "_blank", rel: "noopener", "data-focus-key": `way:${way.key}` } })
+      : null;
+    const head = el("div", { className: "sset-way-head" }, [
+      el("div", { className: "sset-way-names" }, [
+        el("h5", { className: "sset-way-name", text: way.name }),
+        el("p", { className: "sset-way-what", text: way.what }),
+      ]),
+      way.isHere ? el("span", { className: "sset-way-here", text: "You're here" }) : link,
+    ]);
+    let how = el("p", { className: "sset-way-note", text: "This one's steps are at the top of this card." });
+    if (!way.isHere) {
+      how = el("details", { className: "sset-way-how", attrs: { "data-way": way.key } }, [
+        el("summary", { text: "How to set it up", attrs: { "data-focus-key": `how:${way.key}` } }),
+        el("ol", { className: "sset-way-steps" }, way.steps.map((step) => el("li", { text: step }))),
+      ]);
+      if (openKeys.has(way.key)) how.setAttribute("open", "");
+    }
+    return el("li", { className: "sset-way", attrs: { "data-way": way.key, "data-here": String(way.isHere) } }, [head, how]);
+  });
+  return el("section", { className: "sset-ways", attrs: { "aria-labelledby": "sset-ways-title" } }, [
+    el("h4", { className: "sset-ways-title", text: "Every way to get your runs in", attrs: { id: "sset-ways-title" } }),
+    el("ul", { className: "sset-way-list", attrs: { role: "list" } }, items),
+  ]);
 }
 
 function detailsNode(model, actions) {
@@ -335,6 +439,7 @@ export function render(root, model, actions) {
   const active = root.contains(document.activeElement) ? /** @type {HTMLElement} */ (document.activeElement) : null;
   const focusKey = active?.dataset?.focusKey || "";
   const typed = /** @type {HTMLInputElement | null} */ (root.querySelector(".sset-folder input"))?.value || "";
+  const openWays = new Set([...root.querySelectorAll(".sset-way-how[open]")].map((node) => /** @type {HTMLElement} */ (node).dataset.way || ""));
   root.dataset.tone = model.tone;
   root.dataset.view = model.view;
   const chip = el("span", { className: "sset-chip", attrs: { "data-tone": model.tone, role: "status" } }, [el("i", { attrs: { "aria-hidden": "true" } }), document.createTextNode(model.chip)]);
@@ -348,6 +453,7 @@ export function render(root, model, actions) {
   if (model.view === "connected") body.push(detailsNode(model, actions));
   if (model.view === "note" && model.note) body.push(el("p", { className: "sset-note", text: model.note }));
   if (model.view === "note" && model.action) body.push(el("div", { className: "settings-action-row" }, [actionNode(model.action, actions)]));
+  if (model.ways?.length) body.push(waysNode(model.ways, openWays));
   const footBits = [];
   if (model.actions?.includes("sync-now")) {
     const now = el("button", { className: "btn-ghost sm sset-btn", attrs: { type: "button", "data-focus-key": "sync-now" } }, [icon(SYNC), el("span", { text: "Sync now" })]);

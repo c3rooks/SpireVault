@@ -30,9 +30,15 @@ settings:
     DEAD_CODE_STRIPPING: YES
     CODE_SIGN_INJECT_BASE_ENTITLEMENTS: YES
   configs:
+    Debug:
+      # Where "Open SpireVault" goes: a Debug build tests the local release copy
+      # (the web stage on 127.0.0.1:8850), never production. The app reads it
+      # from Info.plist; the extension's build step writes it into background.js.
+      SV_APP_URL: "http://127.0.0.1:8850/"
     Release:
       # No debugger entitlement in anything that ships; notarization refuses it.
       CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
+      SV_APP_URL: "https://app.spirevault.app/"
 
 packages:
   SaveReader:
@@ -56,6 +62,7 @@ targets:
         LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
         NSHumanReadableCopyright: "© 2026 Corey Crooks"
         LSMultipleInstancesProhibited: true
+        SVAppURL: $(SV_APP_URL)
     settings:
       base:
         PRODUCT_NAME: SpireVault Sync
@@ -111,6 +118,6 @@ targets:
       - package: SaveReader
         product: SaveReader
     postBuildScripts:
-      - name: Release manifest (only app.spirevault.app)
+      - name: Manifest and app address for this configuration
         script: '"${SRCROOT}/scripts/release-manifest.sh"'
         basedOnDependencyAnalysis: false

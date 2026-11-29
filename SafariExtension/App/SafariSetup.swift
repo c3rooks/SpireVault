@@ -14,7 +14,26 @@ final class SafariSetup: ObservableObject {
         case unknown
     }
 
-    static let appURL = URL(string: "https://app.spirevault.app/")!
+    /// Where "Open SpireVault" goes: SVAppURL in Info.plist (SV_APP_URL in project.yml),
+    /// the local release copy in a Debug build and SpireVault itself in a Release one.
+    /// Anything else falls back to SpireVault.
+    static let appURL: URL = {
+        let live = URL(string: "https://app.spirevault.app/")!
+        guard let raw = Bundle.main.object(forInfoDictionaryKey: "SVAppURL") as? String,
+              let url = URL(string: raw) else { return live }
+        let isLive = url.scheme == "https" && url.host == "app.spirevault.app"
+        let isLocal = url.scheme == "http" && url.host == "127.0.0.1"
+        return isLive || isLocal ? url : live
+    }()
+
+    /// A test build Safari only loads while its Developer settings allow unsigned extensions.
+    static var isTestBuild: Bool {
+        #if DEBUG
+        return true
+        #else
+        return false
+        #endif
+    }
     private static let safariID = "com.apple.Safari"
     private static let log = Logger(subsystem: "com.coreycrooks.spirevault.sync", category: "setup")
 
