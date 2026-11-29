@@ -589,10 +589,13 @@ async function main() {
     await page.locator(SETUP_BUTTON).click();
     const card = page.locator(CARD);
     await card.waitFor({ state: "visible" });
-    assert.equal(await card.getByRole("link", { name: "Get SpireVault Sync for Mac" }).getAttribute("href"), "https://spirevault.app/safari");
-    assert.match(await card.innerText(), /Always Allow on This Website/);
-    assert.equal(await card.locator(".sset-switch").count(), 0, "no Chrome file switch in Safari");
-    assert.equal(await card.getByRole("link", { name: /Chrome/ }).count(), 0, "no Chrome store in Safari");
+    const steps = card.locator(".sset-steps");
+    assert.equal(await steps.getByRole("link", { name: "Download for Mac" }).getAttribute("href"), "https://spirevault.app/safari");
+    assert.match(await steps.innerText(), /Always Allow on This Website/);
+    assert.equal(await steps.locator(".sset-switch").count(), 0, "no Chrome file switch in Safari's steps");
+    assert.equal(await steps.getByRole("link", { name: /Chrome/ }).count(), 0, "no Chrome store in Safari's steps");
+    // Chrome is still offered, but only as another way in, below the steps.
+    assert.equal(await card.locator(".sset-ways").getByRole("link", { name: "Add to Chrome" }).count(), 1, "Chrome listed once under every way in");
     assert.deepEqual(errors, []);
     await context.close();
   });
