@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "SpireVault Sync",
   "short_name": "SpireVault Sync",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "New Slay the Spire 2 runs show up in SpireVault by themselves. Reads your save folder; never changes it.",
   "homepage_url": "https://app.spirevault.app/",
   "icons": {
