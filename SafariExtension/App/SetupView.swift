@@ -29,7 +29,7 @@ struct SetupView: View {
                 StepRow(
                     number: 2,
                     title: "Allow it on SpireVault",
-                    detail: "In Safari, click the SpireVault Sync button in the toolbar, then Always Allow on This Website.",
+                    detail: "In Safari, click SpireVault Sync in the toolbar, or in the page menu at the left of the address bar, then Always Allow on This Website.",
                     isDone: false
                 ) {
                     if setup.state == .on {
