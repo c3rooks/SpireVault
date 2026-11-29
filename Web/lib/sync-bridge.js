@@ -20,7 +20,7 @@ import {
   isSupportedBrowser, storeFor, statusLine, nextPullAt,
 } from "/lib/sync-bridge-core.js?v=2";
 import { createView } from "/lib/sync-bridge-view.js?v=4";
-import { platformFor, browserName, cardModel, render as renderSettingsCard } from "/lib/sync-settings.js?v=4";
+import { platformFor, browserName, cardModel, render as renderSettingsCard } from "/lib/sync-settings.js?v=5";
 
 export { mergeWithLoaded };
 

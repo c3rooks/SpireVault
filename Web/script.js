@@ -24,7 +24,7 @@ import * as RunDates from "/lib/run-dates.js?v=1";
 import * as CharInfo from "/lib/character-info.js?v=3";
 import * as RelicInfo from "/lib/relic-info.js?v=4";
 import * as OverlayEngine from "/lib/overlay-engine.js?v=1";
-import * as SyncBridge from "/lib/sync-bridge.js?v=7";
+import * as SyncBridge from "/lib/sync-bridge.js?v=8";
 import * as LiveRun from "/lib/live-run.js?v=3";
 import * as CloudWire from "/lib/cloud-run-wire.js?v=5";
 import * as RoomIcons from "/lib/run-history-icons.js?v=1";
@@ -94,7 +94,7 @@ const STS2_APP_ID = "2868840";
  * on an old client — instruct hard refresh. If it DOES match, the
  * bug is real and we can stop chasing cache ghosts.
  */
-const VAULT_BUILD = "v271-2026-11-29-setup-paths";
+const VAULT_BUILD = "v272-2026-11-29-spirevault-sync";
 
 /** True on wrangler pages dev / local loopback — not production hostnames. */
 function isLocalDevHost() {

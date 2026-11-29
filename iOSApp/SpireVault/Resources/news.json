@@ -34,7 +34,7 @@
      "roadmap": false,
      "items": [
       "**Chrome, Edge, Brave and Arc.** Add [SpireVault Sync from the Chrome Web Store](https://chromewebstore.google.com/detail/bddnnhbbkhjchdnnknfndjfmojabgnfh) (Edge, Brave and Arc add it from the same page), then turn on **Allow access to file URLs** in its details.",
-      "**Safari on a Mac.** Download the free [SpireVault Sync app](https://spirevault.app/safari), open it once and turn on SpireVault Sync in Safari’s Settings, Extensions. Then click it in Safari’s toolbar and choose **Always Allow on This Website**. It needs Safari 18.4 or later.",
+      "**Safari on a Mac.** Download the free [SpireVault Sync app](https://spirevault.app/safari), open it once and turn on SpireVault Sync in Safari’s Settings, Extensions. Then click it in Safari’s toolbar, or in the page menu at the left of the address bar, and choose **Always Allow on This Website**. It needs Safari 18.4 or later.",
       "**Open SpireVault.** Your runs load by themselves. From then on, a finished run shows up within about a minute, in every SpireVault tab you have open."
      ]
     },

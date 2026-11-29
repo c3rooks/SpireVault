@@ -63,7 +63,7 @@ export function safariHow(host = "app.spirevault.app") {
   return [
     "Download SpireVault Sync for Mac, drag it into Applications and open it once.",
     "In Safari, choose Safari > Settings > Extensions and tick SpireVault Sync.",
-    "Back on SpireVault, click the SpireVault Sync button in Safari's toolbar and choose Always Allow on This Website.",
+    "Back on SpireVault, click SpireVault Sync in Safari's toolbar, or in the page menu at the left of the address bar, and choose Always Allow on This Website.",
     `No button? In Safari > Settings > Websites, choose SpireVault Sync on the left and set ${host} to Allow.`,
   ];
 }
