@@ -3721,7 +3721,7 @@ function switchTab(tab) {
  * thing I read still the latest thing published?" — without forcing
  * a chronological compare that could go wrong on a typo.
  */
-const LATEST_NEWS_POST_ID = "post-017-2026-11-27-spirevault-sync";
+const LATEST_NEWS_POST_ID = "post-017-2026-11-29-spirevault-sync";
 const STORAGE_NEWS_LAST_READ = "vault.web.news.lastRead";
 
 /** Show the "NEW" pill on the sidebar News button when the user

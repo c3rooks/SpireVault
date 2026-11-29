@@ -68,10 +68,9 @@ make test
 TEAM_ID=<team ID> NOTARY_PROFILE=spirevault-notary ./scripts/release.sh
 ```
 
-It archives a Release build signed with your **Developer ID Application** certificate, checks what ships, notarizes and staples the app, then builds, signs, notarizes and staples the disk image. In `~/Library/Caches/spirevault-safari/release/` it leaves two identical files; **upload both to the GitHub release**:
+It archives a Release build signed with your **Developer ID Application** certificate, checks what ships, notarizes and staples the app, then builds, signs, notarizes and staples the disk image. In `~/Library/Caches/spirevault-safari/release/` it leaves two identical files, `SpireVault-Sync-<version>.dmg` and `SpireVault-Sync.dmg`. **Publish both on their own GitHub release**, tag `sync-safari-v<version>`, with `--latest=false` (the script prints the exact `gh release create` command), then point `/safari` in `Site/_redirects` and its line in `scripts/verify-site.mjs` at that tag and deploy the site.
 
-- `SpireVault-Sync-<version>.dmg`, the build by version;
-- `SpireVault-Sync.dmg`, the fixed name that spirevault.app/safari points at (`https://github.com/c3rooks/SpireVault/releases/latest/download/SpireVault-Sync.dmg`), so that link always gets the newest release.
+Never attach them to the Mac app's release and never mark a Safari release latest: the Mac app's updater and spirevault.app's download buttons both take the first `.dmg` on the latest release, so a Safari dmg there would be offered to Mac app players as an update.
 
 The certificate has to be in this Mac's keychain: Xcode → Settings → Accounts → your team → Manage Certificates… → + → Developer ID Application (a Developer ID membership alone is not enough). The one-time setup (certificate, `notarytool store-credentials`) is at the top of the script; the script never sees your Apple ID or password. `IDENTITY="Apple Development" NOTARIZE=0` rehearses everything except notarization.
 

@@ -6,7 +6,9 @@
 # to the releases page (without this rule Pages would answer it with the
 # landing page itself).
 /assets/The.Vault.dmg   https://github.com/c3rooks/SpireVault/releases/latest   302
-# SpireVault Sync for Safari: one click starts the download of the latest
-# notarized app. The release script puts it on the GitHub release under this
-# fixed name as well as the versioned one.
-/safari   https://github.com/c3rooks/SpireVault/releases/latest/download/SpireVault-Sync.dmg   302
+# SpireVault Sync for Safari: one click starts the download of the notarized
+# app. It lives on its own GitHub release (tag sync-safari-v<version>), created
+# with --latest=false: the Mac app's updater and this site's download buttons
+# take the first .dmg on the "latest" release, so the Safari app must never be
+# on it. Change the tag here on every Safari release (SafariExtension/README.md).
+/safari   https://github.com/c3rooks/SpireVault/releases/download/sync-safari-v0.2.0/SpireVault-Sync.dmg   302

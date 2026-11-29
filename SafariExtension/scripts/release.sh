@@ -17,11 +17,13 @@
 # signs with your Apple Development certificate, makes the .dmg, checks it):
 #   TEAM_ID=<team ID> IDENTITY="Apple Development" NOTARIZE=0 ./scripts/release.sh
 #
-# Output, in ~/Library/Caches/spirevault-safari/release/ (upload both to the GitHub release):
+# Output, in ~/Library/Caches/spirevault-safari/release/:
 #   SpireVault-Sync-<version>.dmg   the build, by version
 #   SpireVault-Sync.dmg             the same file under the fixed name that
 #                                   spirevault.app/safari links to
-#                                   (…/releases/latest/download/SpireVault-Sync.dmg)
+# Both go on their own GitHub release, tag sync-safari-v<version>, created with
+# --latest=false (the script prints the command). Never put them on the Mac
+# app's release: its updater installs the first .dmg on the "latest" release.
 set -eu
 
 : "${TEAM_ID:?Set TEAM_ID to your 10-character Apple team ID.}"
@@ -136,7 +138,9 @@ ditto "$DMG" "$DMG_LATEST"
 cmp -s "$DMG" "$DMG_LATEST" || { echo "error: $DMG_LATEST is not an exact copy" >&2; exit 1; }
 echo "$DMG"
 echo "$DMG_LATEST"
-echo "Upload both to the GitHub release; spirevault.app/safari serves the second."
+echo "Publish them on their own release, never marked latest (the Mac app's updater reads latest):"
+echo "  gh release create sync-safari-v$VERSION \"$DMG\" \"$DMG_LATEST\" -R c3rooks/SpireVault --latest=false --title \"SpireVault Sync for Safari $VERSION\" --notes \"SpireVault Sync for Safari $VERSION. Download it from https://spirevault.app/safari\""
+echo "Then point /safari in Site/_redirects (and scripts/verify-site.mjs) at sync-safari-v$VERSION and deploy the site."
 if [ "$NOTARIZE" != "1" ]; then
   echo "Rehearsal only: not notarized, so Gatekeeper will refuse it on other Macs."
 fi
