@@ -177,8 +177,9 @@ export async function surfaceChecks(ctx) {
         checked: document.querySelector('#v-theme-pop [aria-checked="true"]')?.dataset.themeId,
         bg: getComputedStyle(document.documentElement).getPropertyValue("--v-bg").trim(),
       }));
-      const want = id === "auto" ? exp.mostPlayed : id;
-      expect(state.painted === want, `${id}: painted "${state.painted}", expected "${want}"`);
+      // Auto follows the most-played hero; with a tie, any of the tied heroes is right.
+      const wanted = id === "auto" ? exp.mostPlayedTied : [id];
+      expect(wanted.includes(state.painted), `${id}: painted "${state.painted}", expected ${wanted.map((w) => `"${w}"`).join(" or ")}`);
       expect(state.stored === id && state.checked === id, `${id}: stored ${state.stored}, checked ${state.checked}`);
       seen.add(state.bg);
       if (!(await page.locator("#v-theme-pop").count())) await page.click(".sidebar-brand .v-theme-btn");

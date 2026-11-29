@@ -45,6 +45,11 @@ struct SetupView: View {
             .padding(.horizontal, 28)
             .padding(.top, 24)
             .padding(.bottom, 20)
+            if SafariSetup.isTestBuild && setup.state != .on {
+                testBuildNote
+                    .padding(.horizontal, 28)
+                    .padding(.bottom, 18)
+            }
             Divider()
             footer
         }
@@ -96,8 +101,24 @@ struct SetupView: View {
         )
     }
 
-    private var footer: some View {
+    /// Only in a Debug build: Safari hides an extension that isn't notarized
+    /// until its Developer settings allow unsigned ones, and forgets that each
+    /// time it quits. Players get the notarized build and never see this.
+    private var testBuildNote: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "hammer.fill")
+                .foregroundStyle(.orange)
+                .imageScale(.small)
+            Text("Test build: Safari shows it only after Safari > Settings > Developer > Allow unsigned extensions is on (Safari turns that off every time it quits). Open SpireVault goes to \(SafariSetup.appURL.absoluteString).")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var footer: some View {
+        HStack(alignment: .center, spacing: 12) {
             Image(systemName: "lock.fill")
                 .foregroundStyle(.secondary)
                 .imageScale(.small)
@@ -105,6 +126,12 @@ struct SetupView: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            // The window has no title bar to look for: closing it is right here.
+            // Runs keep syncing without the app open.
+            Button("Done") { NSApp.keyWindow?.performClose(nil) }
+                .keyboardShortcut(.cancelAction)
+                .controlSize(.large)
         }
         .padding(.horizontal, 28)
         .padding(.vertical, 14)

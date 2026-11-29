@@ -78,6 +78,11 @@ if grep -q -e '127\.0\.0\.1' -e 'localhost' "$APPEX/Contents/Resources/manifest.
   echo "error: the shipped manifest names a local origin" >&2
   exit 1
 fi
+# Every "Open SpireVault" in what ships goes to SpireVault itself, never a test address.
+[ "$(plutil -extract SVAppURL raw -o - "$APP/Contents/Info.plist")" = "https://app.spirevault.app/" ] \
+  || { echo "error: the app's Open SpireVault does not go to https://app.spirevault.app/" >&2; exit 1; }
+grep -q '^const APP_HOME = "https://app.spirevault.app/";$' "$APPEX/Contents/Resources/background.js" \
+  || { echo "error: the extension's Open SpireVault does not go to https://app.spirevault.app/" >&2; exit 1; }
 for bundle in "$APP" "$APPEX"; do
   if codesign -d --entitlements - "$bundle" 2>/dev/null | grep -q get-task-allow; then
     echo "error: $(basename "$bundle") carries the debugger entitlement; notarization would refuse it" >&2
@@ -93,7 +98,7 @@ for source in ../Extension/lib/*.js ../Extension/content.js; do
   cmp -s "$source" "$APPEX/Contents/Resources/$file" \
     || { echo "error: $file in the app differs from Extension/$file (or is missing)" >&2; exit 1; }
 done
-echo "ok: signed, hardened, no debugger entitlement, app.spirevault.app only, lib/ identical to the Chrome extension"
+echo "ok: signed, hardened, no debugger entitlement, app.spirevault.app only (pages and Open SpireVault), lib/ identical to the Chrome extension"
 
 if [ "$NOTARIZE" = "1" ]; then
   step "Notarize the app"

@@ -106,7 +106,12 @@ html:not([data-ui="next"]) .sset-head > .sset-chip {
 .sset-steps:has(.sset-folder) {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr);
 }
-.sset-step[data-state="todo"] { opacity: 0.55; }
+/* Steps still to come stay readable: in Safari the page can't see steps 2 and 3 done. */
+.sset-step[data-state="todo"] { opacity: 0.72; }
+/* Safari has four steps: a row of four when there is room, else two by two. */
+.sset-steps[data-count="4"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
 .sset-step[data-state="now"] {
   border-color: var(--sset-warn);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--sset-warn) 18%, transparent);
@@ -164,6 +169,15 @@ html[data-ui="next"] .sset-step-title {
   opacity: 0.85;
 }
 .sset-step .sset-btn { margin-top: 4px; }
+/* What to do when the expected button isn't there: quieter than the step itself. */
+.sset-step-hint {
+  margin: 0;
+  padding-left: 10px;
+  border-left: 2px solid var(--sset-line);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  opacity: 0.72;
+}
 
 /* The switch the player looks for on the browser's extension page, drawn
    small. While it is the step to do, it flips on and off once in a while. */
@@ -270,10 +284,132 @@ html[data-ui="next"] .sset-step-title {
   text-underline-offset: 3px;
 }
 
+/* ---- Every way in: each setup, its download, and its steps behind a disclosure ------ */
+.sset-ways {
+  display: grid;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1.5px dashed var(--sset-line);
+}
+.sset-ways-title {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+.sset-way-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sset-way {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--sset-line);
+  border-radius: 12px;
+  background: var(--sset-tile);
+}
+.sset-way[data-here="true"] {
+  border-color: color-mix(in srgb, var(--sset-ok) 55%, transparent);
+}
+.sset-way-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sset-way-names {
+  min-width: 0;
+}
+.sset-way-name {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+html[data-ui="next"] .sset-way-name {
+  font-family: var(--v-font-heading);
+  font-size: 1rem;
+  color: var(--v-text);
+}
+.sset-way-what {
+  margin: 2px 0 0;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  opacity: 0.78;
+}
+.sset-way-link {
+  flex: none;
+  white-space: nowrap;
+}
+.sset-way-here {
+  flex: none;
+  padding: 4px 10px;
+  border: 1.5px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  white-space: nowrap;
+  color: var(--sset-ok);
+}
+.sset-way-how > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-size: 0.8125rem;
+  font-weight: 800;
+  list-style: none;
+  border-radius: 6px;
+}
+.sset-way-how > summary::-webkit-details-marker { display: none; }
+.sset-way-how > summary::before {
+  content: "";
+  width: 0;
+  height: 0;
+  border-left: 5px solid currentColor;
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  transition: transform var(--sset-dur) ease;
+}
+.sset-way-how[open] > summary::before { transform: rotate(90deg); }
+.sset-way-how > summary:hover { text-decoration: underline; text-underline-offset: 3px; }
+.sset-way-how > summary:focus-visible {
+  outline: 2px solid var(--sset-checking);
+  outline-offset: 3px;
+}
+.sset-way-note {
+  margin: 0;
+  font-size: 0.8125rem;
+  opacity: 0.72;
+}
+.sset-way-steps {
+  margin: 8px 0 0;
+  padding-left: 1.25em;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+.sset-way-steps li + li { margin-top: 4px; }
+
 /* ---- Narrow: steps and facts stack, the chip goes under the title ------------------- */
+@container settings (max-width: 980px) {
+  .sset-steps[data-count="4"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 @container settings (max-width: 720px) {
   .sset-steps,
-  .sset-details {
+  .sset-steps[data-count="4"],
+  .sset-details,
+  .sset-way-list {
     grid-template-columns: minmax(0, 1fr);
   }
   .sset-head {
@@ -292,7 +428,9 @@ html[data-ui="next"] .sset-step-title {
 }
 @media (max-width: 720px) {
   .sset-steps,
-  .sset-details {
+  .sset-steps[data-count="4"],
+  .sset-details,
+  .sset-way-list {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -303,4 +441,5 @@ html[data-ui="next"] .sset-step-title {
   .sset-switch-toggle i {
     animation: none !important;
   }
+  .sset-way-how > summary::before { transition: none; }
 }

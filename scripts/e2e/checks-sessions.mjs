@@ -1,5 +1,5 @@
 // Checks that need their own browser session: every tab at 375 and the phone
-// bar (2b, 11), signed in (9c), the empty state (14), the Overview tour (16),
+// bar (2b, 11), signed in (9c, 9f slow sign-in check), Settings' Your runs card in Chrome and Safari (9g), the empty state (14), the Overview tour (16),
 // and the full history (6c and its import).
 
 import { readFileSync, mkdirSync } from "node:fs";
@@ -133,6 +133,69 @@ export async function sessionChecks(ctx) {
     expect(await sp.getAttribute(provider("anthropic"), "aria-checked") === "true", "Run Coach provider did not survive the reload");
   });
   await signed.context.close();
+
+  // 9f. A slow sign-in check is not an expired session (Safari on 127.0.0.1, 2026-11-29)
+  const slow = await session(browser, { signedIn: true, sessionDelayMs: 1500 });
+  await check("9f. signed in, the sign-in check answers slowly: no Session expired banner, still signed in, checked again", async ({ expect, use }) => {
+    use(slow.page);
+    // Boot gives up on the check after 0.5 s here; the page should ask again in the background.
+    const deadline = Date.now() + 12000;
+    while (slow.sessionCalls.length < 2 && Date.now() < deadline) await slow.page.waitForTimeout(100);
+    await settle(slow.page, 400);
+    expect(slow.sessionCalls.length >= 2, "the page never checked the session again after a slow answer");
+    expect(await slow.page.locator(".session-expired-notice").count() === 0, "the page said Session expired while the server was only slow");
+    expect(await slow.page.evaluate(() => document.documentElement.dataset.steam) === "in", "a slow sign-in check signed the player out");
+    expect(await slow.page.locator('a[href*="_dev-login"]').count() === 0, "a Dev sign-in link is on the page");
+  });
+  await slow.context.close();
+
+  // 9g. Settings' "Your runs" card, as Chrome and as Safari: this device's setup,
+  // then every way in with its link and its steps (2026-11-29: Safari showed
+  // only the Mac app, with nothing about Chrome or where to turn it on).
+  const SAFARI_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Safari/605.1.15";
+  const STORE_URL = "https://chromewebstore.google.com/detail/bddnnhbbkhjchdnnknfndjfmojabgnfh";
+  const MAC_APP_URL = "https://spirevault.app/safari";
+  for (const [label, userAgent] of [["Chrome", ""], ["Safari", SAFARI_UA]]) {
+    const device = await session(browser, userAgent ? { userAgent } : {});
+    await check(`9g. Settings in ${label}: its own setup steps, then every way in (Chrome, Safari, apps, phone) with links and steps`, async ({ expect, use }) => {
+      const dp = device.page;
+      use(dp);
+      await gotoTab(dp, "settings");
+      await dp.waitForSelector("#settings-sync .sset-ways", { timeout: 8000 });
+      const card = await dp.$eval("#settings-sync", (root) => ({
+        steps: [...root.querySelectorAll(".sset-step")].map((n) => ({ key: n.getAttribute("data-step"), text: n.textContent || "", link: n.querySelector("a")?.getAttribute("href") || "" })),
+        ways: [...root.querySelectorAll(".sset-way")].map((n) => ({
+          key: n.getAttribute("data-way"), here: n.getAttribute("data-here"),
+          link: n.querySelector("a.sset-way-link")?.getAttribute("href") || "",
+          steps: [...n.querySelectorAll(".sset-way-steps li")].map((li) => li.textContent || ""),
+        })),
+      }));
+      const way = (key) => card.ways.find((w) => w.key === key) || { here: "", link: "", steps: [] };
+      expect(card.ways.map((w) => w.key).join(",") === "chrome,safari,apps,phone", `ways listed: ${card.ways.map((w) => w.key).join(",")}`);
+      if (label === "Chrome") {
+        expect(card.steps[0]?.link === STORE_URL, "Chrome's first step does not link to the Chrome Web Store");
+        expect(way("chrome").here === "true", "Chrome's own way is not marked You're here");
+        expect(way("safari").link === MAC_APP_URL, "the Safari way has no Mac app download");
+        expect(way("safari").steps.some((t) => t.includes("Safari > Settings > Extensions")), "the Safari way does not say where to turn it on");
+      } else {
+        expect(card.steps.map((st) => st.key).join(",") === "install,enable,allow,done", `Safari steps: ${card.steps.map((st) => st.key).join(",")}`);
+        expect(card.steps[0]?.link === MAC_APP_URL, "Safari's first step does not link to the Mac app");
+        expect(card.steps[1]?.text.includes("Safari > Settings > Extensions"), "Safari's steps do not say where to turn it on");
+        expect(card.steps[2]?.text.includes("No button?") && card.steps[2]?.text.includes("127.0.0.1"), "Safari's no-button fallback is missing or does not name this address");
+        expect(way("safari").here === "true", "Safari's own way is not marked You're here");
+        expect(way("chrome").link === STORE_URL, "in Safari, the Chrome extension has no store link");
+        expect(way("chrome").steps.some((t) => t.includes("Allow access to file URLs")), "in Safari, the Chrome way does not show its switch step");
+      }
+      // The steps behind "How to set it up" open, and stay open when the card redraws.
+      const other = label === "Chrome" ? "safari" : "chrome";
+      await dp.click(`#settings-sync .sset-way-how[data-way="${other}"] > summary`);
+      await settle(dp, 300);
+      expect(await dp.isVisible(`#settings-sync .sset-way-how[data-way="${other}"] .sset-way-steps`), `${other}'s steps did not open`);
+      mkdirSync(OUT, { recursive: true });
+      await dp.locator("#settings-sync").screenshot({ path: join(OUT, `settings-your-runs-${label.toLowerCase()}.png`) });
+    });
+    await device.context.close();
+  }
 
   // 14. Empty state and sample data ------------------------------------------------
   await check("14. empty state: fresh profile shows sample data + import path; no runs shows the empty state", async ({ expect, use, note }) => {

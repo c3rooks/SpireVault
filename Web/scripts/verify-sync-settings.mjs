@@ -139,14 +139,21 @@ check("connected with the first release of the extension: no switch, it updates 
 
 const MAC_APP = "https://spirevault.app/safari";
 
-check("Safari, not set up: the Mac app first, and how to allow it if it's already there", () => {
-  const m = S.cardModel({ platform: "safari-mac", phase: "absent", storeUrl: MAC_APP });
-  assert.deepEqual(m.steps.map((s) => s.key), ["install", "allow", "done"]);
-  assert.deepEqual(states(m), ["now", "todo", "todo"]);
-  assert.deepEqual(m.steps[0].action, { kind: "link", label: "Get SpireVault Sync for Mac", href: MAC_APP });
-  assert.match(m.steps[0].text, /Already have it\? Click SpireVault Sync in Safari's toolbar/);
-  assert.match(m.steps[1].text, /Always Allow on This Website/);
-  assert.equal(m.steps[1].showSwitch, undefined, "no Chrome switch in Safari");
+check("Safari, not set up: get the app, turn it on in Safari's Extensions settings, allow it on this site", () => {
+  const m = S.cardModel({ platform: "safari-mac", phase: "absent", storeUrl: MAC_APP, host: "app.spirevault.app" });
+  assert.deepEqual(m.steps.map((s) => s.key), ["install", "enable", "allow", "done"]);
+  assert.deepEqual(states(m), ["now", "todo", "todo", "todo"]);
+  assert.deepEqual(m.steps[0].action, { kind: "link", label: "Download for Mac", href: MAC_APP });
+  assert.match(m.steps[0].text, /open it once\. Already have it\? Go on to step 2\./);
+  assert.match(m.steps[1].text, /Safari > Settings > Extensions and tick SpireVault Sync/, "where to turn it on, in Safari's words");
+  assert.match(m.steps[2].text, /Always Allow on This Website/);
+  assert.match(m.steps[2].hint, /^No button\? In Safari > Settings > Websites, choose SpireVault Sync on the left and set app\.spirevault\.app to Allow\.$/, "what to do when the toolbar button is hidden");
+  assert.ok(m.steps.every((s) => s.showSwitch === undefined), "no Chrome switch in Safari");
+});
+
+check("Safari on a test address: the fallback names that address", () => {
+  const m = S.cardModel({ platform: "safari-mac", phase: "absent", storeUrl: MAC_APP, host: "127.0.0.1:8850" });
+  assert.match(m.steps[2].hint, /set 127\.0\.0\.1:8850 to Allow/);
 });
 
 check("Safari with no download address yet: no dead button", () => {
@@ -156,14 +163,14 @@ check("Safari with no download address yet: no dead button", () => {
 check("Safari, the app can't read the folder: the app says what to fix", () => {
   const m = S.cardModel({ platform: "safari-mac", phase: "needs-switch" });
   assert.deepEqual([m.tone, m.chip], ["warn", "Needs a look"]);
-  assert.deepEqual(states(m), ["done", "now", "todo"]);
-  assert.deepEqual(m.steps[1].action, { kind: "open-switch", label: "Open SpireVault Sync" });
+  assert.deepEqual(states(m), ["done", "done", "now", "todo"]);
+  assert.deepEqual(m.steps[2].action, { kind: "open-switch", label: "Open SpireVault Sync" });
 });
 
 check("Safari, no saves yet: no folder to paste (it reads only the game's own folder)", () => {
   const m = S.cardModel({ platform: "safari-mac", phase: "no-folder", os: "mac" });
-  assert.equal(m.steps[2].folderForm, undefined);
-  assert.match(m.steps[2].text, /no Slay the Spire 2 saves on this Mac yet/);
+  assert.equal(m.steps[3].folderForm, undefined);
+  assert.match(m.steps[3].text, /no Slay the Spire 2 saves on this Mac yet/);
 });
 
 check("Safari, connected: the same facts as Chrome", () => {
@@ -171,6 +178,54 @@ check("Safari, connected: the same facts as Chrome", () => {
   assert.equal(m.view, "connected");
   assert.match(m.lead, /735 runs/);
   assert.equal(m.details[2].foot, "Comes with the next SpireVault Sync for Mac");
+});
+
+// ---- every way in, on every device ------------------------------------------------
+
+const LINKS = { chrome: STORE, safari: MAC_APP, apps: "https://spirevault.app/download" };
+const ALL_PLATFORMS = ["chromium", "safari-mac", "safari-old", "desktop-app", "ios", "android", "firefox", "other"];
+const ALL_PHASES = ["absent", "needs-switch", "reading", "connected", "unsupported"];
+
+check("every device, at every point of setup, lists every way in: Chrome, Safari, the apps, a phone", () => {
+  for (const platform of ALL_PLATFORMS) {
+    for (const phase of ALL_PHASES) {
+      const m = S.cardModel({ platform, phase, links: LINKS, host: "app.spirevault.app" });
+      assert.deepEqual(m.ways.map((w) => w.key), ["chrome", "safari", "apps", "phone"], `${platform}/${phase}`);
+      assert.ok(m.ways.every((w) => w.steps.length >= 2), `${platform}/${phase}: every way says how to set it up`);
+    }
+  }
+});
+
+check("the Chrome extension is offered with its store link and its switch, even in Safari", () => {
+  for (const platform of ["safari-mac", "firefox", "ios", "desktop-app"]) {
+    const chrome = S.cardModel({ platform, phase: "absent", links: LINKS }).ways[0];
+    assert.equal(chrome.isHere, false, platform);
+    assert.deepEqual(chrome.link, { label: "Add to Chrome", href: STORE }, platform);
+    assert.match(chrome.steps.join(" "), /Chrome Web Store/);
+    assert.match(chrome.steps.join(" "), /Allow access to file URLs/);
+  }
+});
+
+check("Safari's way says where to download, where to turn it on, and how to allow it", () => {
+  const safari = S.cardModel({ platform: "chromium", phase: "connected", links: LINKS, host: "app.spirevault.app" }).ways[1];
+  assert.deepEqual(safari.link, { label: "Download for Mac", href: MAC_APP });
+  assert.deepEqual(safari.steps, S.safariHow("app.spirevault.app"), "the same words as Safari's own steps");
+  assert.match(safari.steps[1], /Safari > Settings > Extensions/);
+});
+
+check("this device's own way is marked, and only that one", () => {
+  const here = (platform) => S.cardModel({ platform, phase: "absent", links: LINKS }).ways.filter((w) => w.isHere).map((w) => w.key);
+  assert.deepEqual(here("chromium"), ["chrome"]);
+  assert.deepEqual(here("safari-mac"), ["safari"]);
+  assert.deepEqual(here("safari-old"), ["safari"]);
+  assert.deepEqual(here("desktop-app"), ["apps"]);
+  assert.deepEqual(here("ios"), ["phone"]);
+  assert.deepEqual(here("firefox"), []);
+});
+
+check("no way offers a dead link: without an address there is no button", () => {
+  const ways = S.cardModel({ platform: "firefox", phase: "unsupported", links: {} }).ways;
+  assert.ok(ways.every((w) => w.link === null));
 });
 
 check("older Safari: says it needs 18.4, and offers Refresh", () => {

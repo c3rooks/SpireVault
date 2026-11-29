@@ -62,11 +62,13 @@ export function expectations(runs) {
   for (const run of newestFirst.slice().reverse()) { cur = run.json.win ? cur + 1 : 0; best = Math.max(best, cur); }
   const bestChar = Object.entries(byChar).filter(([, b]) => b.runs >= 3).sort((a, b) => b[1].wins / b[1].runs - a[1].wins / a[1].runs)[0];
   const mostPlayed = Object.entries(byChar).sort((a, b) => b[1].runs - a[1].runs)[0][0];
+  // Every hero with that many runs: the sample can hold a tie (48 Silent, 48 Regent on 2026-11-29).
+  const mostPlayedTied = Object.entries(byChar).filter(([, c]) => c.runs === byChar[mostPlayed].runs).map(([key]) => key);
   const peak = Math.max(...Object.keys(byAsc).map(Number));
   const tier = (lo, hi) => runs.filter((r) => { const a = r.json.ascension | 0; return a >= lo && a <= hi; }).length;
   return {
     total, wins, losses: total - wins, winratePct: ((wins / total) * 100).toFixed(1),
-    byChar, byAsc, peak, bestChar: bestChar ? bestChar[0] : null, mostPlayed,
+    byChar, byAsc, peak, bestChar: bestChar ? bestChar[0] : null, mostPlayed, mostPlayedTied,
     last10: { wins: last10.filter((r) => r.json.win).length, losses: last10.filter((r) => !r.json.win).length },
     lossStreak: newestFirst[0]?.json.win ? 0 : lossStreak, bestStreak: best,
     bestFloor: Math.max(...runs.map(floorsOf)),

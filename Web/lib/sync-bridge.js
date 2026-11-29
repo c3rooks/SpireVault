@@ -20,7 +20,7 @@ import {
   isSupportedBrowser, storeFor, statusLine, nextPullAt,
 } from "/lib/sync-bridge-core.js?v=2";
 import { createView } from "/lib/sync-bridge-view.js?v=4";
-import { platformFor, browserName, cardModel, render as renderSettingsCard } from "/lib/sync-settings.js?v=3";
+import { platformFor, browserName, cardModel, render as renderSettingsCard } from "/lib/sync-settings.js?v=4";
 
 export { mergeWithLoaded };
 
@@ -36,6 +36,8 @@ const STORE_URLS = Object.freeze({
   // landing site starts the download of the latest notarized .dmg (Site/_redirects).
   safari: "https://spirevault.app/safari",
 });
+/** The Mac and Windows apps' download section on the landing site (Site/_redirects). */
+const APPS_URL = "https://spirevault.app/download";
 
 const STYLESHEET = "/lib/sync-bridge.css?v=4";
 
@@ -522,6 +524,9 @@ export function renderSettings(root) {
     isSignedIn: Boolean(deps?.isSignedIn()),
     hasLive: state.features.includes("live"),
     isLiveOn: deps?.live?.isEnabled?.() !== false,
+    // Every way in, listed under this device's own setup on every device.
+    links: { chrome: STORE_URLS.chrome, safari: STORE_URLS.safari, apps: APPS_URL },
+    host: typeof location === "undefined" ? "app.spirevault.app" : location.host,
   });
   renderSettingsCard(root, model, {
     "open-switch": () => { void ask("open-settings", {}, PROBE_TIMEOUT_MS); },
