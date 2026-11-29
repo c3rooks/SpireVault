@@ -1110,14 +1110,14 @@
             <!-- exactly what goes wrong if you reference a webp that isn't uploaded     -->
             <!-- yet (Cloudflare caches the SPA-fallback HTML at that path for a year).  -->
             <!-- Add the <figure class="news-post-banner"> block back once art ships.    -->
-            <!-- ====== Post 017, Nov 27 2026: SpireVault Sync in the Chrome Web Store, the run you're on ====== -->
-            <!-- LATEST_NEWS_POST_ID in script.js: "post-017-2026-11-27-spirevault-sync".          -->
+            <!-- ====== Post 017, Nov 29 2026: SpireVault Sync for Chrome and Safari, the run you're on, game icons, iPhone coming ====== -->
+            <!-- LATEST_NEWS_POST_ID in script.js: "post-017-2026-11-29-spirevault-sync".          -->
             <!-- Ships in the one release: SpireVault Sync 0.2.0 live in the Chrome Web Store, the -->
             <!-- notarized Safari app on the GitHub release, the iPhone app working. Set the date  -->
             <!-- in the eyebrow and the id to the day it ships.                                    -->
             <!-- Banner is a real screenshot of the Climbing now strip with the act map open; its  -->
             <!-- three files ship in the same deploy as this markup (see the post-007 note below). -->
-            <article class="news-post" id="news-017" data-news-id="017" data-news-eyebrow="Update · November 27, 2026" data-news-tags="Update,Sync,Overview" aria-labelledby="news-017-title">
+            <article class="news-post" id="news-017" data-news-id="017" data-news-eyebrow="Update · November 29, 2026" data-news-tags="Update,Sync,Safari,iPhone" aria-labelledby="news-017-title">
               <figure class="news-post-banner">
                 <picture>
                   <source media="(max-width: 720px)" srcset="/assets/news/post-017-phone-720-v1.webp 1x, /assets/news/post-017-phone-1440-v1.webp 2x" />
@@ -1125,28 +1125,28 @@
                 </picture>
               </figure>
               <header class="news-post-head">
-                <span class="news-post-eyebrow">Update &middot; November 27, 2026</span>
+                <span class="news-post-eyebrow">Update &middot; November 29, 2026</span>
                 <h3 class="news-post-title" id="news-017-title">New runs show up by themselves, and so does the run you&rsquo;re on</h3>
                 <p class="news-post-byline">
                   Corey
                   <span class="news-post-byline-sep">&middot;</span>
-                  <span class="news-post-byline-meta">~4 min read</span>
+                  <span class="news-post-byline-meta">~5 min read</span>
                 </p>
               </header>
 
               <div class="news-post-body">
                 <p class="news-lede">
-                  Last time I said I&rsquo;d post here when the extension was in the Chrome Web Store. It is, and there&rsquo;s a Safari version too. SpireVault Sync reads your Slay the Spire&nbsp;2 save folder, so finished runs show up without an import, and the run you&rsquo;re on sits at the top of Overview while you play.
+                  Last time I said I&rsquo;d post here when the extension was in the Chrome Web Store. It is, and there&rsquo;s a Safari version too. SpireVault Sync reads your Slay the Spire&nbsp;2 save folder, so finished runs show up without an import, and the run you&rsquo;re on sits at the top of Overview while you play. Run pages use the game&rsquo;s own icons now, and SpireVault for iPhone is on its way.
                 </p>
 
                 <h4 class="news-post-section">Set it up once</h4>
                 <ul class="news-bullets">
-                  <li><strong>Chrome and Edge.</strong> Add <a href="https://chromewebstore.google.com/detail/bddnnhbbkhjchdnnknfndjfmojabgnfh" target="_blank" rel="noopener">SpireVault Sync from the Chrome Web Store</a> (Edge can add it from the same page), then turn on <strong>Allow access to file URLs</strong> in its details.</li>
+                  <li><strong>Chrome, Edge, Brave and Arc.</strong> Add <a href="https://chromewebstore.google.com/detail/bddnnhbbkhjchdnnknfndjfmojabgnfh" target="_blank" rel="noopener">SpireVault Sync from the Chrome Web Store</a> (Edge, Brave and Arc add it from the same page), then turn on <strong>Allow access to file URLs</strong> in its details.</li>
                   <li><strong>Safari on a Mac.</strong> Download the free <a href="https://spirevault.app/safari">SpireVault Sync app</a>, open it once and turn on SpireVault Sync in Safari&rsquo;s Settings, Extensions. Then click it in Safari&rsquo;s toolbar and choose <strong>Always Allow on This Website</strong>. It needs Safari 18.4 or later.</li>
                   <li><strong>Open SpireVault.</strong> Your runs load by themselves. From then on, a finished run shows up within about a minute, in every SpireVault tab you have open.</li>
                 </ul>
                 <p>
-                  <strong>Settings</strong> walks you through it. It took Beta&rsquo;s place in the sidebar and opens with <strong>Your runs</strong>: the steps for the browser you&rsquo;re in, each one ticking itself off as you go, and once it&rsquo;s on, when it last synced and how many runs it read. Run Coach lives in Settings now too.
+                  <strong>Settings</strong> walks you through it. It took Beta&rsquo;s place in the sidebar and opens with <strong>Your runs</strong>: the steps for the browser you&rsquo;re in, each one ticking itself off as you go, then every other way to get your runs in, from the Mac and Windows apps to your phone. Once it&rsquo;s on, it shows when it last synced and how many runs it read. Run Coach lives in Settings now too.
                 </p>
 
                 <h4 class="news-post-section">The run you&rsquo;re on</h4>
@@ -1169,6 +1169,19 @@
                 <h4 class="news-post-section">No spoilers, no changes</h4>
                 <p>
                   Your save holds more than the game shows you: the seed, the relics and fights still to come, and the maps of acts you haven&rsquo;t reached. The extension takes all of that out before SpireVault sees it. It only reads. It never changes a save file, and it sends nothing anywhere by itself. <a href="https://spirevault.app/sync-privacy" target="_blank" rel="noopener">The privacy page</a> lists exactly what it reads.
+                </p>
+
+                <h4 class="news-post-section">The game&rsquo;s own icons on your run path</h4>
+                <p>
+                  Run pages draw your path with the icons from the game&rsquo;s own Run History screen: every kind of room, each Ancient and each boss. Rest Sites used to show as a faded question mark and were missing from your room counts. They read as rests now, and older runs pick up the fix the next time SpireVault reads your folder. Phones signed in with Steam get the same icons.
+                </p>
+
+                <h4 class="news-post-section">SpireVault for iPhone is on its way</h4>
+                <p>
+                  SpireVault is coming to the iPhone as its own app. Sign in with Steam and your runs, stats and run pages are there, from the copy SpireVault keeps in your account. Co-op <strong>Play</strong> works from your phone too, and pings arrive as notifications with <strong>On my way</strong> and <strong>Pass</strong> right on them.
+                </p>
+                <p>
+                  I&rsquo;m sending it to Apple for review today, and I&rsquo;ll post here when it&rsquo;s in the App Store.
                 </p>
 
                 <h4 class="news-post-section">Other browsers</h4>
