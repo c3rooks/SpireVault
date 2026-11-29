@@ -107,13 +107,10 @@ Still to do, in order:
 3. **Privacy policy page:** written as `Site/app-privacy.html` and linked from
    Settings → About. App Store Connect wants its URL,
    `https://spirevault.app/app-privacy`, so deploy the site page before submitting.
-4. **App Store Connect:** new app "SpireVault", category Utilities or
-   Reference, age rating, privacy answers (Steam ID, persona and runs are kept
-   to show your stats and sync them; no tracking, no ads).
-5. **Review notes:** Steam sign-in reads the player's own Slay the Spire 2
-   data (guideline 4.8 exception); "Look around with sample climbs" lets the
-   reviewer see every stats page without an account; give them a Steam test
-   account for Co-op.
-6. **Screenshots** at 6.9" and 6.5" without the AI-drawn figures (Mega Crit and
-   the community dislike AI art): Runs, Run details, Cards, Ascensions.
-7. Archive in Xcode (Product → Archive), upload, TestFlight, submit.
+4. **App Store Connect:** every field, the privacy answers and the review
+   notes are in `APP-STORE.md`. Screenshots at 6.9" (the only size an
+   iPhone-only app needs), made from the Simulator with real climbs and no
+   AI-drawn figures: Runs, Run details, path and relics, Cards, Ascensions,
+   Co-op.
+5. Archive in Xcode (Product → Archive), upload from the Organizer, choose
+   manual release, submit.
