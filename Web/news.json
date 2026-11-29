@@ -1,12 +1,115 @@
 {
  "version": 1,
- "latest": "016",
+ "latest": "017",
  "posts": [
+  {
+   "id": "017",
+   "eyebrow": "Update · November 29, 2026",
+   "title": "New runs show up by themselves, and so does the run you’re on",
+   "readTime": "~5 min read",
+   "tags": [
+    "Update",
+    "Sync",
+    "Safari",
+    "iPhone"
+   ],
+   "banner": {
+    "src": "assets/news/post-017-phone-1440-v1.webp",
+    "width": 0,
+    "height": 0,
+    "alt": "The Climbing now strip on SpireVault's Overview with the act map open: Act 2, Hive, drawn in the game's own map marks, with the path walked in red up to the boss, Kaiser Crab, where The Fool's marker stands. On phones the picture also shows the strip's top line: The Fool at A3 on floor 32, 67 of 94 HP, 758 gold, 18:20 on the clock."
+   },
+   "blocks": [
+    {
+     "type": "lede",
+     "text": "Last time I said I’d post here when the extension was in the Chrome Web Store. It is, and there’s a Safari version too. SpireVault Sync reads your Slay the Spire 2 save folder, so finished runs show up without an import, and the run you’re on sits at the top of Overview while you play. Run pages use the game’s own icons now, and SpireVault for iPhone is on its way."
+    },
+    {
+     "type": "h",
+     "text": "Set it up once"
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "roadmap": false,
+     "items": [
+      "**Chrome, Edge, Brave and Arc.** Add [SpireVault Sync from the Chrome Web Store](https://chromewebstore.google.com/detail/bddnnhbbkhjchdnnknfndjfmojabgnfh) (Edge, Brave and Arc add it from the same page), then turn on **Allow access to file URLs** in its details.",
+      "**Safari on a Mac.** Download the free [SpireVault Sync app](https://spirevault.app/safari), open it once and turn on SpireVault Sync in Safari’s Settings, Extensions. Then click it in Safari’s toolbar and choose **Always Allow on This Website**. It needs Safari 18.4 or later.",
+      "**Open SpireVault.** Your runs load by themselves. From then on, a finished run shows up within about a minute, in every SpireVault tab you have open."
+     ]
+    },
+    {
+     "type": "p",
+     "text": "**Settings** walks you through it. It took Beta’s place in the sidebar and opens with **Your runs**: the steps for the browser you’re in, each one ticking itself off as you go, then every other way to get your runs in, from the Mac and Windows apps to your phone. Once it’s on, it shows when it last synced and how many runs it read. Run Coach lives in Settings now too."
+    },
+    {
+     "type": "h",
+     "text": "The run you’re on"
+    },
+    {
+     "type": "p",
+     "text": "While you climb, Overview opens with **Climbing now**: your climber, HP, gold, potions and the time on the run, a few seconds behind the game. The tab’s title shows your floor and HP, so you can keep an eye on it from another tab."
+    },
+    {
+     "type": "p",
+     "text": "**Show run** opens the act map, drawn with the game’s own map marks: the rooms you walked, where you are, where you can go next, and the act’s boss at the end. Your deck and relics sit beside it."
+    },
+    {
+     "type": "p",
+     "text": "**From your runs** sets this climb against your own history once you have a few runs with that climber: how often you reach the next act, your best win and fastest time, and who usually ends your runs in this act."
+    },
+    {
+     "type": "p",
+     "text": "In co-op, your party’s HP shows too, and SpireVault knows which climber is you."
+    },
+    {
+     "type": "p",
+     "text": "When the run ends, the strip turns into its recap: how it ended, what ended it, and where it ranks among your runs with that climber. **Open run** takes you to it."
+    },
+    {
+     "type": "h",
+     "text": "No spoilers, no changes"
+    },
+    {
+     "type": "p",
+     "text": "Your save holds more than the game shows you: the seed, the relics and fights still to come, and the maps of acts you haven’t reached. The extension takes all of that out before SpireVault sees it. It only reads. It never changes a save file, and it sends nothing anywhere by itself. [The privacy page](https://spirevault.app/sync-privacy) lists exactly what it reads."
+    },
+    {
+     "type": "h",
+     "text": "The game’s own icons on your run path"
+    },
+    {
+     "type": "p",
+     "text": "Run pages draw your path with the icons from the game’s own Run History screen: every kind of room, each Ancient and each boss. Rest Sites used to show as a faded question mark and were missing from your room counts. They read as rests now, and older runs pick up the fix the next time SpireVault reads your folder. Phones signed in with Steam get the same icons."
+    },
+    {
+     "type": "h",
+     "text": "SpireVault for iPhone is on its way"
+    },
+    {
+     "type": "p",
+     "text": "SpireVault is coming to the iPhone as its own app. Sign in with Steam and your runs, stats and run pages are there, from the copy SpireVault keeps in your account. Co-op **Play** works from your phone too, and pings arrive as notifications with **On my way** and **Pass** right on them."
+    },
+    {
+     "type": "p",
+     "text": "I’m sending it to Apple for review today, and I’ll post here when it’s in the App Store."
+    },
+    {
+     "type": "h",
+     "text": "Other browsers"
+    },
+    {
+     "type": "p",
+     "text": "Firefox and phones can’t run it, so nothing changes there. Press **Refresh** and pick your folder, or sign in with Steam and your runs come from your Steam copy."
+    }
+   ],
+   "links": []
+  },
   {
    "id": "016",
    "eyebrow": "Update · November 19, 2026",
-   "title": "Arrange your own Overview, filter your stats, and find runs by date",
-   "readTime": "~4 min read",
+   "title": "Arrange your own Overview, filter your stats, and find runs by date",
+   "readTime": "~4 min read",
    "tags": [
     "Update",
     "Overview",
@@ -26,7 +129,7 @@
     },
     {
      "type": "h",
-     "text": "Make the Overview yours"
+     "text": "Make the Overview yours"
     },
     {
      "type": "p",
@@ -41,7 +144,7 @@
      "ordered": false,
      "roadmap": false,
      "items": [
-      "**Climb calendar.** Every day you climbed this year, your streaks and your busiest day. Switch between solo and co-⁠op.",
+      "**Climb calendar.** Every day you climbed this year, your streaks and your busiest day. Switch between solo and co-op.",
       "**Solo vs co-op.** Your wins and losses climbing alone against climbing with a party.",
       "**The gauntlet.** How far your climbs get, act by act, and what ends them: elites, bosses, monsters or quitting.",
       "**Play clock.** The hours you climb and the hours you win, on a 24-hour dial.",
@@ -58,7 +161,7 @@
     },
     {
      "type": "h",
-     "text": "Win streaks and filters"
+     "text": "Win streaks and filters"
     },
     {
      "type": "p",
@@ -82,7 +185,7 @@
     },
     {
      "type": "h",
-     "text": "Find runs by date"
+     "text": "Find runs by date"
     },
     {
      "type": "p",
@@ -94,7 +197,7 @@
     },
     {
      "type": "h",
-     "text": "Co-⁠op pings on every device"
+     "text": "Co-op pings on every device"
     },
     {
      "type": "p",
@@ -114,7 +217,7 @@
     },
     {
      "type": "h",
-     "text": "Your Steam copy holds the whole run"
+     "text": "Your Steam copy holds the whole run"
     },
     {
      "type": "p",
@@ -126,7 +229,7 @@
     },
     {
      "type": "h",
-     "text": "Smaller things"
+     "text": "Smaller things"
     },
     {
      "type": "list",
@@ -142,7 +245,7 @@
     },
     {
      "type": "h",
-     "text": "What isn’t done yet"
+     "text": "What isn’t done yet"
     },
     {
      "type": "p",
@@ -175,8 +278,8 @@
   {
    "id": "015",
    "eyebrow": "Update · November 17, 2026",
-   "title": "Everyone gets the new look, your sign-in lasts, and co-⁠op is one button",
-   "readTime": "~5 min read",
+   "title": "Everyone gets the new look, your sign-in lasts, and co-op is one button",
+   "readTime": "~5 min read",
    "tags": [
     "Update",
     "New look",
@@ -196,7 +299,7 @@
     },
     {
      "type": "h",
-     "text": "Everyone gets the new look"
+     "text": "Everyone gets the new look"
     },
     {
      "type": "p",
@@ -212,11 +315,11 @@
     },
     {
      "type": "p",
-     "text": "**Themes and a crest.** Press `T` to cycle through eight themes, including Ember Vault, classic’s ember and gold on the new layout. A painted shield, the Spire Crest, replaces the old emblem in the app, in browser tabs and on co-⁠op pings."
+     "text": "**Themes and a crest.** Press `T` to cycle through eight themes, including Ember Vault, classic’s ember and gold on the new layout. A painted shield, the Spire Crest, replaces the old emblem in the app, in browser tabs and on co-op pings."
     },
     {
      "type": "h",
-     "text": "Your runs and your sign-⁠in stay put"
+     "text": "Your runs and your sign-in stay put"
     },
     {
      "type": "p",
@@ -240,7 +343,7 @@
     },
     {
      "type": "h",
-     "text": "Co-⁠op is one button"
+     "text": "Co-op is one button"
     },
     {
      "type": "p",
@@ -275,7 +378,7 @@
     },
     {
      "type": "h",
-     "text": "Smaller things"
+     "text": "Smaller things"
     },
     {
      "type": "list",
@@ -292,7 +395,7 @@
     },
     {
      "type": "h",
-     "text": "What isn’t done yet"
+     "text": "What isn’t done yet"
     },
     {
      "type": "p",
@@ -325,8 +428,8 @@
   {
    "id": "014",
    "eyebrow": "Game update · November 13, 2026",
-   "title": "The Fool, Blitz and Dread are tracked — and main just caught up to v0.111.0",
-   "readTime": "~3 min read",
+   "title": "The Fool, Blitz and Dread are tracked — and main just caught up to v0.111.0",
+   "readTime": "~3 min read",
    "tags": [
     "Game data",
     "v0.113.0",
@@ -341,7 +444,7 @@
     },
     {
      "type": "h",
-     "text": "If you play main (most of you)"
+     "text": "If you play main (most of you)"
     },
     {
      "type": "p",
@@ -349,7 +452,7 @@
     },
     {
      "type": "h",
-     "text": "If you’re on the beta (v0.113.0)"
+     "text": "If you’re on the beta (v0.113.0)"
     },
     {
      "type": "p",
@@ -365,7 +468,7 @@
     },
     {
      "type": "h",
-     "text": "The Fool’s cards, in short"
+     "text": "The Fool’s cards, in short"
     },
     {
      "type": "p",
@@ -401,7 +504,7 @@
     },
     {
      "type": "h",
-     "text": "What isn’t done yet"
+     "text": "What isn’t done yet"
     },
     {
      "type": "p",
@@ -426,8 +529,8 @@
   {
    "id": "012",
    "eyebrow": "Update · September 2, 2026",
-   "title": "Import once. Come back. Schedule a run.",
-   "readTime": "~2 min read",
+   "title": "Import once. Come back. Schedule a run.",
+   "readTime": "~2 min read",
    "tags": [
     "Update",
     "Retention",
@@ -448,15 +551,15 @@
     },
     {
      "type": "h",
-     "text": "Your runs stay put"
+     "text": "Your runs stay put"
     },
     {
      "type": "p",
-     "text": "On first visit, click **Find my STS2 saves** (or drag the `SlayTheSpire2` folder onto the page). We parse every `.run` file, pin them in durable browser storage, and — if you’re signed in with Steam — sync a cloud copy. Next time you open the app, your dashboard is already there. If the browser ever drops folder permission, you get a one-click **Resume**, not another full re-⁠pick."
+     "text": "On first visit, click **Find my STS2 saves** (or drag the `SlayTheSpire2` folder onto the page). We parse every `.run` file, pin them in durable browser storage, and — if you’re signed in with Steam — sync a cloud copy. Next time you open the app, your dashboard is already there. If the browser ever drops folder permission, you get a one-click **Resume**, not another full re-pick."
     },
     {
      "type": "h",
-     "text": "Honest numbers"
+     "text": "Honest numbers"
     },
     {
      "type": "p",
@@ -464,7 +567,7 @@
     },
     {
      "type": "h",
-     "text": "Schedule co-⁠op when the board is quiet"
+     "text": "Schedule co-op when the board is quiet"
     },
     {
      "type": "p",
@@ -493,8 +596,8 @@
   {
    "id": "011",
    "eyebrow": "Release · August 23, 2026",
-   "title": "The big one: schedule your co-op, trust every tooltip — and thank you",
-   "readTime": "~4 min read",
+   "title": "The big one: schedule your co-op, trust every tooltip — and thank you",
+   "readTime": "~4 min read",
    "tags": [
     "Release",
     "Co-op",
@@ -519,7 +622,7 @@
     },
     {
      "type": "h",
-     "text": "Where the game stands"
+     "text": "Where the game stands"
     },
     {
      "type": "p",
@@ -527,7 +630,7 @@
     },
     {
      "type": "h",
-     "text": "Schedule your co-op — nobody has to be online at the same time anymore"
+     "text": "Schedule your co-op — nobody has to be online at the same time anymore"
     },
     {
      "type": "p",
@@ -535,7 +638,7 @@
     },
     {
      "type": "h",
-     "text": "If the app shows you a game fact, it's the real one"
+     "text": "If the app shows you a game fact, it's the real one"
     },
     {
      "type": "p",
@@ -547,7 +650,7 @@
     },
     {
      "type": "h",
-     "text": "Faster for the people who come back (that's you)"
+     "text": "Faster for the people who come back (that's you)"
     },
     {
      "type": "p",
@@ -555,7 +658,7 @@
     },
     {
      "type": "h",
-     "text": "What's coming"
+     "text": "What's coming"
     },
     {
      "type": "p",
@@ -584,8 +687,8 @@
   {
    "id": "009",
    "eyebrow": "Update · July 23, 2026",
-   "title": "New banner art, saves you never re-import, and a beta-⁠patch data pass",
-   "readTime": "~3 min read",
+   "title": "New banner art, saves you never re-import, and a beta-patch data pass",
+   "readTime": "~3 min read",
    "tags": [
     "Update",
     "UI",
@@ -600,7 +703,7 @@
     },
     {
      "type": "h",
-     "text": "New scene art on every stats tab"
+     "text": "New scene art on every stats tab"
     },
     {
      "type": "p",
@@ -608,7 +711,7 @@
     },
     {
      "type": "h",
-     "text": "Import once. Actually once."
+     "text": "Import once. Actually once."
     },
     {
      "type": "p",
@@ -616,7 +719,7 @@
     },
     {
      "type": "h",
-     "text": "The beta-⁠patch data pass"
+     "text": "The beta-patch data pass"
     },
     {
      "type": "p",
@@ -645,8 +748,8 @@
   {
    "id": "008",
    "eyebrow": "Patch · June 19, 2026",
-   "title": "STS2 v0.107.1 “Major Update #2” is supported — Aeonglass hits the main branch",
-   "readTime": "~2 min read",
+   "title": "STS2 v0.107.1 “Major Update #2” is supported — Aeonglass hits the main branch",
+   "readTime": "~2 min read",
    "tags": [
     "Patch",
     "Game data",
@@ -660,7 +763,7 @@
     },
     {
      "type": "h",
-     "text": "What was already covered"
+     "text": "What was already covered"
     },
     {
      "type": "feature",
@@ -670,12 +773,12 @@
     },
     {
      "type": "h",
-     "text": "What we fixed for this patch"
+     "text": "What we fixed for this patch"
     },
     {
      "type": "feature",
      "title": "Silken Tress picked up a downside — our tooltip now says so",
-     "text": "Between the May beta and this main-branch patch, Mega Crit swapped downsides between two Neow relics: **Neow's Scroll Boxes** lost its \"lose all gold\" clause (that's the buff in the official notes), and **Silken Tress** picked it up instead. Our Silken Tress tooltip was still showing the old, downside-free May text. It now reads \"Enchant all cards in the first card reward with Glam. Upon pickup, lose all gold.\" — matching what v0.107.1 actually shows you in-⁠game.",
+     "text": "Between the May beta and this main-branch patch, Mega Crit swapped downsides between two Neow relics: **Neow's Scroll Boxes** lost its \"lose all gold\" clause (that's the buff in the official notes), and **Silken Tress** picked it up instead. Our Silken Tress tooltip was still showing the old, downside-free May text. It now reads \"Enchant all cards in the first card reward with Glam. Upon pickup, lose all gold.\" — matching what v0.107.1 actually shows you in-game.",
      "replaced": false
     },
     {
@@ -686,7 +789,7 @@
     },
     {
      "type": "h",
-     "text": "What's still on the list"
+     "text": "What's still on the list"
     },
     {
      "type": "p",
@@ -711,8 +814,8 @@
   {
    "id": "007",
    "eyebrow": "Update · May 26, 2026",
-   "title": "The Co-op Lobby is the default now — and it does eight things Discord can’t",
-   "readTime": "~8 min read",
+   "title": "The Co-op Lobby is the default now — and it does eight things Discord can’t",
+   "readTime": "~8 min read",
    "tags": [
     "Update",
     "Co-op",
@@ -734,19 +837,19 @@
     },
     {
      "type": "lede",
-     "text": "Open the Co-op tab today and you’ll land on the new lobby surface instead of the live roster. Same Steam OpenID sign-in, same friend-gated invite at the end — the middle is what changed. The big bet: a co-op tool earns its real estate by doing things the Slay the Spire 2 Discord *can’t* do, not by being a prettier version of the same thing. Eight of those landed today, in two back-to-back releases (v0.10.0 and v0.11.0). The biggest of them — **verified co-op reputation** — is the first SpireVault feature that’s strictly impossible without the save data we already have, and it’s the start of the lock-⁠in."
+     "text": "Open the Co-op tab today and you’ll land on the new lobby surface instead of the live roster. Same Steam OpenID sign-in, same friend-gated invite at the end — the middle is what changed. The big bet: a co-op tool earns its real estate by doing things the Slay the Spire 2 Discord *can’t* do, not by being a prettier version of the same thing. Eight of those landed today, in two back-to-back releases (v0.10.0 and v0.11.0). The biggest of them — **verified co-op reputation** — is the first SpireVault feature that’s strictly impossible without the save data we already have, and it’s the start of the lock-in."
     },
     {
      "type": "h",
-     "text": "What you’ll see when you open it"
+     "text": "What you’ll see when you open it"
     },
     {
      "type": "p",
-     "text": "Hero card with two large buttons in the same row above the fold: **Quick Play** (auto-match into the best open room) and **Host a Room** (3-step modal — goal & timing, party shape, review). Below it, four stat tiles: online now, hosting rooms, looking for group, and a new **starting soon** tile that lights up green when somebody’s countdown is ≤30 minutes out. Below the stats, your **Campfire Log** ribbon — rank, parties, hearts, friends, and an XP bar showing how close you are to the next rank. Tap it for the full personal-history sheet (friends roster, run timeline, send-a-heart). Below the log, the **Live Parties** list, sorted soonest-⁠first."
+     "text": "Hero card with two large buttons in the same row above the fold: **Quick Play** (auto-match into the best open room) and **Host a Room** (3-step modal — goal & timing, party shape, review). Below it, four stat tiles: online now, hosting rooms, looking for group, and a new **starting soon** tile that lights up green when somebody’s countdown is ≤30 minutes out. Below the stats, your **Campfire Log** ribbon — rank, parties, hearts, friends, and an XP bar showing how close you are to the next rank. Tap it for the full personal-history sheet (friends roster, run timeline, send-a-heart). Below the log, the **Live Parties** list, sorted soonest-first."
     },
     {
      "type": "h",
-     "text": "The eight Discord-⁠impossible features"
+     "text": "The eight Discord-impossible features"
     },
     {
      "type": "feature",
@@ -798,7 +901,7 @@
     },
     {
      "type": "h",
-     "text": "Smaller things, all of them mattering"
+     "text": "Smaller things, all of them mattering"
     },
     {
      "type": "list",
@@ -809,14 +912,14 @@
       "**One Alerts gear** instead of two floating toggles. Sound chime + Browser notification now live in a single popover anchored to a ⚙️ gear next to Quiet match. Green dot lights up when either is active so the closed state still tells you what you’ve enabled.",
       "**Live Parties auto-sort by urgency.** Rooms starting in ≤15 min sort first; then 15–60 min; then everything else. Inside a tier, it’s your fit score and recency. So if you want to play *right now*, the imminent rooms are the first thing you see.",
       "**Pagination.** List caps at 25 rows with a “Show 25 more” footer. The 1-second runtime tick uses an `IntersectionObserver` so we only update countdown badges on rows you can actually see — even at 200 visible rooms the page stays cool.",
-      "**Reconnecting banner.** If `/coop/state` fails twice in a row, you see a yellow “Reconnecting…” banner. After five fails it goes red with “Can’t reach the server. Your stats may be stale.” A “Retry now” button forces a refresh. No more silently-⁠stale UI.",
+      "**Reconnecting banner.** If `/coop/state` fails twice in a row, you see a yellow “Reconnecting…” banner. After five fails it goes red with “Can’t reach the server. Your stats may be stale.” A “Retry now” button forces a refresh. No more silently-stale UI.",
       "**Steam launch fallback.** Click “Launch Steam” at GO time without Steam installed and ~800ms later a “Don’t have Steam? Open the store →” link appears under the CTA. Same pattern Discord and Slack use for their deep links.",
       "**Reduced motion respected.** If your OS has `prefers-reduced-motion: reduce` set, the tab-title flash, the GO pulse, and the “starting soon” tile’s pulse all turn off. Information is still there in color and text."
      ]
     },
     {
      "type": "h",
-     "text": "Server-side kill switch — in case something’s on fire"
+     "text": "Server-side kill switch — in case something’s on fire"
     },
     {
      "type": "p",
@@ -838,7 +941,7 @@
     },
     {
      "type": "h",
-     "text": "What I’m not claiming"
+     "text": "What I’m not claiming"
     },
     {
      "type": "p",
@@ -850,7 +953,7 @@
     },
     {
      "type": "h",
-     "text": "Try it"
+     "text": "Try it"
     },
     {
      "type": "list",
@@ -886,8 +989,8 @@
   {
    "id": "006",
    "eyebrow": "Update · May 10, 2026",
-   "title": "The desktop app is now the cloud — backgrounds, characters, animations, all of it",
-   "readTime": "~3 min read",
+   "title": "The desktop app is now the cloud — backgrounds, characters, animations, all of it",
+   "readTime": "~3 min read",
    "tags": [
     "Update",
     "Desktop",
@@ -901,7 +1004,7 @@
     },
     {
      "type": "h",
-     "text": "What changed"
+     "text": "What changed"
     },
     {
      "type": "feature",
@@ -935,7 +1038,7 @@
     },
     {
      "type": "h",
-     "text": "Why webview for the data tabs"
+     "text": "Why webview for the data tabs"
     },
     {
      "type": "p",
@@ -943,7 +1046,7 @@
     },
     {
      "type": "h",
-     "text": "Streamers, no behavior change"
+     "text": "Streamers, no behavior change"
     },
     {
      "type": "p",
@@ -951,7 +1054,7 @@
     },
     {
      "type": "h",
-     "text": "What's next"
+     "text": "What's next"
     },
     {
      "type": "list",
@@ -987,8 +1090,8 @@
   {
    "id": "003",
    "eyebrow": "Patch · May 9, 2026",
-   "title": "STS2 v0.105.0 (Bestiary, Aeonglass) is supported",
-   "readTime": "~2 min read",
+   "title": "STS2 v0.105.0 (Bestiary, Aeonglass) is supported",
+   "readTime": "~2 min read",
    "tags": [
     "Patch",
     "Game data"
@@ -1006,7 +1109,7 @@
     },
     {
      "type": "h",
-     "text": "What we added"
+     "text": "What we added"
     },
     {
      "type": "feature",
@@ -1023,12 +1126,12 @@
     {
      "type": "feature",
      "title": "Aeonglass replaces Doormaker",
-     "text": "The new Act 3 boss is in the boss label table — when a run shows \"Killed by\" it'll read **Aeonglass** rather than a raw slug. Doormaker stays in the label table too so older runs in your history don't suddenly mis-⁠render.",
+     "text": "The new Act 3 boss is in the boss label table — when a run shows \"Killed by\" it'll read **Aeonglass** rather than a raw slug. Doormaker stays in the label table too so older runs in your history don't suddenly mis-render.",
      "replaced": false
     },
     {
      "type": "h",
-     "text": "What this means for unknown future relics"
+     "text": "What this means for unknown future relics"
     },
     {
      "type": "p",
@@ -1053,8 +1156,8 @@
   {
    "id": "002",
    "eyebrow": "Update · May 9, 2026",
-   "title": "Run Compare, Auto-refresh status — and what we're testing next",
-   "readTime": "~5 min read",
+   "title": "Run Compare, Auto-refresh status — and what we're testing next",
+   "readTime": "~5 min read",
    "tags": [
     "Update",
     "New feature",
@@ -1073,7 +1176,7 @@
     },
     {
      "type": "h",
-     "text": "What's new — live on prod"
+     "text": "What's new — live on prod"
     },
     {
      "type": "feature",
@@ -1102,12 +1205,12 @@
     {
      "type": "feature",
      "title": "Smaller polish that adds up",
-     "text": "**Daily-run badges** with the actual date, instead of mis-rendering daily runs as \"Ascension 2\". **Settings tab** centralizes import / export / clear / disconnect / sign-out so the toolbar isn't a mile long. **Keyboard shortcuts**: `1`–`9` for tabs, `/` focuses search, `?` opens a help overlay, `c` toggles Compare on Recent Runs. **Win-rate sparkline** on the Overview tab — rolling trend across your last 20 runs. **Deep links**: copy a direct link to any run or any community highlight. Paste into Discord, the same modal opens for whoever clicks it. **Milestone toasts** for first victory, win streaks, run-count tiers, and per-⁠character clears. **Reactions** on community highlights live in a clean popover instead of bare emojis everywhere. **Comments with the commenter's Steam profile**, not just an anonymous text blob.",
+     "text": "**Daily-run badges** with the actual date, instead of mis-rendering daily runs as \"Ascension 2\". **Settings tab** centralizes import / export / clear / disconnect / sign-out so the toolbar isn't a mile long. **Keyboard shortcuts**: `1`–`9` for tabs, `/` focuses search, `?` opens a help overlay, `c` toggles Compare on Recent Runs. **Win-rate sparkline** on the Overview tab — rolling trend across your last 20 runs. **Deep links**: copy a direct link to any run or any community highlight. Paste into Discord, the same modal opens for whoever clicks it. **Milestone toasts** for first victory, win streaks, run-count tiers, and per-character clears. **Reactions** on community highlights live in a clean popover instead of bare emojis everywhere. **Comments with the commenter's Steam profile**, not just an anonymous text blob.",
      "replaced": false
     },
     {
      "type": "h",
-     "text": "In dev right now"
+     "text": "In dev right now"
     },
     {
      "type": "p",
@@ -1125,7 +1228,7 @@
     },
     {
      "type": "h",
-     "text": "Roadmap — honest order of operations"
+     "text": "Roadmap — honest order of operations"
     },
     {
      "type": "list",
@@ -1140,7 +1243,7 @@
     },
     {
      "type": "h",
-     "text": "Reaching out to the Slay the Spire community"
+     "text": "Reaching out to the Slay the Spire community"
     },
     {
      "type": "p",
@@ -1166,7 +1269,7 @@
     },
     {
      "type": "h",
-     "text": "A small ask, same as last time"
+     "text": "A small ask, same as last time"
     },
     {
      "type": "p",
@@ -1191,8 +1294,8 @@
   {
    "id": "001",
    "eyebrow": "Update · May 5, 2026",
-   "title": "Bug fixes & updates — thank you for using SpireVault",
-   "readTime": "~4 min read",
+   "title": "Bug fixes & updates — thank you for using SpireVault",
+   "readTime": "~4 min read",
    "tags": [
     "Update",
     "Bug fixes",
@@ -1215,7 +1318,7 @@
     },
     {
      "type": "h",
-     "text": "What's new"
+     "text": "What's new"
     },
     {
      "type": "feature",
@@ -1226,7 +1329,7 @@
     {
      "type": "feature",
      "title": "The cache & reload mess is finally fixed",
-     "text": "For a while, every time I shipped a new version, half of you would have to open the app in private mode to see the change. That was bad. The root cause was three layers of cache fighting each other: Cloudflare's edge, your browser's disk cache, and Safari's in-tab memory cache, which ignores cache headers entirely while a tab is alive.\n\nThere's now a small banner at the top of the app that appears when a newer version is out: *\"A newer version of SpireVault is available — Reload now.\"* Click it whenever you're ready. Your sign-in and stats stick. No more force-reload mid-⁠typing.",
+     "text": "For a while, every time I shipped a new version, half of you would have to open the app in private mode to see the change. That was bad. The root cause was three layers of cache fighting each other: Cloudflare's edge, your browser's disk cache, and Safari's in-tab memory cache, which ignores cache headers entirely while a tab is alive.\n\nThere's now a small banner at the top of the app that appears when a newer version is out: *\"A newer version of SpireVault is available — Reload now.\"* Click it whenever you're ready. Your sign-in and stats stick. No more force-reload mid-typing.",
      "replaced": false
     },
     {
@@ -1255,7 +1358,7 @@
     },
     {
      "type": "h",
-     "text": "What I'm working on next"
+     "text": "What I'm working on next"
     },
     {
      "type": "p",
@@ -1274,7 +1377,7 @@
     },
     {
      "type": "h",
-     "text": "A small ask"
+     "text": "A small ask"
     },
     {
      "type": "p",
