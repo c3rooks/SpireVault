@@ -64,8 +64,8 @@
     "sha256": "e4c7f5a9dbd9b2463ef67d57cd9551e423b64451dab3117fe6587cad2b2ac825"
   },
   "/lib/live-run.js": {
-    "v": "3",
-    "sha256": "f619a3da814d26252bf53448c92bb5dfe78d6eb16ccff4dd10a7f913d240cfd7"
+    "v": "4",
+    "sha256": "11af998f146c81725f7fa9ca0ac6b03d14fc7ca99290fa54257c962304cdf9d9"
   },
   "/lib/native-app.js": {
     "v": "1",
@@ -296,8 +296,8 @@
     "sha256": "1f019e18a550964764d321df1b3df1cb52eb8954eb353c08fe096dcb4a37d177"
   },
   "/script.js": {
-    "v": "272",
-    "sha256": "360030bff026d4b0b3bf009b63daf01515b91abd7c36681042de80a39720f03e"
+    "v": "273",
+    "sha256": "1f6f1de5e2a88271c19113350554cee29726a435b2054c1f252f9cea018d4087"
   },
   "/styles.css": {
     "v": "169",
