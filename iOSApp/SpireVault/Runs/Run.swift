@@ -27,6 +27,10 @@ struct Run: Identifiable, Hashable, Sendable {
     let partySize: Int
     let party: [String?]
     let cardPicks: [CardPick]
+    /// The rooms the path's letters can't tell, by floor: an Ancient ("neow"),
+    /// a boss ("kaiser_crab_boss") or what a "?" room held ("unknown_monster").
+    /// Wire field `rooms`, `floor:key` pairs joined by ";" (cloud-run-wire.js `roomsToWire`).
+    var roomKeys: [Int: String] = [:]
 
     var isCoop: Bool { partySize > 1 }
     /// Daily climbs and Custom Runs stay out of win streaks (the site's rule,
@@ -49,13 +53,147 @@ extension Run {
             playTimeSeconds: playTimeSeconds, endedAt: endedAt.addingTimeInterval(seconds),
             startedAt: startedAt?.addingTimeInterval(seconds), seed: seed, killedBy: killedBy, relics: relics,
             deckAtEnd: deckAtEnd, gameMode: gameMode, wasAbandoned: wasAbandoned, isCustom: isCustom,
-            modifiers: modifiers, path: path, partySize: partySize, party: party, cardPicks: cardPicks)
+            modifiers: modifiers, path: path, partySize: partySize, party: party, cardPicks: cardPicks, roomKeys: roomKeys)
     }
 }
 
 /// A room on the map, one letter per room on the wire.
 enum Room: String, Sendable, Hashable {
     case combat = "c", elite = "e", shop = "s", rest = "r", event = "v", chest = "t", boss = "b", unknown = "u"
+}
+
+/// One room of a run's path: its floor, its type and, when the save named it,
+/// the game's own key for it (see `Run.roomKeys`).
+struct PathNode: Hashable, Sendable {
+    let floor: Int
+    let room: Room
+    let key: String?
+    var art: RoomArt { RoomArt.of(room, key: key) }
+}
+
+extension Run {
+    /// The path act by act, floors counted from 1 across the acts, each room
+    /// with its key from `roomKeys` when the key fits that room.
+    var acts: [[PathNode]] {
+        var floor = 0
+        return path.map { act in
+            act.map { room in
+                floor += 1
+                let key = roomKeys[floor].flatMap { RoomArt.fits(room, $0) ? $0 : nil }
+                return PathNode(floor: floor, room: room, key: key)
+            }
+        }
+    }
+}
+
+/// The game's own Run History room icons, chosen the way the website chooses
+/// them (`Web/lib/run-history-icons.js`, written by
+/// `scripts/build-run-history-icons.mjs`). The icons load from the site's
+/// `assets/sts2/run-history-v1/`. Keep these tables in step with that file;
+/// `RoomArtTests` reads it and fails when they drift apart.
+struct RoomArt: Hashable, Sendable {
+    /// Icon file name without ".webp": "monster", "rest_site", "kaiser_crab_boss", "neow".
+    let key: String
+    /// "Enemy", "Boss: Kaiser Crab", "Ancient: Neow", "Unknown: Enemy".
+    let label: String
+    /// What the room counts as in an act's summary: combat, elite, shop, rest,
+    /// event, chest, ancient, boss or unknown.
+    let kind: String
+
+    var url: URL { AppConfig.assetOrigin.appendingPathComponent("assets/sts2/run-history-v1/\(key).webp") }
+
+    static let icons: Set<String> = ["aeonglass_boss", "ancient", "boss", "ceremonial_beast_boss", "darv", "doormaker_boss", "elite", "event", "kaiser_crab_boss", "knowledge_demon_boss", "lagavulin_matriarch_boss", "monster", "neow", "nonupeipe", "orobas", "pael", "queen_boss", "rest_site", "shop", "soul_fysh_boss", "tanx", "test_subject_boss", "tezcatara", "the_insatiable_boss", "the_kin_boss", "treasure", "unknown_elite", "unknown_monster", "unknown_shop", "unknown_treasure", "vakuu", "vantom_boss", "waterfall_giant_boss"]
+    static let roomNames: [String: String] = ["monster": "Enemy", "elite": "Elite", "shop": "Merchant", "rest_site": "Rest", "treasure": "Treasure", "event": "Unknown", "ancient": "Ancient", "boss": "Boss"]
+    static let ancients: [String: String] = ["darv": "Darv", "neow": "Neow", "nonupeipe": "Nonupeipe", "orobas": "Orobas", "pael": "Pael", "tanx": "Tanx", "tezcatara": "Tezcatara", "the_architect": "The Architect", "vakuu": "Vakuu"]
+    static let bosses: [String: String] = ["aeonglass_boss": "Aeonglass", "ceremonial_beast_boss": "Ceremonial Beast", "kaiser_crab_boss": "Kaiser Crab", "knowledge_demon_boss": "Knowledge Demon", "lagavulin_matriarch_boss": "Lagavulin Matriarch", "queen_boss": "Queen", "soul_fysh_boss": "Soul Fysh", "test_subject_boss": "Test Subject", "the_insatiable_boss": "The Insatiable", "the_kin_boss": "The Kin", "vantom_boss": "Vantom", "waterfall_giant_boss": "Waterfall Giant", "doormaker_boss": "Doormaker"]
+
+    /// A room's type as the site names it.
+    static func typeName(_ room: Room) -> String {
+        switch room {
+        case .combat: return "combat"
+        case .elite: return "elite"
+        case .shop: return "shop"
+        case .rest: return "rest"
+        case .event: return "event"
+        case .chest: return "chest"
+        case .boss: return "boss"
+        case .unknown: return "unknown"
+        }
+    }
+
+    /// The key a room's type already implies (cloud-run-wire.js IMPLIED_ROOM).
+    private static func implied(_ room: Room) -> String? {
+        switch room {
+        case .combat: return "monster"
+        case .elite: return "elite"
+        case .shop: return "shop"
+        case .rest: return "rest_site"
+        case .event: return "event"
+        case .chest: return "treasure"
+        case .boss: return "boss"
+        case .unknown: return nil
+        }
+    }
+
+    /// The icon for a room the save did not name.
+    private static func typeIcon(_ room: Room) -> String { implied(room) ?? "event" }
+
+    /// A "?" room's icon and the room it turned out to be.
+    private static let unknownHeld = ["unknown_monster": "monster", "unknown_elite": "elite", "unknown_shop": "shop", "unknown_treasure": "treasure"]
+
+    /// Lower-case letters, digits and "_", 1 to 48 of them.
+    static func isKey(_ text: String) -> Bool {
+        (1...48).contains(text.count) && text.unicodeScalars.allSatisfy { ("a"..."z").contains($0) || ("0"..."9").contains($0) || $0 == "_" }
+    }
+
+    /// Whether a key can belong to a room of this type, so a key read against
+    /// the wrong room never lands on it (cloud-run-wire.js `roomFits`).
+    static func fits(_ room: Room, _ key: String) -> Bool {
+        guard isKey(key) else { return false }
+        if room == .boss { return key == "boss" || key.hasSuffix("_boss") }
+        if key.hasPrefix("unknown_") { return implied(room) == String(key.dropFirst("unknown_".count)) }
+        if room == .event { return !key.hasSuffix("_boss") }
+        return implied(room) == key
+    }
+
+    /// `floor:key;floor:key` -> floor to key. Bad pairs are skipped.
+    static func parseRooms(_ text: String?) -> [Int: String] {
+        guard let text, !text.isEmpty, text.count <= 2000 else { return [:] }
+        var rooms: [Int: String] = [:]
+        for pair in text.split(separator: ";") {
+            let parts = pair.split(separator: ":", maxSplits: 1).map(String.init)
+            guard parts.count == 2, (1...3).contains(parts[0].count), let floor = Int(parts[0]), floor >= 1, isKey(parts[1]) else { continue }
+            rooms[floor] = parts[1]
+        }
+        return rooms
+    }
+
+    private static func titleCase(_ id: String) -> String {
+        id.split(separator: "_").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
+    }
+
+    /// The icon, name and kind for one room (run-history-icons.js `roomArt`).
+    static func of(_ room: Room, key: String?) -> RoomArt {
+        let type = typeName(room)
+        let k = key.flatMap { isKey($0) ? $0 : nil } ?? ""
+        let names = roomNames
+        if room == .boss {
+            let name = !k.isEmpty && k != "boss" ? bosses[k] ?? titleCase(k.hasSuffix("_boss") ? String(k.dropLast("_boss".count)) : k) : ""
+            return RoomArt(key: icons.contains(k) ? k : "boss", label: name.isEmpty ? names["boss"]! : "\(names["boss"]!): \(name)", kind: "boss")
+        }
+        if let held = unknownHeld[k], icons.contains(k) {
+            return RoomArt(key: k, label: "\(names["event"]!): \(names[held]!)", kind: type)
+        }
+        if let name = names[k], icons.contains(k) {
+            return RoomArt(key: k, label: name, kind: k == "ancient" ? "ancient" : type)
+        }
+        if !k.isEmpty && room == .event {
+            let name = ancients[k] ?? titleCase(k)
+            return RoomArt(key: icons.contains(k) ? k : "ancient", label: "\(names["ancient"]!): \(name)", kind: "ancient")
+        }
+        let icon = typeIcon(room)
+        return RoomArt(key: icon, label: names[icon] ?? "Unknown", kind: type)
+    }
 }
 
 /// One card reward screen: what was taken (nil = skipped) and what was passed over.
@@ -70,7 +208,7 @@ struct CardPick: Hashable, Sendable {
 extension Run: Decodable {
     private enum Key: String, CodingKey {
         case id, character, ascension, floorReached, won, playTimeSeconds, endedAt, startedAt, seed, killedBy
-        case relics, deckAtEnd, picks, gameMode, wasAbandoned, isCustom, modifiers, path, partySize, party
+        case relics, deckAtEnd, picks, gameMode, wasAbandoned, isCustom, modifiers, path, partySize, party, rooms
     }
 
     init(from decoder: Decoder) throws {
@@ -96,6 +234,7 @@ extension Run: Decodable {
         partySize = max(1, min(8, size))
         party = (try? c.decode([String?].self, forKey: .party)) ?? []
         cardPicks = CardPick.parse(try? c.decode(String.self, forKey: .picks))
+        roomKeys = RoomArt.parseRooms(try? c.decode(String.self, forKey: .rooms))
     }
 }
 
