@@ -33,6 +33,13 @@ let live = null;
 let recap = null;
 let baseTitle = "";
 let isOpen = false;
+/** What the host last got, so an unchanged strip is left alone. */
+let lastHtml = "";
+/** @type {Element | null} */
+let lastHost = null;
+/** The floor the open map last centred on. */
+let lastYouAt = "";
+let mapJustOpened = false;
 
 function storageGet(k) { try { return sessionStorage.getItem(k); } catch { return null; } }
 function storageSet(k, v) { try { sessionStorage.setItem(k, v); } catch { /* private mode */ } }
@@ -150,6 +157,44 @@ export function setEnabled(isOn) {
   if (!isOn) clear();
 }
 
+/**
+ * Makes `from`'s children match `to`'s, touching only what differs. Rebuilding
+ * the strip with innerHTML on every save and every 5 s tick re-created its
+ * pictures and the map, so the strip flashed and the open map jumped back to
+ * "you are here" while the player was looking at it.
+ * @param {Node} from @param {Node} to
+ */
+function morphChildren(from, to) {
+  const have = [...from.childNodes];
+  const want = [...to.childNodes];
+  want.forEach((node, i) => {
+    const old = have[i];
+    if (!old) { from.appendChild(node.cloneNode(true)); return; }
+    if (old.nodeType !== node.nodeType || old.nodeName !== node.nodeName) { from.replaceChild(node.cloneNode(true), old); return; }
+    if (node.nodeType !== Node.ELEMENT_NODE) {
+      if (old.nodeValue !== node.nodeValue) old.nodeValue = node.nodeValue;
+      return;
+    }
+    const el = /** @type {Element} */ (old);
+    const next = /** @type {Element} */ (node);
+    for (const { name } of [...el.attributes]) if (!next.hasAttribute(name)) el.removeAttribute(name);
+    for (const { name, value } of [...next.attributes]) if (el.getAttribute(name) !== value) el.setAttribute(name, value);
+    morphChildren(el, next);
+  });
+  for (let i = have.length - 1; i >= want.length; i--) from.removeChild(have[i]);
+}
+
+/** The strip's markup into the host, changing only what changed. */
+function morph(host, html) {
+  if (html === lastHtml && host === lastHost) return false;
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  morphChildren(host, template.content);
+  lastHtml = html;
+  lastHost = host;
+  return true;
+}
+
 /** Fills the host on Overview, if it is on the page. */
 export function paint() {
   if (!deps) return;
@@ -160,8 +205,14 @@ export function paint() {
   let html = "";
   if (live) html = stripHtml(liveModel(now), { expanded: isOpen, now });
   else if (recap) html = recapHtml(recapModel(now));
-  if (host.innerHTML !== html) host.innerHTML = html;
-  if (isOpen) scrollMapToYou(host);
+  const isNewHost = host !== lastHost;
+  morph(host, html);
+  // Bring "you are here" into view when the map opens or you reach a new
+  // room, not on every save: the player may be scrolling the map.
+  const youAt = isOpen && live ? `${live.run.floorReached || 0}` : "";
+  if (youAt && (youAt !== lastYouAt || isNewHost || mapJustOpened)) scrollMapToYou(host);
+  lastYouAt = youAt;
+  mapJustOpened = false;
 }
 
 /** On the tall phone map, bring "you are here" into view. */
@@ -241,6 +292,7 @@ function onClick(event) {
   if (!target || !target.closest("[data-live-run]")) return;
   if (target.closest("[data-lr-toggle]")) {
     isOpen = !isOpen;
+    mapJustOpened = isOpen;
     storageSet(STORAGE_OPEN, isOpen ? "1" : "0");
     paint();
   } else if (target.closest("[data-lr-dismiss]")) {

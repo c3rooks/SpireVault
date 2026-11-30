@@ -394,6 +394,23 @@ async function main() {
       process.stdout.write(`      (after ${((Date.now() - started) / 1000).toFixed(1)} s)\n`);
     });
 
+    await check("the strip holds still while you play: a tick or a new save changes only what changed", async () => {
+      // Mark the strip's pictures and the open map; a rebuild would replace them and drop the marks.
+      await page.evaluate(() => {
+        const host = document.querySelector("[data-live-run]");
+        host.querySelectorAll("img, svg, .lr-portrait").forEach((el) => { el.__kept = true; });
+      });
+      const marked = await page.evaluate(() => document.querySelectorAll("[data-live-run] img, [data-live-run] svg, [data-live-run] .lr-portrait").length);
+      assert.ok(marked > 0, "the strip has pictures to watch");
+      const savedBefore = await page.locator("[data-live-run] .lr-saved").first().innerText();
+      await page.waitForTimeout(6_000); // longer than the strip's 5 s tick
+      live.setHp(20);
+      await page.waitForFunction(() => /^20\s*\/\s*87$/.test(document.querySelector("[data-live-run] .lr-stat-hp .lr-num")?.textContent.trim() || ""), null, { timeout: 10_000 });
+      const lost = await page.evaluate(() => [...document.querySelectorAll("[data-live-run] img, [data-live-run] svg, [data-live-run] .lr-portrait")].filter((el) => !el.__kept).length);
+      assert.equal(lost, 0, `${lost} pictures were rebuilt instead of kept`);
+      assert.notEqual(await page.locator("[data-live-run] .lr-saved").first().innerText(), savedBefore, "the saved-ago text still moves on");
+    });
+
     await check("the run you're on can be turned off in Settings, and comes straight back on", async () => {
       await page.evaluate(() => window.SpireVault.switchTab("settings"));
       const toggle = page.locator('#settings-sync [data-focus-key="live-toggle"]');
