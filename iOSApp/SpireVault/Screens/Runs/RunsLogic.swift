@@ -153,40 +153,21 @@ enum RunsLogic {
     static let actNames = [1: "The Crawl", 2: "The Climb", 3: "The Final Push"]
     static let numerals = ["I", "II", "III", "IV", "V", "VI"]
 
-    static func roomLabel(_ room: Room) -> (one: String, many: String) {
-        switch room {
-        case .combat: return ("Enemy", "enemies")
-        case .elite: return ("Elite", "elites")
-        case .shop: return ("Merchant", "merchants")
-        case .rest: return ("Rest", "rests")
-        case .event, .unknown: return ("Unknown", "unknowns")
-        case .chest: return ("Treasure", "treasures")
-        case .boss: return ("Boss", "bosses")
-        }
-    }
+    /// Room kinds in the site's order, with their names (script.js NEXT_NODE_NAMES).
+    static let roomKinds: [(kind: String, one: String, many: String)] = [
+        ("combat", "Enemy", "enemies"), ("elite", "Elite", "elites"), ("shop", "Merchant", "merchants"),
+        ("rest", "Rest", "rests"), ("event", "Unknown", "unknowns"), ("chest", "Treasure", "treasures"),
+        ("ancient", "Ancient", "ancients"), ("boss", "Boss", "bosses"),
+    ]
 
-    static func roomIcon(_ room: Room) -> URL {
-        let file: String
-        switch room {
-        case .combat: file = "combat"
-        case .elite: file = "elite"
-        case .shop: file = "shop"
-        case .rest: file = "rest"
-        case .event, .unknown: file = "event"
-        case .chest: file = "chest"
-        case .boss: file = "boss"
-        }
-        return AppConfig.assetOrigin.appendingPathComponent("assets/sts2/map-icons/\(file).webp")
-    }
-
-    /// "9 enemies · 2 elites · 1 boss" in the site's order.
-    static func actSummary(_ rooms: [Room]) -> String {
-        let order: [Room] = [.combat, .elite, .shop, .rest, .event, .chest, .boss]
-        return order.compactMap { kind -> String? in
-            let n = rooms.filter { $0 == kind }.count
-            guard n > 0 else { return nil }
-            let label = roomLabel(kind)
-            return "\(n) \(n == 1 ? label.one.lowercased() : label.many)"
+    /// "9 enemies · 2 elites · 1 ancient · 1 boss", counted by what each room
+    /// turned out to be, in the site's order (script.js `roomCountSummary`).
+    static func actSummary(_ nodes: [PathNode]) -> String {
+        var counts: [String: Int] = [:]
+        for node in nodes { counts[node.art.kind, default: 0] += 1 }
+        return roomKinds.compactMap { entry -> String? in
+            guard let n = counts[entry.kind], n > 0 else { return nil }
+            return "\(n) \(n == 1 ? entry.one.lowercased() : entry.many)"
         }
         .joined(separator: " · ")
     }

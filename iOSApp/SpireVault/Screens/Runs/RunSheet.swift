@@ -207,9 +207,8 @@ private struct PathSection: View {
             }
             Text("Every room you walked through, read from your .run file. The save only records rooms you visited, so the branches you skipped are not drawn.")
                 .font(Theme.text(14)).foregroundStyle(Theme.onPaper2)
-            let acts = run.path.enumerated().filter { !$0.element.isEmpty }
-            ForEach(acts, id: \.offset) { index, rooms in
-                let start = run.path.prefix(index).reduce(0) { $0 + $1.count }
+            let acts = run.acts.enumerated().filter { !$0.element.isEmpty }
+            ForEach(acts, id: \.offset) { index, nodes in
                 let lastAct = index == acts.last?.offset
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 12) {
@@ -219,15 +218,17 @@ private struct PathSection: View {
                         (Text("Act \(index + 1) ").font(Theme.text(16, .heavy)).foregroundStyle(Theme.onPaper)
                          + Text(RunsLogic.actNames[index + 1] ?? "Beyond").font(Theme.heading(18)).foregroundStyle(Theme.onPaper2))
                     }
-                    Text(RunsLogic.actSummary(rooms)).font(Theme.text(13, .bold)).foregroundStyle(Theme.onPaper2).padding(.leading, 46)
+                    Text(RunsLogic.actSummary(nodes)).font(Theme.text(13, .bold)).foregroundStyle(Theme.onPaper2).padding(.leading, 46)
                     FlowLayout(spacing: 6) {
-                        ForEach(Array(rooms.enumerated()), id: \.offset) { i, room in
-                            let isLast = lastAct && i == rooms.count - 1
+                        ForEach(Array(nodes.enumerated()), id: \.offset) { i, node in
+                            let isLast = lastAct && i == nodes.count - 1
+                            let isBoss = node.room == .boss
+                            let art = node.art
                             VStack(spacing: 2) {
-                                ArtImage([RunsLogic.roomIcon(room)])
-                                    .frame(width: room == .boss ? 38 : 30, height: room == .boss ? 38 : 30)
-                                    .frame(width: room == .boss ? 50 : 42, height: room == .boss ? 50 : 42)
-                                    .background(Circle().fill(room == .elite ? Color(hex: 0xF4B7A8) : room == .boss ? Color(hex: 0xD9C2F0) : Theme.paper2))
+                                ArtImage([art.url])
+                                    .frame(width: isBoss ? 38 : 30, height: isBoss ? 38 : 30)
+                                    .frame(width: isBoss ? 50 : 42, height: isBoss ? 50 : 42)
+                                    .background(Circle().fill(node.room == .elite ? Color(hex: 0xF4B7A8) : isBoss ? Color(hex: 0xD9C2F0) : Theme.paper2))
                                     .overlay(Circle().strokeBorder(Theme.ink, lineWidth: Theme.outline))
                                     .overlay(alignment: .topTrailing) {
                                         if isLast {
@@ -238,10 +239,10 @@ private struct PathSection: View {
                                                 .offset(x: 5, y: -5)
                                         }
                                     }
-                                Text("\(start + i + 1)").font(Theme.text(11, .heavy)).foregroundStyle(Theme.onPaper2)
+                                Text("\(node.floor)").font(Theme.text(11, .heavy)).foregroundStyle(Theme.onPaper2)
                             }
                             .accessibilityElement(children: .ignore)
-                            .accessibilityLabel("Floor \(start + i + 1) · \(RunsLogic.roomLabel(room).one)\(isLast ? (run.won ? " · Victory" : run.wasAbandoned ? " · Abandoned here" : " · Fell here") : "")")
+                            .accessibilityLabel("Floor \(node.floor) · \(art.label)\(isLast ? (run.won ? " · Victory" : run.wasAbandoned ? " · Abandoned here" : " · Fell here") : "")")
                         }
                     }
                 }
