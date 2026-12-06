@@ -814,11 +814,11 @@ struct OverlayExpandedView: View {
     private var spendMeter: some View {
         let tokens = state.aiService.sessionTokensSpent
         let reasoning = state.aiService.sessionReasoningTokens
-        if tokens > 0 {
+        if tokens > 0, state.aiService.currentProvider() == .openai {
             HStack(spacing: 4) {
+                Text("OpenAI")
+                    .font(.system(size: 9.5, weight: .medium))
                 if let cost = state.aiService.sessionCostUSD {
-                    Image(systemName: "dollarsign.circle")
-                        .font(.system(size: 9, weight: .heavy))
                     Text(formatCost(cost))
                         .font(.system(size: 9.5, weight: .heavy, design: .monospaced))
                 }

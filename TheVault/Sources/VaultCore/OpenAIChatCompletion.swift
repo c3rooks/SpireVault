@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// The OpenAI Chat Completions contract used by the native Run Coach.
 public enum OpenAIChatCompletion {
@@ -19,7 +22,9 @@ public enum OpenAIChatCompletion {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
 
-        var messages: [[String: Any]] = [["role": "system", "content": system]]
+        let usesReasoning = reasoningModels.contains(model)
+        let instructionRole = usesReasoning ? "developer" : "system"
+        var messages: [[String: Any]] = [["role": instructionRole, "content": system]]
         messages += history.map { ["role": $0.role, "content": $0.text] }
         var content: [[String: Any]] = [["type": "text", "text": question]]
         if let screenshotPNG {
@@ -34,7 +39,7 @@ public enum OpenAIChatCompletion {
         messages.append(["role": "user", "content": content])
 
         var body: [String: Any] = ["model": model, "messages": messages]
-        if reasoningModels.contains(model) {
+        if usesReasoning {
             body["reasoning_effort"] = "medium"
             // This budget includes both reasoning and visible answer tokens.
             body["max_completion_tokens"] = 8192
@@ -60,6 +65,7 @@ public enum OpenAIChatCompletion {
 
         public var answer: String? { choices.first?.message?.content }
         public var delta: String? { choices.first?.delta?.content }
+        public var finishReason: String? { choices.first?.finishReason }
 
         private enum CodingKeys: String, CodingKey {
             case choices, usage
@@ -69,6 +75,12 @@ public enum OpenAIChatCompletion {
         private struct Choice: Decodable {
             let message: Content?
             let delta: Content?
+            let finishReason: String?
+
+            enum CodingKeys: String, CodingKey {
+                case message, delta
+                case finishReason = "finish_reason"
+            }
         }
 
         private struct Content: Decodable {

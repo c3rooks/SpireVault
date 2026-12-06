@@ -756,6 +756,7 @@ final class OverlayAIService: ObservableObject {
         let runContext = buildRunContext()
         let systemAddendum = appState.config.overlayCustomSystemPrompt
         let streamingEnabled = appState.config.overlayStreamingEnabled
+        var streamingReplyID: UUID?
 
         do {
             if streamingEnabled {
@@ -765,7 +766,7 @@ final class OverlayAIService: ObservableObject {
                 // ~300ms before the first token lands.
                 let placeholder = Message(role: .assistant, text: "", isStreaming: true)
                 messages.append(placeholder)
-                let placeholderID = placeholder.id
+                streamingReplyID = placeholder.id
 
                 var accumulated = ""
                 let stream = streamProvider(
@@ -779,11 +780,11 @@ final class OverlayAIService: ObservableObject {
                 )
                 for try await chunk in stream {
                     accumulated += chunk
-                    if let idx = messages.firstIndex(where: { $0.id == placeholderID }) {
+                    if let idx = messages.firstIndex(where: { $0.id == placeholder.id }) {
                         messages[idx].text = accumulated
                     }
                 }
-                if let idx = messages.firstIndex(where: { $0.id == placeholderID }) {
+                if let idx = messages.firstIndex(where: { $0.id == placeholder.id }) {
                     messages[idx].isStreaming = false
                     if accumulated.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         // Empty response — replace the placeholder with
@@ -806,28 +807,21 @@ final class OverlayAIService: ObservableObject {
             }
             lastError = nil
             statusLine = nil
-        } catch let err as OverlayAIError {
-            lastError = err.message
-            statusLine = nil
-            // If we'd inserted a streaming placeholder, finalize it
-            // with the error text so the user has one clean bubble
-            // rather than an empty placeholder + a separate error.
-            if let last = messages.last, last.isStreaming {
-                messages[messages.count - 1].text = "⚠︎ \(err.message)"
-                messages[messages.count - 1].isStreaming = false
-            } else {
-                messages.append(.init(role: .assistant, text: "⚠︎ \(err.message)"))
-            }
         } catch {
-            let msg = (error as NSError).localizedDescription
-            lastError = msg
+            let message = (error as? OverlayAIError)?.message ?? (error as NSError).localizedDescription
             statusLine = nil
-            if let last = messages.last, last.isStreaming {
-                messages[messages.count - 1].text = "⚠︎ \(msg)"
-                messages[messages.count - 1].isStreaming = false
+            if let streamingReplyID {
+                // A tracker or follow-up may have added messages during the stream.
+                guard let idx = messages.firstIndex(where: { $0.id == streamingReplyID }) else { return }
+                let partial = messages[idx].text
+                messages[idx].text = partial.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    ? "⚠︎ \(message)"
+                    : "\(partial)\n\n⚠︎ Incomplete reply. \(message)"
+                messages[idx].isStreaming = false
             } else {
-                messages.append(.init(role: .assistant, text: "⚠︎ \(msg)"))
+                messages.append(.init(role: .assistant, text: "⚠︎ \(message)"))
             }
+            lastError = message
         }
     }
 
@@ -1790,6 +1784,7 @@ final class OverlayAIService: ObservableObject {
             throw OverlayAIError.malformed("OpenAI returned a malformed completion")
         }
         recordOpenAIUsage(response, model: model)
+        if response.finishReason == "length" { throw OverlayAIError.outputLimit }
         guard let answer = response.answer, !answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw OverlayAIError.malformed("OpenAI returned an empty completion")
         }
@@ -1972,6 +1967,7 @@ final class OverlayAIService: ObservableObject {
                         )
                     }
 
+                    var reachedOutputLimit = false
                     for try await line in bytes.lines {
                         if Task.isCancelled { break }
                         // OpenAI prefixes every event with "data: ".
@@ -1985,10 +1981,12 @@ final class OverlayAIService: ObservableObject {
                         if let chunk = response.delta, !chunk.isEmpty {
                             continuation.yield(chunk)
                         }
+                        if response.finishReason == "length" { reachedOutputLimit = true }
                         // The final usage-only event has an empty choices array.
                         // Capture it before the [DONE] sentinel.
                         recordOpenAIUsage(response, model: model)
                     }
+                    if reachedOutputLimit { throw OverlayAIError.outputLimit }
                     continuation.finish()
                 } catch {
                     continuation.finish(throwing: error)
@@ -2271,11 +2269,13 @@ final class OverlayAIService: ObservableObject {
 enum OverlayAIError: Error {
     case network(String)
     case malformed(String)
+    case outputLimit
     case noKey
     var message: String {
         switch self {
         case .network(let s):   return s
         case .malformed(let s): return s
+        case .outputLimit:      return "OpenAI reached its output limit before finishing the answer."
         case .noKey:            return "No API key configured."
         }
     }

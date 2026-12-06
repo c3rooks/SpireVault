@@ -18,7 +18,7 @@ final class OpenAIChatCompletionTests: XCTestCase {
                 XCTAssertEqual(options?["include_usage"], streaming ? true : nil)
 
                 let messages = try XCTUnwrap(body["messages"] as? [[String: Any]])
-                XCTAssertEqual(messages.compactMap { $0["role"] as? String }, ["system", "assistant", "user"])
+                XCTAssertEqual(messages.compactMap { $0["role"] as? String }, ["developer", "assistant", "user"])
                 let content = try XCTUnwrap(messages.last?["content"] as? [[String: Any]])
                 XCTAssertEqual(content.compactMap { $0["type"] as? String }, ["text", "image_url"])
                 let image = try XCTUnwrap(content.last?["image_url"] as? [String: String])
@@ -34,14 +34,24 @@ final class OpenAIChatCompletionTests: XCTestCase {
         XCTAssertNil(body["reasoning_effort"])
         XCTAssertNil(body["max_completion_tokens"])
         XCTAssertEqual((body["stream_options"] as? [String: Bool])?["include_usage"], true)
+        let messages = try XCTUnwrap(body["messages"] as? [[String: Any]])
+        XCTAssertEqual(messages.first?["role"] as? String, "system")
     }
 
     func testUsageOnlyStreamEventIncludesReasoningAndCachePricing() throws {
         let delta = try decode("""
-        {"choices":[{"delta":{"content":"Take Bash."}}],"usage":null}
+        {"choices":[{"delta":{"content":"Take Ba"},"finish_reason":null}],"usage":null}
         """)
-        XCTAssertEqual(delta.delta, "Take Bash.")
+        XCTAssertEqual(delta.delta, "Take Ba")
         XCTAssertNil(delta.usage)
+        XCTAssertNil(delta.finishReason)
+
+        let lengthEvent = try decode("""
+        {"choices":[{"delta":{},"finish_reason":"length"}],"usage":null}
+        """)
+        XCTAssertNil(lengthEvent.delta)
+        XCTAssertNil(lengthEvent.usage)
+        XCTAssertEqual(lengthEvent.finishReason, "length")
 
         let finalEvent = try decode("""
         {
@@ -57,6 +67,7 @@ final class OpenAIChatCompletionTests: XCTestCase {
         """)
         let usage = try XCTUnwrap(finalEvent.usage)
         XCTAssertNil(finalEvent.delta)
+        XCTAssertNil(finalEvent.finishReason)
         XCTAssertEqual(usage.totalTokens, 3000)
         XCTAssertEqual(usage.reasoningTokens, 300)
         XCTAssertEqual(
@@ -84,6 +95,18 @@ final class OpenAIChatCompletionTests: XCTestCase {
             0.04,
             accuracy: 0.0000001
         )
+    }
+
+    func testNonStreamingLengthResponseKeepsUsageAlongsidePartialContent() throws {
+        let response = try decode("""
+        {
+          "choices": [{"message": {"content": "Upgrade Ba"}, "finish_reason": "length"}],
+          "usage": {"prompt_tokens": 2500, "completion_tokens": 500}
+        }
+        """)
+        XCTAssertEqual(response.answer, "Upgrade Ba")
+        XCTAssertEqual(response.finishReason, "length")
+        XCTAssertEqual(response.usage?.totalTokens, 3000)
     }
 
     func testLongReasoningRequestDoesNotUseShortContextPrices() throws {
