@@ -809,27 +809,25 @@ struct OverlayExpandedView: View {
         }
     }
 
-    /// Tiny session-spend readout. Approximate (we don't get real token
-    /// counts back from every provider call) — its job is to make the
-    /// player trust the Coach isn't quietly burning through their API
-    /// credits, not to be a billing system. Hides itself until the
-    /// player has actually made a request.
+    /// Usage reported by OpenAI. Interrupted streams may omit the final usage event.
     @ViewBuilder
     private var spendMeter: some View {
         let tokens = state.aiService.sessionTokensSpent
-        let cost = state.aiService.sessionCostUSD
+        let reasoning = state.aiService.sessionReasoningTokens
         if tokens > 0 {
             HStack(spacing: 4) {
-                Image(systemName: "dollarsign.circle")
-                    .font(.system(size: 9, weight: .heavy))
-                Text(formatCost(cost))
-                    .font(.system(size: 9.5, weight: .heavy, design: .monospaced))
-                Text("· \(formatTokens(tokens))")
+                if let cost = state.aiService.sessionCostUSD {
+                    Image(systemName: "dollarsign.circle")
+                        .font(.system(size: 9, weight: .heavy))
+                    Text(formatCost(cost))
+                        .font(.system(size: 9.5, weight: .heavy, design: .monospaced))
+                }
+                Text(formatTokens(tokens))
                     .font(.system(size: 9.5, design: .monospaced))
                     .foregroundStyle(.white.opacity(0.35))
             }
             .foregroundStyle(.white.opacity(0.5))
-            .help("Estimated session spend (\(tokens) tokens). Approximate — actual provider billing is the source of truth.")
+            .help("Completed OpenAI requests reported \(tokens) tokens (\(reasoning) reasoning). Cost is a standard-rate estimate. Interrupted calls may incur unreported charges.")
         }
     }
 

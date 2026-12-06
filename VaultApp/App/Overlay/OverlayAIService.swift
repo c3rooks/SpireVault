@@ -3,6 +3,7 @@ import AppKit
 import CoreGraphics
 import SwiftUI
 import ScreenCaptureKit
+import enum VaultCore.OpenAIChatCompletion
 
 // =========================================================================
 // OverlayAIService
@@ -56,6 +57,7 @@ final class OverlayAIService: ObservableObject {
         var suggestedModels: [String] {
             switch self {
             case .openai:    return ["gpt-4o-mini", "gpt-4o", "gpt-4.1-mini", "gpt-4.1"]
+                    + OpenAIChatCompletion.reasoningModels
             case .anthropic: return [
                 "claude-sonnet-4-6",
                 "claude-haiku-4-5-20251001",
@@ -327,6 +329,12 @@ final class OverlayAIService: ObservableObject {
 
     private weak var appState: AppState?
     private let session: URLSession
+    private lazy var reasoningSession: URLSession = {
+        let config = URLSessionConfiguration.default
+        config.timeoutIntervalForRequest = 120
+        config.timeoutIntervalForResource = 180
+        return URLSession(configuration: config)
+    }()
     /// Live save reader. Owned by the AI service so cache invalidation
     /// is co-located with the prompt builder — when the user hits
     /// "refresh save", we wipe the cache and the next prompt is built
@@ -551,9 +559,6 @@ final class OverlayAIService: ObservableObject {
                             self.messages.remove(at: idx)
                         }
                     }
-                    self.recordTokenSpend(prompt: userQuestion + runContext,
-                                          response: accumulated,
-                                          hadImage: false)
                 }
             } catch {
                 // Silent on follow-up errors — the tracker chip already
@@ -787,9 +792,6 @@ final class OverlayAIService: ObservableObject {
                         messages[idx].text = "⚠︎ Provider returned no content."
                     }
                 }
-                recordTokenSpend(prompt: question + runContext,
-                                 response: accumulated,
-                                 hadImage: screenshotPNG != nil)
             } else {
                 let answer = try await callProvider(
                     provider: provider,
@@ -801,9 +803,6 @@ final class OverlayAIService: ObservableObject {
                     runContext: runContext
                 )
                 messages.append(.init(role: .assistant, text: answer))
-                recordTokenSpend(prompt: question + runContext,
-                                 response: answer,
-                                 hadImage: screenshotPNG != nil)
             }
             lastError = nil
             statusLine = nil
@@ -906,9 +905,6 @@ final class OverlayAIService: ObservableObject {
                 customSystemAddendum: appState.config.overlayCustomSystemPrompt,
                 runContext: buildRunContext()
             )
-            recordTokenSpend(prompt: userQuestion + schema + buildRunContext(),
-                             response: raw,
-                             hadImage: png != nil)
             let assistantMessage = buildAssistantMessage(kind: kind, raw: raw)
             messages.append(assistantMessage)
             lastError = nil
@@ -1223,9 +1219,6 @@ final class OverlayAIService: ObservableObject {
                 customSystemAddendum: appState.config.overlayCustomSystemPrompt,
                 runContext: buildRunContext()
             )
-            recordTokenSpend(prompt: userQuestion + Self.assistJSONInstructions + buildRunContext(),
-                             response: raw,
-                             hadImage: png != nil)
             messages.append(buildAssistMessage(raw: raw))
             lastError = nil
             statusLine = nil
@@ -1314,41 +1307,29 @@ final class OverlayAIService: ObservableObject {
     """
 
     // MARK: - Token + spend tracking
-    //
-    // Rough estimate, NOT a billed metric. We use it to give the player
-    // visibility into what they're spending so they trust the Coach
-    // doesn't quietly burn through their OpenAI credits. Approximate
-    // because (a) we don't have access to the provider's real token
-    // counts without a follow-up usage call, (b) image tokens vary by
-    // detail/resolution.
-    //
-    // Heuristic: ~4 chars per token for text, ~765 tokens flat-rate for
-    // an image (matches OpenAI gpt-4o vision low-detail pricing). Cost
-    // calc uses gpt-4o-mini's listed rate; over- or under-estimates by
-    // 1.5x are fine for this purpose.
 
-    /// Estimated total tokens spent in this overlay session.
+    /// Tokens reported by completed OpenAI requests in this overlay session.
     @Published private(set) var sessionTokensSpent: Int = 0
-    /// Estimated total USD spent in this overlay session.
-    @Published private(set) var sessionCostUSD: Double = 0
+    @Published private(set) var sessionReasoningTokens: Int = 0
+    /// Standard-rate estimate. Nil if any recorded request could not be priced.
+    @Published private(set) var sessionCostUSD: Double? = 0
 
-    private func recordTokenSpend(prompt: String, response: String, hadImage: Bool) {
-        let inTokens = max(1, prompt.count / 4) + (hadImage ? 765 : 0)
-        let outTokens = max(1, response.count / 4)
-        sessionTokensSpent += inTokens + outTokens
-        // Per-million-token rates. Defaulting to gpt-4o-mini because
-        // that's our default model. If the user picked a different
-        // model, this is in the right ballpark for the user-facing
-        // "$X spent" footer — not a billing system.
-        let inputRate: Double = 0.15 / 1_000_000
-        let outputRate: Double = 0.60 / 1_000_000
-        sessionCostUSD += Double(inTokens) * inputRate
-                        + Double(outTokens) * outputRate
+    private func recordOpenAIUsage(_ response: OpenAIChatCompletion.Response, model: String) {
+        guard let usage = response.usage else { return }
+        sessionTokensSpent += usage.totalTokens
+        sessionReasoningTokens += usage.reasoningTokens
+        if let total = sessionCostUSD,
+           let cost = usage.estimatedStandardCost(model: model, serviceTier: response.serviceTier) {
+            sessionCostUSD = total + cost
+        } else {
+            sessionCostUSD = nil
+        }
     }
 
     /// Reset the session counters (e.g. when the player clears chat).
     func resetSpend() {
         sessionTokensSpent = 0
+        sessionReasoningTokens = 0
         sessionCostUSD = 0
     }
 
@@ -1794,61 +1775,46 @@ final class OverlayAIService: ObservableObject {
         screenshotPNG: Data?,
         history: [(Message.Role, String)]
     ) async throws -> String {
-        let url = URL(string: "https://api.openai.com/v1/chat/completions")!
-        var req = URLRequest(url: url)
-        req.httpMethod = "POST"
-        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
-
-        var msgs: [[String: Any]] = []
-        msgs.append(["role": "system", "content": system])
-        for (role, text) in history.dropLast() {
-            // Drop the just-added user question; we'll re-add it with the
-            // optional vision attachment below.
-            msgs.append([
-                "role": role == .assistant ? "assistant" : "user",
-                "content": text,
-            ])
-        }
-        var lastUser: [Any] = [["type": "text", "text": userQuestion]]
-        if let png = screenshotPNG {
-            let b64 = png.base64EncodedString()
-            lastUser.append([
-                "type": "image_url",
-                "image_url": [
-                    "url": "data:image/png;base64,\(b64)",
-                    "detail": "auto",
-                ],
-            ])
-        }
-        msgs.append([
-            "role": "user",
-            "content": lastUser,
-        ])
-
-        let body: [String: Any] = [
-            "model": model,
-            "messages": msgs,
-            "max_tokens": 700,
-            "temperature": 0.4,
-        ]
-        req.httpBody = try JSONSerialization.data(withJSONObject: body)
-
-        let (data, resp) = try await session.data(for: req)
+        let request = try openAIRequest(
+            model: model, apiKey: apiKey, system: system, question: userQuestion,
+            screenshotPNG: screenshotPNG, history: history, streaming: false
+        )
+        let (data, resp) = try await openAISession(for: model).data(for: request)
         guard let http = resp as? HTTPURLResponse else {
             throw OverlayAIError.network("OpenAI returned a malformed response")
         }
         if http.statusCode != 200 {
             throw OverlayAIError.network(parseProviderError(data: data, status: http.statusCode, provider: "OpenAI"))
         }
-        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let choices = obj["choices"] as? [[String: Any]],
-              let first = choices.first,
-              let message = first["message"] as? [String: Any],
-              let content = message["content"] as? String else {
+        guard let response = try? JSONDecoder().decode(OpenAIChatCompletion.Response.self, from: data) else {
+            throw OverlayAIError.malformed("OpenAI returned a malformed completion")
+        }
+        recordOpenAIUsage(response, model: model)
+        guard let answer = response.answer, !answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw OverlayAIError.malformed("OpenAI returned an empty completion")
         }
-        return content.trimmingCharacters(in: .whitespacesAndNewlines)
+        return answer.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func openAIRequest(
+        model: String,
+        apiKey: String,
+        system: String,
+        question: String,
+        screenshotPNG: Data?,
+        history: [(Message.Role, String)],
+        streaming: Bool
+    ) throws -> URLRequest {
+        try OpenAIChatCompletion.request(
+            model: model, apiKey: apiKey, system: system,
+            // The current question is re-added with the optional screenshot.
+            history: history.dropLast().map { ($0.0 == .assistant ? "assistant" : "user", $0.1) },
+            question: question, screenshotPNG: screenshotPNG, streaming: streaming
+        )
+    }
+
+    private func openAISession(for model: String) -> URLSession {
+        OpenAIChatCompletion.reasoningModels.contains(model) ? reasoningSession : session
     }
 
     // MARK: - Anthropic
@@ -1989,43 +1955,11 @@ final class OverlayAIService: ObservableObject {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
-                    var req = URLRequest(url: URL(string: "https://api.openai.com/v1/chat/completions")!)
-                    req.httpMethod = "POST"
-                    req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-                    req.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
-                    req.setValue("text/event-stream", forHTTPHeaderField: "Accept")
-
-                    var msgs: [[String: Any]] = []
-                    msgs.append(["role": "system", "content": system])
-                    for (role, text) in history.dropLast() {
-                        msgs.append([
-                            "role": role == .assistant ? "assistant" : "user",
-                            "content": text,
-                        ])
-                    }
-                    var lastUser: [Any] = [["type": "text", "text": userQuestion]]
-                    if let png = screenshotPNG {
-                        let b64 = png.base64EncodedString()
-                        lastUser.append([
-                            "type": "image_url",
-                            "image_url": [
-                                "url": "data:image/png;base64,\(b64)",
-                                "detail": "auto",
-                            ],
-                        ])
-                    }
-                    msgs.append(["role": "user", "content": lastUser])
-
-                    let body: [String: Any] = [
-                        "model": model,
-                        "messages": msgs,
-                        "max_tokens": 700,
-                        "temperature": 0.4,
-                        "stream": true,
-                    ]
-                    req.httpBody = try JSONSerialization.data(withJSONObject: body)
-
-                    let (bytes, resp) = try await session.bytes(for: req)
+                    let request = try openAIRequest(
+                        model: model, apiKey: apiKey, system: system, question: userQuestion,
+                        screenshotPNG: screenshotPNG, history: history, streaming: true
+                    )
+                    let (bytes, resp) = try await openAISession(for: model).bytes(for: request)
                     if let http = resp as? HTTPURLResponse, http.statusCode != 200 {
                         // Drain the body so we can show a real error
                         // message instead of just "HTTP 401".
@@ -2045,14 +1979,15 @@ final class OverlayAIService: ObservableObject {
                         guard line.hasPrefix("data: ") else { continue }
                         let payload = String(line.dropFirst(6))
                         if payload == "[DONE]" { break }
-                        guard let data = payload.data(using: .utf8),
-                              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                              let choices = obj["choices"] as? [[String: Any]],
-                              let delta = choices.first?["delta"] as? [String: Any],
-                              let chunk = delta["content"] as? String,
-                              !chunk.isEmpty
-                        else { continue }
-                        continuation.yield(chunk)
+                        guard let response = try? JSONDecoder().decode(
+                            OpenAIChatCompletion.Response.self, from: Data(payload.utf8)
+                        ) else { continue }
+                        if let chunk = response.delta, !chunk.isEmpty {
+                            continuation.yield(chunk)
+                        }
+                        // The final usage-only event has an empty choices array.
+                        // Capture it before the [DONE] sentinel.
+                        recordOpenAIUsage(response, model: model)
                     }
                     continuation.finish()
                 } catch {
