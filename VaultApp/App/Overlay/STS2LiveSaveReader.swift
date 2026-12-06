@@ -44,6 +44,7 @@ final class STS2LiveSaveReader {
         let maxHP: Int?
         let gold: Int?
         let seed: String?
+        let startTime: Int?
         let gameMode: String?
         let modifiers: [String]
         /// Card identifiers, lower-cased, with `+N` upgrade suffix. Counts
@@ -70,6 +71,7 @@ final class STS2LiveSaveReader {
                 && lhs.character == rhs.character
                 && lhs.ascension == rhs.ascension
                 && lhs.floor == rhs.floor
+                && lhs.startTime == rhs.startTime
                 && lhs.currentHP == rhs.currentHP
                 && lhs.maxHP == rhs.maxHP
                 && lhs.gold == rhs.gold
@@ -160,14 +162,11 @@ final class STS2LiveSaveReader {
     // MARK: - Parse
 
     private func parse(obj: [String: Any], sourceURL: URL, modifiedAt: Date?) -> LiveRunSnapshot? {
-        // Fingerprint identical to the JS / Swift parsers: must have a
-        // `players[0]` and a `map_point_history` array. Otherwise this is
-        // a profile / settings save and we should give up cleanly.
-        guard let players = obj["players"] as? [[String: Any]],
-              let player = players.first,
-              let mapHistory = obj["map_point_history"] as? [[Any]] else {
+        let isCurrentRunFile = sourceURL.lastPathComponent.lowercased() == "current_run.save"
+        guard let shape = STS2LiveSaveShape(object: obj, isCurrentRunFile: isCurrentRunFile) else {
             return nil
         }
+        let player = shape.player
 
         let inProgress: Bool = {
             // Rule 1: filename says current_run.save → live, full stop.
@@ -187,9 +186,7 @@ final class STS2LiveSaveReader {
         var pathTail: [(Int, String)] = []
         var lastRoomType: String?
         var lastStats: [String: Any]?
-        var actCount = 0
-        for act in mapHistory {
-            actCount += 1
+        for act in shape.mapHistory {
             for case let point as [String: Any] in act {
                 floor += 1
                 let roomType = (point["rooms"] as? [[String: Any]])?.first?["room_type"] as? String
@@ -290,11 +287,12 @@ final class STS2LiveSaveReader {
             character: character,
             ascension: obj["ascension"] as? Int,
             floor: floor,
-            act: actCount > 0 ? actCount : nil,
+            act: shape.act,
             currentHP: currentHP,
             maxHP: maxHP,
             gold: gold,
-            seed: obj["seed"] as? String,
+            seed: shape.seed,
+            startTime: shape.startTime,
             gameMode: mode,
             modifiers: modifiers,
             deck: deck,
@@ -560,7 +558,7 @@ extension STS2LiveSaveReader.LiveRunSnapshot {
         var bits: [String] = []
         if let c = character?.capitalized { bits.append(c) }
         if let a = ascension { bits.append("A\(a)") }
-        bits.append("F\(floor)")
+        if floor > 0 { bits.append("F\(floor)") }
         if let hp = currentHP, let max = maxHP {
             bits.append("\(hp)/\(max) HP")
         }
@@ -573,7 +571,8 @@ extension STS2LiveSaveReader.LiveRunSnapshot {
     ///   "Floor 12 · 57/75 HP · 145g · last room: shop"
     var subtitleLine: String {
         var bits: [String] = []
-        bits.append("Floor \(floor)")
+        if floor > 0 { bits.append("Floor \(floor)") }
+        else if let act { bits.append("Act \(act)") }
         if let hp = currentHP, let max = maxHP { bits.append("\(hp)/\(max) HP") }
         if let g = gold { bits.append("\(g)g") }
         if let room = lastRoomType, room != "unknown" { bits.append("last room: \(room)") }
@@ -596,11 +595,12 @@ extension STS2LiveSaveReader.LiveRunSnapshot {
         }
         if let c = character { lines.append("character: \(c)") }
         if let a = ascension { lines.append("ascension: A\(a)") }
-        lines.append("floor: \(floor)")
+        lines.append(floor > 0 ? "floor: \(floor)" : "floor: unknown (live save lacks route history)")
         if let act { lines.append("act: \(act)") }
         if let hp = currentHP, let max = maxHP { lines.append("hp: \(hp)/\(max)") }
         if let g = gold { lines.append("gold: \(g)") }
         if let m = gameMode { lines.append("game_mode: \(m)") }
+        if let buildID { lines.append("save_build: \(buildID)") }
         if !modifiers.isEmpty { lines.append("modifiers: " + modifiers.joined(separator: ", ")) }
         if let room = lastRoomType, room != "unknown" {
             lines.append("last_visited_room: \(room)")
@@ -706,9 +706,12 @@ struct SnapshotDelta: Equatable {
     static func diff(previous: STS2LiveSaveReader.LiveRunSnapshot?,
                      current: STS2LiveSaveReader.LiveRunSnapshot) -> [SnapshotDelta] {
         guard let previous else { return [] }
-        // Only diff within the same run. If the character changed or the
-        // floor reset, a new run started — treat as no-op so we don't
-        // post "lost 4 relics" the moment a new run begins.
+        // Modern saves may omit the floor. A new start time still tells
+        // us to avoid posting old-run card and relic losses as new changes.
+        if let previousStart = previous.startTime, let currentStart = current.startTime,
+           previousStart != currentStart { return [] }
+        if let previousSeed = previous.seed, let currentSeed = current.seed,
+           previousSeed != currentSeed { return [] }
         if previous.character != current.character { return [] }
         if current.floor < previous.floor { return [] }
 
