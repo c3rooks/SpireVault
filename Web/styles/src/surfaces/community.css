@@ -1003,7 +1003,8 @@
   position: relative;
   width: auto;
   height: 0;
-  margin: 18px 18px 0;
+  --news-banner-gap: 18px;
+  margin: var(--news-banner-gap) var(--news-banner-gap) 0;
   padding-top: 40%;
   overflow: hidden;
   border: var(--v-outline);
@@ -1014,10 +1015,12 @@
 .news-post-banner::after {
   display: none;
 }
-/* Where the post's <picture> switches to its 16:10 phone crop. */
+/* Where the post's <picture> switches to its 16:10 phone crop. A padding in
+   percent counts from the card's width, so the margins and the outline come off
+   first; without that the box is too tall and cuts the picture's sides. */
 @media (max-width: 720px) {
   .news-post-banner {
-    padding-top: 62.5%;
+    padding-top: calc((100% - 2 * (var(--news-banner-gap) + var(--v-outline-w))) * 0.625);
   }
 }
 
@@ -1975,7 +1978,7 @@
      post's <picture> switches to the 1x crop (16:10), boxed to match. A
      tablet-shaped box around the wide picture cut its sides off. */
   .news-post-banner {
-    margin: 10px 10px 0;
+    --news-banner-gap: 10px;
   }
   .news-post-head {
     padding-top: 24px;

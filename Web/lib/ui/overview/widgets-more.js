@@ -5,11 +5,12 @@
 // instead of showing a misleading number.
 // Styles: styles/src/surfaces/overview-widgets.css.
 
+import { THIS_GAME } from "../../game.js?v=14";
 import { esc, fixed } from "../html.js?v=1";
 
 const DAY_MS = 86_400_000;
 const WEEK_MS = 7 * DAY_MS;
-const MAX_ASCENSION = 10;
+const MAX_ASCENSION = THIS_GAME.maxAscension;
 const RELIC_MIN_RUNS = 6;
 const RELIC_MIN_TOTAL = 20;
 const RELIC_ROWS = 3;
@@ -170,7 +171,7 @@ function ladderModel(ctx) {
     const cleared = mine.filter((r) => r.won).reduce((top, r) => Math.max(top, r.ascension), -1);
     const next = cleared >= MAX_ASCENSION ? null : cleared + 1;
     const tries = next === null ? 0 : mine.filter((r) => r.ascension === next).length;
-    return { key: row.key, label: row.label, portraitSrc: row.portraitSrc, isPortraitInked: row.isPortraitInked, played: mine.length, cleared, next, tries };
+    return { key: row.key, label: row.label, portraitSrc: row.faceSrc ?? row.portraitSrc, isPortraitInked: row.isPortraitInked, played: mine.length, cleared, next, tries };
   });
   return { rows };
 }
@@ -184,7 +185,7 @@ function ladderRow(row) {
   const status = row.played === 0
     ? "No climbs yet"
     : row.next === null
-      ? "A10 cleared"
+      ? `A${MAX_ASCENSION} cleared`
       : `Next <b>A${row.next}</b> · ${row.tries === 0 ? "not tried yet" : row.tries === 1 ? "1 try" : `${row.tries} tries`}`;
   const art = row.portraitSrc
     ? `<img${row.isPortraitInked ? ' class="is-inked"' : ""} src="${esc(row.portraitSrc)}" alt="" loading="lazy" decoding="async" draggable="false">`

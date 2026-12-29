@@ -13,8 +13,9 @@
     "verify:offline": "node scripts/verify-offline.mjs",
     "verify:play": "node scripts/verify-coop-play.mjs",
     "verify:runs": "node scripts/verify-runs-merge.mjs",
+    "verify:run-links": "node scripts/verify-run-links.mjs",
     "verify:presence": "node scripts/verify-presence-burst.mjs",
-    "preflight": "tsc --noEmit -p tsconfig.json && node scripts/verify-offline.mjs && node scripts/verify-presence-burst.mjs && node scripts/verify-coop-play.mjs && node scripts/verify-runs-merge.mjs"
+    "preflight": "tsc --noEmit -p tsconfig.json && node scripts/verify-offline.mjs && node scripts/verify-presence-burst.mjs && node scripts/verify-coop-play.mjs && node scripts/verify-runs-merge.mjs && node scripts/verify-run-links.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20240320.0",

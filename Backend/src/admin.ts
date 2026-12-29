@@ -85,7 +85,8 @@ function notFound(): Response {
   });
 }
 
-function tokenIsValid(req: Request, env: Env): boolean {
+/** The request carries the operator's token. */
+export function isOperator(req: Request, env: Env): boolean {
   if (!env.ADMIN_TOKEN || env.ADMIN_TOKEN.length < 16) return false;
   // Accept the token in two places so the dashboard can fetch it from JS
   // (Authorization header) or paste it into a URL once for ad-hoc curling.
@@ -121,7 +122,7 @@ export async function handleAdmin(req: Request, env: Env): Promise<Response> {
   const url = new URL(req.url);
   if (url.pathname === "/admin") return adminHTML();
   if (url.pathname === "/admin/stats") {
-    if (!tokenIsValid(req, env)) return notFound();
+    if (!isOperator(req, env)) return notFound();
     return adminStats(env);
   }
   return notFound();

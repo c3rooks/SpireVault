@@ -10,6 +10,7 @@
 // The OS switch in the path card is radio inputs + CSS, so it needs no
 // handler of its own.
 
+import { IS_FIRST_GAME, THIS_GAME } from "../game.js?v=14";
 import { esc } from "./html.js?v=1";
 
 /** @typedef {"mac"|"windows"|"linux"} OsKey */
@@ -32,7 +33,11 @@ import { esc } from "./html.js?v=1";
 const OS_ORDER = /** @type {const} */ (["mac", "windows", "linux"]);
 const OS_LABEL = Object.freeze({ mac: "macOS", windows: "Windows", linux: "Linux · Deck" });
 const STEAM_ID = "<your-steam-id>";
-const CTA_LABEL = "Find my STS2 saves";
+const CTA_LABEL = IS_FIRST_GAME ? "Find my runs" : "Find my STS2 saves";
+/** The first game keeps its runs in its install folder, which Steam opens. */
+const WHERE_NOTE = IS_FIRST_GAME
+  ? "<b>In Steam:</b> right-click Slay the Spire, then Manage, then <b>Browse local files</b>. It opens this folder."
+  : "Not Steam's <b>Browse local files</b> — that opens the game's install folder, not your saves.";
 
 const ICONS = Object.freeze({
   folder: '<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2.2h6.5A2.5 2.5 0 0 1 21 9.7v7.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z" fill="currentColor"/>',
@@ -99,7 +104,7 @@ function osPanel(model, os, isDetected) {
       <ol class="v-empty-steps">
         <li><span>Click <b>${CTA_LABEL}</b>.</span></li>
         <li><span>${pasteStep(os)}</span></li>
-        <li><span>Choose <b>SlayTheSpire2</b> — we find every run inside, no Steam ID needed.</span></li>
+        <li><span>Choose <b>${THIS_GAME.saveFolder}</b> — we find every run inside${IS_FIRST_GAME ? "" : ", no Steam ID needed"}.</span></li>
       </ol>
       <p class="v-empty-inside"><span class="v-empty-inside-k">Runs live in</span> ${insideCrumbs(paths)}</p>
     </div>`;
@@ -132,7 +137,7 @@ function whereCard(model) {
           <div class="v-empty-os-tabs" aria-hidden="true">${tabs}</div>
           ${OS_ORDER.map((os) => osPanel(model, os, os === detected)).join("")}
         </fieldset>
-        <p class="v-empty-warn">${icon("warn")}<span>Not Steam's <b>Browse local files</b> — that opens the game's install folder, not your saves.</span></p>
+        <p class="v-empty-warn">${icon(IS_FIRST_GAME ? "folder" : "warn")}<span>${WHERE_NOTE}</span></p>
       </div>
     </aside>`;
 }
@@ -157,14 +162,15 @@ function intro(model) {
   const once = model.canKeepFolder ? " once" : "";
   const lede = model.signedIn
     ? `Signed in as <b>${esc(model.personaName)}</b>. Pull the copy synced to your Steam account, or point us at your save folder${once} and we'll sync it.`
-    : `Point SpireVault at your Slay the Spire 2 save folder${once}. We read every run on disk and keep them in this browser — nothing uploads.`;
+    : `Point SpireVault at your ${THIS_GAME.title} ${IS_FIRST_GAME ? "" : "save "}folder${once}. We read every run on disk and keep them in this browser — nothing uploads.`;
   const keeps = model.canKeepFolder
     ? "Runs stay on this device, and new ones load by themselves."
     : "Runs stay on this device. After new runs, press <b>Refresh</b> and pick the same folder; the path is copied for you.";
   const backup = model.backupCount > 0
     ? `<p class="v-empty-backup" role="note">${icon("cloud")}<span>This device held <b>${model.backupCount}</b> runs before. Restore from Steam or reconnect your save folder — no need to start over.</span></p>`
     : "";
-  const signIn = model.signedIn
+  // Only Slay the Spire 2's runs are kept with a Steam account.
+  const signIn = model.signedIn || IS_FIRST_GAME
     ? ""
     : `<li>${icon("steam")}<span><button class="v-empty-link" type="button" data-action="signin-cta">Sign in with Steam</button> to keep your history and sync it across devices. Optional.</span></li>`;
   return `
@@ -175,7 +181,7 @@ function intro(model) {
       ${backup}
       <div class="v-empty-actions">${actions}</div>
       <ul class="v-empty-also">
-        <li>${icon("drop")}<span>Or <b>drag the SlayTheSpire2 folder</b> (or any <code>.run</code> files) onto this page — works from any drive.</span></li>
+        <li>${icon("drop")}<span>Or <b>drag the ${THIS_GAME.saveFolder} folder</b> (or any <code>.run</code> files) onto this page — works from any drive.</span></li>
         ${pickFiles && model.signedIn ? `<li>${icon("folder")}<span>${pickFiles} if the folder picker won't open.</span></li>` : ""}
         ${signIn}
         <li>${icon("lock")}<span>${keeps}</span></li>
@@ -200,13 +206,13 @@ function altPathsPanel(model) {
         <span class="v-empty-more-hint">Portable Steam, another drive, a custom path</span>
       </summary>
       <div class="v-empty-more-body">
-        <p class="v-empty-more-lede">Steam can keep STS2 on any drive. These are the usual spots — copy the one that matches and paste it into the picker.</p>
+        <p class="v-empty-more-lede">Steam can keep ${THIS_GAME.short} on any drive. These are the usual spots — copy the one that matches and paste it into the picker.</p>
         <ul class="v-empty-alt-list">${rows}</ul>
         <div class="v-empty-paste">
           <label for="${inputId}">Or paste your own save folder</label>
           <div class="v-empty-paste-row">
             <input id="${inputId}" class="v-empty-paste-input" type="text" spellcheck="false" autocomplete="off"
-                   autocapitalize="off" autocorrect="off" placeholder="e.g. F:\\Games\\SlayTheSpire2\\saves\\history" data-alt-paths-input>
+                   autocapitalize="off" autocorrect="off" placeholder="e.g. F:\\Games\\${IS_FIRST_GAME ? "SlayTheSpire" : "SlayTheSpire2\\saves\\history"}" data-alt-paths-input>
             <button class="v-btn v-btn--primary" type="button" data-action="alt-paths-use" disabled>Use this path</button>
           </div>
           <p class="v-empty-paste-note">Browsers can't open a typed path directly, so we copy it and show you where to paste it in the picker.</p>
@@ -248,7 +254,7 @@ export function emptyStateHtml(model) {
       </div>
       <div class="v-empty-help" data-reveal style="--r:2">
         ${altPathsPanel(model)}
-        ${troubleshooting()}
+        ${IS_FIRST_GAME ? "" : troubleshooting()}
       </div>
     </section>`;
 }

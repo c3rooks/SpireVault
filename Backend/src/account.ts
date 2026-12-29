@@ -1,5 +1,6 @@
 import type { Env } from "./types";
 import { deleteRuns } from "./runs";
+import { deleteAllRunLinks } from "./run-links";
 import { deleteHighlight, highlightIdsBy } from "./highlights";
 import { deletePresence, deleteSessionProfile } from "./presence";
 
@@ -11,6 +12,7 @@ import { deletePresence, deleteSessionProfile } from "./presence";
  * this. Removes, in order:
  *
  *   - the Steam copy of their runs (`runs:<sid>`)
+ *   - every link they made to a run, with its picture
  *   - every highlight they shared, with its comments
  *   - their row on the live roster and their saved persona/avatar
  *   - their co-op devices, search and any party that has not started
@@ -25,6 +27,7 @@ import { deletePresence, deleteSessionProfile } from "./presence";
  */
 export async function deleteAccount(env: Env, sid: string, token: string | null): Promise<void> {
   await deleteRuns(env, sid);
+  await deleteAllRunLinks(env, sid);
   for (const id of await highlightIdsBy(env, sid)) {
     await deleteHighlight(env, id, sid);
   }

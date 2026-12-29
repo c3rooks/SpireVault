@@ -10,7 +10,7 @@
 // lib/sync-bridge.js gathers the state and calls render(); the paint for
 // both looks is in lib/sync-settings.css.
 
-import { isSupportedBrowser, isSafariDesktop, agoLabel, runsLabel } from "./sync-bridge-core.js?v=2";
+import { isSupportedBrowser, isSafariDesktop, agoLabel, runsLabel } from "./sync-bridge-core.js?v=13";
 
 const STYLESHEET = "/lib/sync-settings.css?v=2";
 const PRIVACY_URL = "https://spirevault.app/sync-privacy";

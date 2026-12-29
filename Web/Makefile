@@ -105,6 +105,18 @@ preflight:
 	@# Section filters (By character mode + ascension, the Ascensions climber
 	@# and ladder) and the per-character win streak: offline, no browser.
 	@node scripts/verify-stat-filters.mjs || { echo "✘ stat filters check failed"; exit 1; }
+	@# Best win streaks by climber and mode, and the Overview's Last run
+	@# widget walking back through runs (offline, no browser).
+	@node scripts/verify-win-streaks.mjs || { echo "✘ win streaks check failed"; exit 1; }
+	@# A run's history (which floor each card came, went or was upgraded),
+	@# what the run page says about it, and the page a shared link serves.
+	@node scripts/verify-run-log.mjs || { echo "✘ run history check failed"; exit 1; }
+	@node scripts/verify-run-page.mjs || { echo "✘ run page check failed"; exit 1; }
+	@node scripts/verify-run-link-page.mjs || { echo "✘ shared run page check failed"; exit 1; }
+	@# The first Slay the Spire: its saves read right, its runs and settings
+	@# stay apart from Slay the Spire 2's, and the logos lead to each other.
+	@node scripts/verify-sts1-parser.mjs || { echo "✘ first game's save reader check failed"; exit 1; }
+	@node scripts/verify-game-shelves.mjs || { echo "✘ two games check failed"; exit 1; }
 	@# Recent Runs "go by date": day keys, quick picks, the calendar's month
 	@# grid and its labels (offline, no browser).
 	@node scripts/verify-run-dates.mjs || { echo "✘ run-dates check failed"; exit 1; }

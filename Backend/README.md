@@ -35,6 +35,21 @@ KV (`LOBBIES` namespace, name kept for backward compat):
 | `funnel:diag-ev:<ISO>:<reason>`  | detail string                 | 30 d   | recent diag events with user agent  |
 | `funnel:roster-first:<steamID>`  | ISO timestamp                 | none   | first time on roster (forever)      |
 
+Shared runs are rows in the `RunLinksDO` Durable Object, not KV
+(`src/run-links-store.ts`): the run and its history as the player shared them,
+the preview picture, and the Steam ID that may stop the link. The ID is never
+given out. Pictures go after 180 days. `DELETE /account` removes the player's
+links. To take a link down:
+`curl -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" $WORKER/run-links/<id>`
+
+To stop whoever made a link from sharing at all (every link they have goes,
+and new ones are refused), use one of their links while it still opens. Block
+first: a link that is already gone cannot say who made it.
+`curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" $WORKER/run-links/<id>/block`
+The same address with `-X DELETE` undoes it, and `GET /run-links/blocked`
+lists the blocks by link. None of these say who the player is. A block keeps
+the Steam ID, and stays when that player deletes their account.
+
 Nothing private — every field originates either from the user's own input
 (status / note / Discord handle) or from the public Steam Web API. There is
 no run history, deck data, payment info, or moderation log.

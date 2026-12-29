@@ -9579,6 +9579,7 @@ html:not([data-ui="next"]) .run-filter-chips .chart-chip { white-space: nowrap; 
 /* ── Run detail modal ─────────────────────────────────────────────── */
 .modal-run-detail {
   width: min(880px, 96vw);
+  max-width: none;
   max-height: 90vh;
   display: flex;
   flex-direction: column;
@@ -9780,10 +9781,14 @@ html:not([data-ui="next"]) .run-filter-chips .chart-chip { white-space: nowrap; 
   text-decoration-color: rgba(255, 255, 255, 0.2);
 }
 .run-detail-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
   display: flex;
   gap: 8px;
   padding: 14px 22px;
-  background: rgba(0, 0, 0, 0.2);
+  border-top: 1px solid var(--border);
+  background: var(--card);
   flex-wrap: wrap;
 }
 .run-detail-empty {
@@ -10200,6 +10205,9 @@ html:not([data-ui="next"]) .run-filter-chips .chart-chip { white-space: nowrap; 
 .path-node {
   position: relative;
   display: flex;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
   flex-direction: column;
   align-items: center;
   gap: 3px;
@@ -10211,7 +10219,8 @@ html:not([data-ui="next"]) .run-filter-chips .chart-chip { white-space: nowrap; 
   border: 1px solid rgba(255, 255, 255, 0.08);
   transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
 }
-.path-node:hover {
+.path-node:hover,
+.path-node.is-peeking {
   transform: translateY(-2px);
   background: rgba(255, 255, 255, 0.06);
   border-color: rgba(255, 255, 255, 0.22);
@@ -13725,3 +13734,97 @@ html.is-desktop-host .empty-state-cta-upload {
   100% { transform: translateX(240%)  rotate(18deg); }
 }
 
+
+/* ==========================================================================
+   Win streaks, climber by mode (lib/win-streaks.js). Both looks: the new one
+   only sets the colors (styles/src/surfaces/win-streaks.css).
+   ========================================================================== */
+.ws-table {
+  --ws-text: var(--text);
+  --ws-text-2: var(--text-2);
+  --ws-line: 1px solid var(--border);
+  --ws-hot: var(--win, #6dd97c);
+  --ws-record: var(--gold, #d4af37);
+  --ws-number-font: inherit;
+  --ws-face-edge: 1px solid var(--border-strong, var(--border));
+  --ws-face-radius: 9px;
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--ws-text);
+  font-variant-numeric: tabular-nums;
+}
+.ws-panel {
+  padding: 8px 20px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card, rgb(255 255 255 / 0.03));
+}
+.ws-note { margin: 6px 0; color: var(--text-2); font-size: 0.8125rem; }
+.ws-table :is(th, td) {
+  padding: 8px 6px;
+  border-top: var(--ws-line);
+  text-align: center;
+  vertical-align: middle;
+}
+.ws-table thead :is(th, td) {
+  padding-top: 4px;
+  border-top: 0;
+  color: var(--ws-text-2);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+.ws-table tbody th {
+  width: 34%;
+  font-weight: 700;
+  text-align: left;
+}
+.ws-who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+}
+.ws-face {
+  display: grid;
+  flex: none;
+  place-items: end center;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border: var(--ws-face-edge);
+  border-radius: var(--ws-face-radius);
+  background: rgb(255 255 255 / 0.05);
+}
+.ws-face img { width: 32px; height: 34px; object-fit: contain; object-position: 50% 100%; }
+.ws-face svg { width: 22px; height: 22px; align-self: center; }
+/* The number stays on the column's center; "2 now" hangs beside it. */
+.ws-cell { position: relative; display: inline-block; }
+.ws-cell b { font-family: var(--ws-number-font); font-size: 1.5rem; font-weight: 800; line-height: 1; }
+.ws-now {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 8px);
+  color: var(--ws-text-2);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  white-space: nowrap;
+  transform: translateY(-50%);
+}
+.ws-now.is-hot { color: var(--ws-hot); }
+.ws-table .is-record b { color: var(--ws-record); }
+.ws-table :is(.is-zero, .is-none) { color: var(--ws-text-2); }
+.ws-table .is-zero b { opacity: 0.7; }
+.ws-anyone th { color: var(--ws-text-2); }
+.ws-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (max-width: 480px) {
+  .ws-panel { padding: 6px 12px; }
+  .ws-who { gap: 8px; }
+  .ws-now { position: static; display: block; margin-top: 3px; transform: none; }
+}

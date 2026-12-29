@@ -92,6 +92,24 @@
     if (isDesktop) root.classList.add("is-desktop-host");
     root.setAttribute("data-host", isDesktop ? "desktop" : "web");
 
+    // Which game this page shows (lib/game.js reads it): Slay the Spire (1)
+    // or Slay the Spire 2 (2). The apps and the overlay know only the second.
+    // The server says it for a shared run (functions/r/[id].js); an address
+    // that names a game, a run or a Co-op page says it too. Otherwise it is
+    // the side this visitor looked at last.
+    var runInUrl = param("run");
+    var game = root.getAttribute("data-game");
+    if (isDesktop || isOverlay) game = "2";
+    else if (game !== "1" && game !== "2") {
+      game = param("game");
+      // A shared run (/r/...) is somebody else's: it doesn't choose this visitor's side.
+      if (game === "1" || game === "2") { if (!/^\/r\//.test(window.location.pathname)) write("vault.web.game", game); }
+      else if (runInUrl) game = runInUrl.indexOf("s1-") === 0 ? "1" : "2";
+      else if (param("tab") === "coop" || /^\/(coop|party)/.test(window.location.pathname)) game = "2";
+      else game = read("vault.web.game");
+    }
+    root.setAttribute("data-game", game === "1" ? "1" : "2");
+
     var ui = param("ui");
     var source = "link";
     // ?ui=fresh replays a first visit: forget the chosen look and the
@@ -144,8 +162,9 @@
       if (prefs.reducedMotion === true) root.classList.add("prefer-reduced-motion");
     } catch (e) { /* corrupt prefs: script.js rewrites them */ }
 
-    if (params && (params.has("ui") || params.has("theme"))) {
+    if (params && (params.has("ui") || params.has("theme") || params.has("game"))) {
       try {
+        params.delete("game");
         params.delete("ui");
         params.delete("theme");
         var query = params.toString();
@@ -157,10 +176,15 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link id="vault-legacy-fonts" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@700;900&family=Cinzel:wght@700;800;900&display=swap" rel="stylesheet" />
-  <link id="vault-legacy-css" rel="stylesheet" href="/styles.css?v=169" />
+  <link id="vault-legacy-css" rel="stylesheet" href="/styles.css?v=182" />
   <!-- Co-op Play card (structure + classic paint). The new look loads it again
        inside the legacy layer below and repaints it from styles.next.css. -->
   <link id="vault-coop-play-css" rel="stylesheet" href="/lib/coop-play.css?v=11" />
+  <!-- The run page's shared parts, written for both looks, so it stays out of
+       the legacy layer (data-v-layered tells lib/ui/legacy-layer.js to leave it). -->
+  <link rel="stylesheet" href="/lib/run-page.css?v=13" data-v-layered="1" />
+  <!-- The two games' logos, for both looks too. -->
+  <link rel="stylesheet" href="/lib/game-switch.css?v=13" data-v-layered="1" />
   <!-- Phone fixes for the shared markup. The media attribute keeps it out of
        desktop rendering entirely (a non-matching sheet is fetched at idle
        priority and never applied). -->
@@ -185,11 +209,11 @@
         '<link rel="preload" as="font" type="font/woff2" crossorigin href="/assets/fonts/grenze-gotisch-latin-var-v1.woff2">' +
         '<style id="vault-legacy-layer">' +
           '@layer v-override, legacy, v-reset, v-tokens, v-base, v-shell, v-components, v-surfaces, v-host, v-util;' +
-          '@import url("/styles.css?v=169") layer(legacy);' +
+          '@import url("/styles.css?v=182") layer(legacy);' +
           '@import url("/styles.mobile.css?v=4") layer(legacy) (max-width: 880px);' +
           '@import url("/lib/coop-play.css?v=11") layer(legacy);' +
         '</style>' +
-        '<link rel="stylesheet" href="/styles.next.css?v=32">' +
+        '<link rel="stylesheet" href="/styles.next.css?v=45">' +
         // The header is drawn by lib/ui, which script.js only imports once it
         // has itself loaded and run, and whose stage code sits four imports
         // deep: on a phone network each level was another round trip before
@@ -197,11 +221,11 @@
         // flattens that to one. The tokens must match the imports exactly
         // (check-asset-versions fails the build when one file is referenced
         // at two tokens).
-        '<link rel="modulepreload" href="/script.js?v=273">' +
-        '<link rel="modulepreload" href="/lib/stats-engine.js?v=12">' +
-        '<link rel="modulepreload" href="/lib/history-store.js?v=9">' +
-        '<link rel="modulepreload" href="/lib/ui/index.js?v=25">' +
-        '<link rel="modulepreload" href="/lib/ui/stage.js?v=7">' +
+        '<link rel="modulepreload" href="/script.js?v=286">' +
+        '<link rel="modulepreload" href="/lib/stats-engine.js?v=26">' +
+        '<link rel="modulepreload" href="/lib/history-store.js?v=22">' +
+        '<link rel="modulepreload" href="/lib/ui/index.js?v=38">' +
+        '<link rel="modulepreload" href="/lib/ui/stage.js?v=21">' +
         '<link rel="modulepreload" href="/lib/ui/stage-scenes.js?v=2">' +
         '<link rel="modulepreload" href="/lib/ui/stage-life.js?v=2">' +
         '<link rel="modulepreload" href="/lib/ui/stage-life-list.js?v=1">' +
@@ -433,6 +457,15 @@
         </button>
       </div>
 
+      <!-- The two games' own logos: which one this page shows. The boot script
+           set <html data-game>, so the right one is lit from the first paint
+           (lib/game-switch.css). On phones the row at the top of #app-content
+           takes over. -->
+      <div class="game-switch" role="group" aria-label="Which game">
+        <a href="/?game=1" data-show-game="1" aria-label="Slay the Spire" draggable="false"><img src="/assets/sts1/logos/one.webp" width="340" height="275" alt="" draggable="false"></a>
+        <a href="/?game=2" data-show-game="2" aria-label="Slay the Spire 2" draggable="false"><img src="/assets/sts1/logos/two.webp" width="320" height="180" alt="" draggable="false"></a>
+      </div>
+
       <div class="sidebar-divider"></div>
 
       <nav class="sidebar-nav" aria-label="Sections">
@@ -609,6 +642,10 @@
     </aside>
 
     <main id="app-content" class="content" role="main">
+      <div class="game-switch game-switch--phone" role="group" aria-label="Which game">
+        <a href="/?game=1" data-show-game="1" aria-label="Slay the Spire" draggable="false"><img src="/assets/sts1/logos/one.webp" width="340" height="275" alt="" draggable="false"></a>
+        <a href="/?game=2" data-show-game="2" aria-label="Slay the Spire 2" draggable="false"><img src="/assets/sts1/logos/two.webp" width="320" height="180" alt="" draggable="false"></a>
+      </div>
       <!-- =================== Overview =================== -->
       <article class="tab-panel" data-tab="overview" aria-labelledby="tab-overview-title" hidden>
         <div class="panel-head v-has-stage">
@@ -1110,6 +1147,126 @@
             <!-- exactly what goes wrong if you reference a webp that isn't uploaded     -->
             <!-- yet (Cloudflare caches the SPA-fallback HTML at that path for a year).  -->
             <!-- Add the <figure class="news-post-banner"> block back once art ships.    -->
+            <!-- ====== Post 018, Dec 29 2026: Slay the Spire joins, run links for anyone, card floors, Last run ====== -->
+            <!-- LATEST_NEWS_POST_ID in script.js: "post-018-2026-12-29-slay-the-spire".          -->
+            <!-- Set the date in the eyebrow (two places) and the id to the day it ships.         -->
+            <!-- Banner is a real screenshot of the first game's Characters tab with example runs; -->
+            <!-- its three files ship in the same deploy as this markup (see the post-007 note).   -->
+            <article class="news-post" id="news-018" data-news-id="018" data-news-eyebrow="Update · December 29, 2026" data-news-tags="Update,Slay the Spire,Run links,Overview" aria-labelledby="news-018-title">
+              <figure class="news-post-banner">
+                <picture>
+                  <source media="(max-width: 720px)" srcset="/assets/news/post-018-phone-720-v1.webp 1x, /assets/news/post-018-phone-1440-v1.webp 2x" />
+                  <img loading="lazy" src="/assets/news/post-018-banner-v1.webp" alt="SpireVault showing Slay the Spire. The logos of both games sit at the top of the sidebar, with the first one lit. The Watcher's painting fills the header, and below it the Characters tab has a card for each climber: Ironclad, Silent, Defect and Watcher." decoding="async" />
+                </picture>
+              </figure>
+              <header class="news-post-head">
+                <span class="news-post-eyebrow">Update &middot; December 29, 2026</span>
+                <h3 class="news-post-title" id="news-018-title">Slay the Spire joins SpireVault, and run links open for anyone</h3>
+                <p class="news-post-byline">
+                  Corey
+                  <span class="news-post-byline-sep">&middot;</span>
+                  <span class="news-post-byline-meta">~4 min read</span>
+                </p>
+              </header>
+
+              <div class="news-post-body">
+                <p class="news-lede">
+                  The first game is here. Tap its logo, point SpireVault at your Slay the Spire folder, and your old climbs get the same stats as your new ones. A link to a run now opens for anyone you send it to. Run pages know the floor each card came from, and your last run has a place on Overview. A lot of this started as a list from a player on Reddit, and it all ships today.
+                </p>
+
+                <h4 class="news-post-section">Slay the Spire, next to Slay the Spire&nbsp;2</h4>
+                <p>
+                  <strong>Two logos.</strong> They sit at the top of the sidebar, or across the top of the page on a phone. Tap one and SpireVault turns to that game. On the Slay the Spire side, the header shows the climber you pick: Ironclad, Silent, Defect or Watcher.
+                </p>
+                <p>
+                  <strong>Bring in your climbs.</strong> Press <strong>Find my runs</strong> and choose the game&rsquo;s folder, or drag it onto the page. To find it, right-click Slay the Spire in Steam, then Manage, then Browse local files. The game keeps one file per climb in there, so your old runs come along too.
+                </p>
+                <p>
+                  <strong>The same tabs.</strong> Win rates by climber, ascensions up to A20, top relics, cards, and every run with its path, deck and relics, all drawn with that game&rsquo;s own art. It works in both looks.
+                </p>
+                <p>
+                  <strong>Then and now.</strong> Once a browser holds runs from both games, the Slay the Spire Overview sets one climber&rsquo;s record in the first game beside their record in the second.
+                </p>
+
+                <h4 class="news-post-section">Run links open for anyone</h4>
+                <p>
+                  <strong>Copy link</strong> on a run used to make a link that only worked for you. Now it opens for anyone, without a sign-in, for runs from either game. Paste it in Discord and the run&rsquo;s picture comes with it: the climber, how it ended, the relics and the deck.
+                </p>
+                <p>
+                  You sign in with Steam to make a link, so that only you can stop it. Open the run and press <strong>Stop sharing</strong>, and the link no longer opens.
+                </p>
+                <p>
+                  What a link keeps:
+                </p>
+                <ul class="news-bullets">
+                  <li>The run and its floor by floor history, until you stop sharing it. The page never says whose run it is.</li>
+                  <li>The run&rsquo;s picture, for 180 days.</li>
+                  <li>Your Steam ID, so the link is yours to stop. It&rsquo;s never shown to anyone.</li>
+                </ul>
+
+                <h4 class="news-post-section">Every card, and the floor it came from</h4>
+                <p>
+                  <strong>Your deck in pickup order.</strong> A run page lays out every card in the order you picked it up, with the floor under it. <strong>Stacked</strong> puts the copies back together. Point at a card, or tap it on a phone, to see it large, with the floors where you picked it up, upgraded it or enchanted it.
+                </p>
+                <p>
+                  <strong>Lost along the way.</strong> The cards you removed or transformed have their own row, with the floor each one left on.
+                </p>
+                <p>
+                  <strong>Every room opens.</strong> Pick a room on your path to see the fight and how many turns it took, your HP and gold, what you took and what you passed on.
+                </p>
+                <p>
+                  The arrows at the top of the page, or the left and right keys, take you to the next run. Runs you&rsquo;ve already loaded pick all of this up the next time SpireVault reads your folder.
+                </p>
+
+                <h4 class="news-post-section">Your last run, on Overview</h4>
+                <p>
+                  <strong>Last run</strong> is a new widget with your newest climb: how it ended, its relics and its cards. Step back through older runs with the arrows, or tap a climber&rsquo;s face to see only theirs. Point at a card or a relic to read it. If you&rsquo;ve arranged your own Overview, you&rsquo;ll find it under <strong>Add widget</strong>.
+                </p>
+
+                <h4 class="news-post-section">Best win streaks</h4>
+                <p>
+                  Characters has a new table: your best win streak with each climber in every mode you&rsquo;ve played, and the streak you&rsquo;re on now. Daily and custom runs don&rsquo;t count, as in the game. There&rsquo;s a <strong>Win streaks</strong> widget for Overview too.
+                </p>
+
+                <h4 class="news-post-section">Smaller things</h4>
+                <ul class="news-bullets">
+                  <li>The cards in <strong>Picks that win</strong> are sharper, and they open large when you point at one.</li>
+                  <li>The sample runs now end at Slay the Spire&nbsp;2&rsquo;s own bosses. They used to name bosses from the first game.</li>
+                </ul>
+
+                <h4 class="news-post-section">What isn&rsquo;t done yet</h4>
+                <p>
+                  <strong>Slay the Spire runs stay in the browser you load them in.</strong> They don&rsquo;t go to your Steam copy, so your phone won&rsquo;t have them. SpireVault Sync only reads Slay the Spire&nbsp;2, so press <strong>Refresh</strong> after a climb in the first game.
+                </p>
+                <p>
+                  <strong>Some floor details need the computer you play on.</strong> Your Steam copy doesn&rsquo;t hold when a card was upgraded, enchanted or removed, so your phone can&rsquo;t show it. A run link can, if you copy it on that computer.
+                </p>
+                <p>
+                  The Mac and Windows apps show Slay the Spire&nbsp;2 only, and so does Co-op. The Overview widgets are in the new look only.
+                </p>
+                <p>
+                  If something looks wrong, the report link below comes straight to me. A screenshot and which look you were on is all I need. Keep climbing.
+                </p>
+
+                <p class="news-post-signoff">
+                  Corey
+                </p>
+              </div>
+
+              <footer class="news-post-foot">
+                <div class="news-post-foot-meta">
+                  <span class="news-post-tag">Update</span>
+                  <span class="news-post-tag">Slay the Spire</span>
+                  <span class="news-post-tag">Run links</span>
+                  <span class="news-post-tag">Overview</span>
+                </div>
+                <div class="news-post-foot-actions">
+                  <a class="action-link" href="/?game=1&amp;tab=overview">Open Slay the Spire &rarr;</a>
+                  <a class="action-link" href="https://github.com/c3rooks/SpireVault/issues/new" target="_blank" rel="noopener">Report an issue &rarr;</a>
+                </div>
+              </footer>
+            </article>
+
             <!-- ====== Post 017, Nov 29 2026: SpireVault Sync for Chrome and Safari, the run you're on, game icons, iPhone coming ====== -->
             <!-- LATEST_NEWS_POST_ID in script.js: "post-017-2026-11-29-spirevault-sync".          -->
             <!-- Ships in the one release: SpireVault Sync 0.2.0 live in the Chrome Web Store, the -->
@@ -2552,7 +2709,7 @@
   <div class="drop-overlay" id="drop-overlay" hidden>
     <div class="drop-overlay-card">
       <div class="drop-overlay-icon" aria-hidden="true">↑</div>
-      <h2>Drop your STS2 save folder here</h2>
+      <h2 id="drop-overlay-title">Drop your STS2 save folder here</h2>
       <p>Or any <code>.run</code> files. Everything stays on your device — nothing uploads.</p>
     </div>
   </div>
@@ -2568,6 +2725,7 @@
     <div class="modal modal-run-detail">
       <header class="modal-head">
         <h2 id="run-detail-title">Run details</h2>
+        <div class="rp-nav" id="run-detail-nav" role="group" aria-label="Go through your runs"></div>
         <button class="modal-close" id="run-detail-close" aria-label="Close">×</button>
       </header>
       <div class="modal-body" id="run-detail-body">
@@ -2628,7 +2786,8 @@
           <canvas id="share-canvas" width="880" height="620" aria-label="Run share card preview"></canvas>
         </div>
         <div class="share-actions">
-          <button class="btn-primary" id="share-download" type="button">Download PNG</button>
+          <button class="btn-primary" id="share-copy-link" type="button" title="Copy a link to this run that anyone can open">Copy link</button>
+          <button class="btn-ghost" id="share-download" type="button">Download PNG</button>
           <button class="btn-ghost" id="share-copy-image" type="button">Copy image</button>
           <button class="btn-ghost" id="share-copy-md" type="button">Copy as markdown</button>
         </div>
@@ -2749,6 +2908,6 @@
   })();
   </script>
   <script src="/run-coach.js?v=5" defer></script>
-  <script src="/script.js?v=273" type="module"></script>
+  <script src="/script.js?v=286" type="module"></script>
 </body>
 </html>

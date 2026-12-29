@@ -5,6 +5,8 @@
 // hands over the run files this page does not hold yet. This file decides
 // what "does not hold yet" means and how new runs join the ones on screen.
 
+import { joinRuns } from "./run-copies.js?v=12";
+
 /** Tags on window messages; must match Extension/lib/messages.js. */
 export const FROM_PAGE = "spirevault-page";
 export const FROM_EXTENSION = "spirevault-sync";
@@ -35,14 +37,9 @@ const MAX_KNOWN_ENTRIES = 20_000;
  * @returns {R[]}
  */
 export function mergeWithLoaded(fresh, { loaded, live }) {
-  const freshIds = new Set();
-  for (const run of fresh) if (run?.id) freshIds.add(run.id);
-  const merged = [...fresh];
-  for (const run of loaded || []) {
-    if (run?.id && !freshIds.has(run.id)) merged.push(run);
-  }
-  if (live && !fresh.some((run) => run?.inProgress) && !isSuperseded(live, fresh)) merged.push(live);
-  return merged;
+  const merged = joinRuns([fresh, loaded]);
+  const keepsLive = live && !fresh.some((run) => run?.inProgress) && !isSuperseded(live, fresh);
+  return keepsLive ? [...merged, live] : merged;
 }
 
 /** True when a new finished run is the live run itself, or began after it did. */

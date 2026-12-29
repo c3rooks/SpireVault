@@ -150,7 +150,14 @@ function buildCardPicks(charKey, won) {
   return picks;
 }
 
-const KILLED_BY = ["Time Eater", "Awakened One", "Champ", "Bronze Automaton", "The Guardian", "Slime Boss", "Lagavulin", "Hexaghost", "Sentries"];
+/** By act: what ends a sample run there. Slay the Spire 2's own bosses. */
+const KILLED_BY = Object.freeze({
+  1: ["vantom", "ceremonial_beast", "the_kin", "waterfall_giant", "soul_fysh", "lagavulin_matriarch"],
+  2: ["the_insatiable", "knowledge_demon", "kaiser_crab"],
+  3: ["queen", "test_subject", "aeonglass"],
+});
+/** Mid-afternoon of the day played, but never later than an hour ago. */
+const LATEST_END = 3600_000;
 
 /** Build a synthetic per-act path that matches STS2's actual floor
  *  layout. STS2 has THREE acts in Early Access (no separate
@@ -236,8 +243,9 @@ function buildPathByAct(floor, victory) {
 
 function makeRun({ character, ascension, victory, floor, daysAgo, durationSec }) {
   const charKey = character;  // already lowercase canonical
-  const startedAt = new Date(NOW - daysAgo * DAY + 18 * 3600_000 - durationSec * 1000);
-  const endedAt   = new Date(NOW - daysAgo * DAY + 18 * 3600_000);
+  const endedMs = Math.min(NOW - daysAgo * DAY + 18 * 3600_000, NOW - LATEST_END);
+  const startedAt = new Date(endedMs - durationSec * 1000);
+  const endedAt   = new Date(endedMs);
   return {
     id: `demo-${charKey}-${daysAgo}-${ascension}-${rInt(1000, 9999)}`,
     character: charKey,
@@ -252,7 +260,7 @@ function makeRun({ character, ascension, victory, floor, daysAgo, durationSec })
     deckAtEnd: buildDeck(charKey, victory),
     cardPicks: buildCardPicks(charKey, victory),
     pathByAct: buildPathByAct(floor, victory),
-    killedBy: victory ? null : pickFrom(KILLED_BY),
+    killedBy: victory ? null : pickFrom(KILLED_BY[Math.min(3, Math.ceil(floor / 17))]),
   };
 }
 

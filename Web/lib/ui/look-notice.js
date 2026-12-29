@@ -69,6 +69,25 @@ function visiblePaletteButton() {
   );
 }
 
+/**
+ * Where the card goes when, below the palette button, it would lie over the
+ * two games' logos: beside them, or under them where there is no room.
+ * @param {{ left: number, top: number, width: number, height: number }} card
+ * @returns {{ left: number, top: number } | null} null when it covers neither logo
+ */
+function clearOfLogos(card) {
+  const logos = [...document.querySelectorAll(".game-switch")]
+    .map((el) => el.getBoundingClientRect())
+    .find((box) => box.width > 0 && box.height > 0);
+  if (!logos) return null;
+  const isCovered = card.left < logos.right && card.left + card.width > logos.left
+    && card.top < logos.bottom && card.top + card.height > logos.top;
+  if (!isCovered) return null;
+  const beside = logos.right + GAP_PX;
+  const fitsBeside = beside + card.width <= window.innerWidth - EDGE_PX;
+  return fitsBeside ? { left: beside, top: card.top } : { left: card.left, top: logos.bottom + GAP_PX };
+}
+
 /** Points the card at the palette button, or parks it at the bottom. */
 function place() {
   if (!notice) return;
@@ -77,6 +96,7 @@ function place() {
   anchor = next;
   notice.classList.toggle("is-docked", !anchor);
   if (!anchor) {
+    notice.classList.remove("is-apart");
     notice.style.left = "";
     notice.style.top = "";
     notice.style.removeProperty("--tail-x");
@@ -92,9 +112,13 @@ function place() {
   const fitsBelow = below + height <= window.innerHeight - EDGE_PX;
   const top = fitsBelow ? below : Math.max(EDGE_PX, box.top - height - GAP_PX);
   const tail = Math.max(TAIL_INSET_PX, Math.min(centre - left, width - TAIL_INSET_PX));
+  const clear = clearOfLogos({ left, top, width, height });
   notice.classList.toggle("is-above", !fitsBelow);
-  notice.style.left = `${Math.round(left)}px`;
-  notice.style.top = `${Math.round(top)}px`;
+  // Away from the button there is nothing for the tail to point at; the ring
+  // around the button still says which one is meant.
+  notice.classList.toggle("is-apart", clear !== null);
+  notice.style.left = `${Math.round(clear?.left ?? left)}px`;
+  notice.style.top = `${Math.round(clear?.top ?? top)}px`;
   notice.style.setProperty("--tail-x", `${Math.round(tail)}px`);
 }
 
@@ -144,6 +168,9 @@ function handleClick(event) {
 
 function show() {
   if (notice || readStorage(STORAGE_SEEN)) return;
+  // Someone reading a shared run came for the run. The notice waits for a
+  // visit to the app itself.
+  if (window.location.pathname.startsWith("/r/")) return;
   notice = document.createElement("aside");
   notice.id = NOTICE_ID;
   notice.className = "v-look-notice";

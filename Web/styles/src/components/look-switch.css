@@ -86,7 +86,9 @@
 /* ---- The notice ------------------------------------------------------------ */
 .v-look-notice {
   position: fixed;
-  z-index: 140;
+  /* Over the page, under an open dialog (.modal-backdrop is 50): someone
+     reading a run is not made to answer this first. */
+  z-index: 49;
   width: min(352px, calc(100vw - 24px));
   padding: var(--v-space-4);
   border: var(--v-outline);
@@ -182,7 +184,8 @@
   bottom: calc(var(--v-space-4) + env(safe-area-inset-bottom));
   left: auto;
 }
-.v-look-notice.is-docked .v-look-notice-tail {
+.v-look-notice.is-docked .v-look-notice-tail,
+.v-look-notice.is-apart .v-look-notice-tail {
   display: none;
 }
 @media (max-width: 880px) {

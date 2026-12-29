@@ -438,22 +438,33 @@
 }
 .v-pick-art {
   display: block;
-  width: min(100%, 92px);
+  width: min(100%, 132px);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
   aspect-ratio: 205 / 256;
   margin-bottom: 4px;
-  overflow: hidden;
-  border-radius: 6px;
-  box-shadow: 3px 3px 0 var(--v-ink);
   transform: rotate(-2deg);
   transition: transform var(--v-dur-2) var(--v-ease-spring, ease);
 }
+.v-pick-art:focus-visible {
+  outline: 3px solid var(--v-title);
+  outline-offset: 3px;
+}
 .v-pick:nth-child(2) .v-pick-art { transform: rotate(1.5deg); }
 .v-pick:nth-child(3) .v-pick-art { transform: rotate(-0.5deg); }
+/* One pixel per point: a tilted card's words blur, so there they stand straight. */
+@media (max-resolution: 1.4dppx) {
+  .v-pick:nth-child(n) .v-pick-art { transform: none; }
+}
 .v-pick-art img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  /* Around the card itself: the picture has clear edges. */
+  filter: drop-shadow(3px 3px 0 var(--v-ink));
 }
 .v-pick-name {
   max-width: 100%;

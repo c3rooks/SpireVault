@@ -20,10 +20,12 @@
  * Ascensions climber, ladder and party, the Runs mode and party chips) with
  * each climber's win streak (Custom and daily runs left out), the Co-op and
  * Custom tags on run rows and each climber's record in an open Ascensions
- * level, in both looks (`--only filters`).
+ * level, in both looks (`--only filters`), and Slay the Spire beside
+ * Slay the Spire 2 in Safari's engine too (`--only games`).
  */
 
 import { chromium } from "playwright";
+import { runBothGames } from "./e2e/both-games.mjs";
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -1105,6 +1107,23 @@ async function runNewsPost(browser) {
     await context.close();
   });
 
+  await check("on a phone the newest post shows its whole banner, in both looks", async () => {
+    for (const path of ["/?ui=next", CLASSIC_PATH]) {
+      for (const width of [320, 390]) {
+        const { context, page: p } = await open(browser, path, { viewport: { width, height: 844 } });
+        await p.evaluate(() => window.SpireVault.switchTab("news"));
+        await p.waitForFunction(() => document.querySelector(".news-post:not([hidden]) .news-post-banner img")?.naturalWidth > 0);
+        const cut = await p.evaluate(() => {
+          const img = document.querySelector(".news-post:not([hidden]) .news-post-banner img");
+          const box = img.getBoundingClientRect();
+          return Math.abs(1 - (box.width / box.height) / (img.naturalWidth / img.naturalHeight));
+        });
+        assert.ok(cut < 0.01, `${path} at ${width}px cuts ${(cut * 100).toFixed(1)}% off the banner`);
+        await context.close();
+      }
+    }
+  });
+
   await check("\"What's new\" opens the beta post from Settings", async () => {
     const { context, page: p } = await open(browser, CLASSIC_PATH);
     await p.evaluate(() => window.SpireVault.switchTab("settings"));
@@ -1588,7 +1607,7 @@ async function runCards(browser) {
   await check("the large card faces are on disk at twice the size", async () => {
     const { context, page: p } = await open(browser, "/?ui=next");
     const result = await p.evaluate(async () => {
-      const { CARD_ART_HD, hdCardSrc } = await import("/lib/ui/card-art-hd.js?v=1");
+      const { CARD_ART_HD, hdCardSrc } = await import("/lib/card-art-hd.js?v=12");
       const manifest = await (await fetch("/assets/sts2/manifest.json")).json();
       const withLarge = manifest.cards.filter((slug) => !CARD_ART_HD.missing.has(slug));
       const bad = [];
@@ -1662,7 +1681,9 @@ async function runCards(browser) {
     await p.evaluate(() => window.SpireVault.switchTab("cards"));
     await p.waitForSelector("#cards-body img");
     await p.waitForTimeout(800);
-    assert.deepEqual(requests.filter((pathname) => /cards-hd|card-art-hd/.test(pathname)), []);
+    // The list of which cards have one (card-art-hd.js) does load: the run
+    // page's panel shows a card large in both looks.
+    assert.deepEqual(requests.filter((pathname) => /cards-hd/.test(pathname)), []);
     assert.deepEqual(errors, []);
     await context.close();
   });
@@ -4038,6 +4059,7 @@ const GROUPS = Object.freeze({
   widths: runWidths,
   arrange: runArrange,
   filters: runStatFilters,
+  games: () => runBothGames({ open, check }),
 });
 
 /** @returns {string[]} the group names to run */

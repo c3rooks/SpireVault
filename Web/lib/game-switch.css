@@ -1,0 +1,164 @@
+/* game-switch.css
+   The two games' own logos that turn this page from one game to the other
+   (lib/game.js), in both looks. The markup is in index.html: one pair under
+   the brand in the sidebar, one full-width row at the top of the content for
+   phones and tablets, where the sidebar is a bar. <html data-game> lights the
+   right one before the first paint. */
+
+.game-switch {
+  --gs-ink: #06030f;
+  --gs-off: rgb(255 255 255 / 0.04);
+  --gs-on: rgb(255 122 26 / 0.16);
+  --gs-edge: 1px solid rgb(212 175 55 / 0.22);
+  --gs-lit: #d4af37;
+  --gs-radius: 10px;
+  --gs-shadow: none;
+  --gs-shadow-on: 0 0 0 1px var(--gs-lit);
+  --gs-focus: #ffa05c;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 0 14px 14px;
+}
+html[data-ui="next"] .game-switch {
+  --gs-off: var(--v-bg-deep);
+  --gs-on: var(--v-surface-1);
+  --gs-edge: 2px solid var(--v-ink);
+  --gs-lit: var(--v-title);
+  --gs-radius: 11px;
+  --gs-shadow: 3px 3px 0 var(--v-ink);
+  --gs-shadow-on: 0 0 0 2px var(--v-ink), 3px 3px 0 2px var(--v-ink);
+  --gs-focus: var(--v-title);
+  padding: 0 3px 0 0;
+}
+.game-switch a {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  height: 62px;
+  padding: 0;
+  border: var(--gs-edge);
+  border-radius: var(--gs-radius);
+  background: var(--gs-off);
+  box-shadow: var(--gs-shadow);
+  cursor: pointer;
+  transition: transform 120ms ease, background-color 120ms ease;
+}
+.game-switch img {
+  display: block;
+  width: auto;
+  filter: saturate(0.6) brightness(0.78);
+  transition: filter 120ms ease;
+}
+.game-switch [data-show-game="1"] img { height: 50px; }
+.game-switch [data-show-game="2"] img { height: 43px; }
+.game-switch a:hover img { filter: none; }
+.game-switch a:active { transform: translate(1px, 1px); }
+.game-switch a:focus-visible {
+  outline: 3px solid var(--gs-focus);
+  outline-offset: 3px;
+}
+
+/* The game on this page. */
+html:not([data-game="1"]) .game-switch [data-show-game="2"],
+html[data-game="1"] .game-switch [data-show-game="1"] {
+  border-color: var(--gs-lit);
+  background: var(--gs-on);
+  box-shadow: var(--gs-shadow-on);
+  cursor: default;
+}
+html:not([data-game="1"]) .game-switch [data-show-game="2"] img,
+html[data-game="1"] .game-switch [data-show-game="1"] img { filter: none; }
+
+/* One game only in the apps: nothing to switch. */
+html[data-host="desktop"] .game-switch,
+.game-switch--phone { display: none; }
+/* The logos say which game this is. */
+html[data-host="web"] .sidebar-sub { display: none; }
+
+@media (max-width: 880px) {
+  .sidebar .game-switch { display: none; }
+  html[data-host="web"] .game-switch--phone {
+    display: grid;
+    gap: 10px;
+    padding: 10px 16px 12px;
+    background: #0a0714;
+    border-bottom: 1px solid rgb(212 175 55 / 0.14);
+  }
+  html[data-host="web"][data-ui="next"] .game-switch--phone {
+    padding: 10px 18px 12px 16px;
+    background: var(--v-bg-deep);
+    border-bottom: 2px solid var(--v-ink);
+  }
+  .game-switch--phone a { height: 56px; }
+  .game-switch--phone [data-show-game="1"] img { height: 46px; }
+  .game-switch--phone [data-show-game="2"] img { height: 40px; }
+}
+
+/* What only Slay the Spire 2 has. */
+html[data-game="1"] :is(.nav-row[data-tab="coop"], .toolbar-pulse, .panel-pulse, [data-action="sync-setup"]) { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .game-switch a, .game-switch img { transition: none; }
+}
+
+/* ---- Classic look: the header follows the picked climber -------------------------
+   Their character-select painting at the right, fading into the dark, and the
+   four stone buttons that pick it. The painting is 1600 px wide, so it is never
+   drawn wider than 800. (The new look has its own: styles/src/surfaces/first-game.css.) */
+html[data-game="1"]:not([data-ui="next"]) .tab-panel:is([data-tab="overview"], [data-tab="characters"], [data-tab="ascensions"], [data-tab="relics"], [data-tab="cards"]) > .panel-head {
+  --fg-dark: #0d0910;
+  --fg-art: none;
+  --fg-face: 26%;
+  background-color: var(--fg-dark);
+  background-image: linear-gradient(90deg, var(--fg-dark) 1%, transparent 58%), var(--fg-art);
+  background-position: right center, right var(--fg-face);
+  background-size: min(802px, 82%) 100%, min(800px, 82%) auto;
+}
+html[data-game="1"][data-banner="ironclad"]:not([data-ui="next"]) .tab-panel[data-tab] > .panel-head { --fg-art: url("/assets/sts1/paintings/ironclad.webp"); }
+html[data-game="1"][data-banner="silent"]:not([data-ui="next"]) .tab-panel[data-tab] > .panel-head { --fg-art: url("/assets/sts1/paintings/silent.webp"); }
+html[data-game="1"][data-banner="defect"]:not([data-ui="next"]) .tab-panel[data-tab] > .panel-head { --fg-art: url("/assets/sts1/paintings/defect.webp"); }
+html[data-game="1"][data-banner="watcher"]:not([data-ui="next"]) .tab-panel[data-tab] > .panel-head { --fg-art: url("/assets/sts1/paintings/watcher.webp"); }
+
+html[data-game="1"]:not([data-ui="next"]) .companion-slot {
+  width: auto;
+  height: auto;
+}
+html[data-game="1"]:not([data-ui="next"]) .banner-climbers {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid rgb(212 175 55 / 0.28);
+  border-radius: 11px;
+  background: rgb(8 5 12 / 0.78);
+}
+html[data-game="1"]:not([data-ui="next"]) .banner-climbers button {
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+  opacity: 0.55;
+}
+html[data-game="1"]:not([data-ui="next"]) .banner-climbers button:is(:hover, :focus-visible, [aria-pressed="true"]) { opacity: 1; }
+html[data-game="1"]:not([data-ui="next"]) .banner-climbers button[aria-pressed="true"] { box-shadow: 0 0 0 2px #d4af37; }
+html[data-game="1"]:not([data-ui="next"]) .banner-climbers button:focus-visible { outline: 2px solid #ffa05c; outline-offset: 3px; }
+html[data-game="1"]:not([data-ui="next"]) .banner-climbers img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* The stone has a clear margin of its own. */
+  transform: scale(1.2);
+}
+/* The portrait rail stands on the painting here: more dark under it. */
+html[data-game="1"]:not([data-ui="next"]) .tab-panel[data-tab="characters"] > .panel-head { background-image: linear-gradient(90deg, var(--fg-dark) 30%, rgb(13 9 16 / 0.35) 78%), var(--fg-art); }
+@media (max-width: 880px) {
+  html[data-game="1"]:not([data-ui="next"]) .tab-panel:is([data-tab="overview"], [data-tab="characters"], [data-tab="ascensions"], [data-tab="relics"], [data-tab="cards"]) > .panel-head {
+    background-image: linear-gradient(90deg, var(--fg-dark) 1%, rgb(13 9 16 / 0.15) 100%), var(--fg-art);
+  }
+  html[data-game="1"]:not([data-ui="next"]) .tab-panel[data-tab] > .panel-head .panel-head-title-wrap { align-self: flex-start; }
+  html[data-game="1"]:not([data-ui="next"]) .banner-climbers { width: max-content; }
+}

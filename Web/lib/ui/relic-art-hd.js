@@ -19,7 +19,7 @@ export const RELIC_ART_HD = Object.freeze({
  * @returns {string | null}
  */
 export function hdRelicSrc(src) {
-  const match = src ? /\/relics\/([^/?]+)\.webp(?:\?.*)?$/.exec(src) : null;
+  const match = src ? /\/sts2\/relics\/([^/?]+)\.webp(?:\?.*)?$/.exec(src) : null;
   if (!match || !RELIC_ART_HD.slugs.has(match[1])) return src;
   return `${RELIC_ART_HD.dir}/${match[1]}.webp`;
 }

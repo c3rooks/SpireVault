@@ -827,6 +827,7 @@ body:has(#run-compare-modal:not([hidden])) .compare-bar {
 #run-detail-modal:has(.v-rd[data-char="regent"]) { --v-char: var(--v-char-regent); }
 #run-detail-modal:has(.v-rd[data-char="necrobinder"]) { --v-char: var(--v-char-necrobinder); }
 #run-detail-modal:has(.v-rd[data-char="fool"]) { --v-char: var(--v-char-fool); }
+#run-detail-modal:has(.v-rd[data-char="watcher"]) { --v-char: var(--v-char-watcher); }
 #run-detail-modal:has(.v-rd[data-char=""]) .modal-head { background: var(--v-title); }
 #run-detail-modal .modal-run-detail {
   width: min(940px, calc(100vw - 48px));
@@ -1083,8 +1084,11 @@ body:has(#run-compare-modal:not([hidden])) .compare-bar {
   width: 14px;
   border-top: 2.5px dashed color-mix(in srgb, var(--v-on-paper) 55%, transparent);
 }
-.v-node.is-boss + .v-node::before,
+/* A boss sits 6px higher, so the road into it starts 6px lower. */
 .v-node + .v-node.is-boss::before {
+  top: 27px;
+}
+.v-node.is-boss + .v-node::before {
   top: 21px;
 }
 .v-node-orb {
@@ -1093,6 +1097,9 @@ body:has(#run-compare-modal:not([hidden])) .compare-bar {
   place-items: center;
   width: var(--orb);
   height: var(--orb);
+  padding: 0;
+  color: var(--v-on-paper);
+  cursor: pointer;
   border: var(--v-outline);
   border-radius: 50%;
   background: var(--v-paper-2);
@@ -1277,51 +1284,12 @@ body:has(#run-compare-modal:not([hidden])) .compare-bar {
   font-weight: 800;
   text-transform: uppercase;
 }
-.v-rd-deck {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
-  gap: var(--v-space-4) var(--v-space-3);
-  margin: 0;
-  padding: 0 6px 6px 0;
-  list-style: none;
+.v-node-orb:focus-visible {
+  outline: 3px solid var(--v-ink);
+  outline-offset: 3px;
 }
-.v-rd-card {
-  position: relative;
-  min-width: 0;
-}
-.v-rd-card-art {
-  position: relative;
-  display: block;
-  aspect-ratio: 205 / 256;
-  transition: transform var(--v-dur-2) var(--v-ease-spring);
-}
-.v-rd-card-art img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  filter: drop-shadow(2px 2px 0 var(--v-ink));
-}
-/* A stack of copies reads as a little pile. */
-.v-rd-card.is-stack .v-rd-card-art::before,
-.v-rd-card.is-stack .v-rd-card-art::after {
-  content: "";
-  position: absolute;
-  inset: 4% 6% 2% 6%;
-  z-index: -1;
-  border: var(--v-outline);
-  border-radius: 10px;
-  background: var(--v-paper-2);
-  transform: rotate(4deg) translate(4px, 1px);
-}
-.v-rd-card.is-stack .v-rd-card-art::after {
-  transform: rotate(-3deg) translate(-3px, 2px);
-}
-.v-rd-card-art {
-  isolation: isolate;
-}
-.v-rd-card:hover .v-rd-card-art {
-  transform: translateY(-4px) rotate(-1.5deg);
+.v-node-orb.is-peeking {
+  background: var(--v-gold);
 }
 .v-rd-card-fallback {
   width: 100%;
@@ -1330,25 +1298,6 @@ body:has(#run-compare-modal:not([hidden])) .compare-bar {
   border-radius: 10px;
   background: var(--v-paper-2);
   font-size: var(--v-text-lg);
-}
-.v-rd-card-count {
-  position: absolute;
-  top: -8px;
-  right: -6px;
-  z-index: 2;
-  display: grid;
-  place-items: center;
-  min-width: 32px;
-  height: 28px;
-  padding: 0 6px;
-  border: var(--v-outline);
-  border-radius: var(--v-radius-pill);
-  background: var(--v-on-paper);
-  box-shadow: 2px 2px 0 var(--v-ink);
-  color: var(--v-paper);
-  font-size: var(--v-text-sm);
-  font-weight: 800;
-  line-height: 1;
 }
 .v-rd-picks {
   display: grid;
@@ -1937,16 +1886,14 @@ body:has(#run-compare-modal:not([hidden])) .compare-bar {
   .v-node.is-boss {
     --orb: 50px;
   }
-  .v-node.is-boss + .v-node::before,
   .v-node + .v-node.is-boss::before {
+    top: 25px;
+  }
+  .v-node.is-boss + .v-node::before {
     top: 19px;
   }
   .v-rd-relics {
     grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
-  }
-  .v-rd-deck {
-    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
-    gap: var(--v-space-3) var(--v-space-2);
   }
   .v-rd-picks {
     grid-template-columns: minmax(0, 1fr);
@@ -2107,12 +2054,10 @@ body:has(#run-compare-modal:not([hidden])) .compare-bar {
 @media (prefers-reduced-motion: reduce) {
   .v-run,
   .v-run-btn,
-  .v-rd-card-art,
   .v-runs-chip {
     transition: none;
   }
-  .v-run:hover,
-  .v-rd-card:hover .v-rd-card-art {
+  .v-run:hover {
     transform: none;
   }
   [data-enter] .v-run-meter i,
@@ -2123,12 +2068,10 @@ body:has(#run-compare-modal:not([hidden])) .compare-bar {
 }
 .prefer-reduced-motion .v-run,
 .prefer-reduced-motion .v-run-btn,
-.prefer-reduced-motion .v-rd-card-art,
 .prefer-reduced-motion .v-runs-chip {
   transition: none;
 }
-.prefer-reduced-motion .v-run:hover,
-.prefer-reduced-motion .v-rd-card:hover .v-rd-card-art {
+.prefer-reduced-motion .v-run:hover {
   transform: none;
 }
 .prefer-reduced-motion [data-enter] .v-run-meter i,

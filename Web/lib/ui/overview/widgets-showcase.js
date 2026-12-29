@@ -8,6 +8,7 @@
 // partySize). Every rate says how many climbs it stands on and waits for
 // enough of them. Styles: styles/src/surfaces/overview-showcase.css.
 
+import { cardFaces, cardImg } from "../../card-faces.js?v=10";
 import { esc, fixed } from "../html.js?v=1";
 import { dayKey, addDays, countByDay, weekStartFor } from "../../run-dates.js?v=1";
 
@@ -364,20 +365,40 @@ function cardsModel(ctx) {
   const rows = [...tally]
     .filter(([, t]) => t.runs >= CARD_MIN_CLIMBS)
     .map(([id, t]) => ({ id, ...t, rate: t.wins / t.runs, ...wilson(t.wins, t.runs) }))
-    .map((row) => ({ ...row, label: ctx.h.cardLabel(row.id), src: ctx.h.cardImageSrc(row.id), lift: (row.rate - baseline) * 100 }));
-  return {
+    .map((row) => ({ ...row, label: ctx.h.cardLabel(row.id), ...cardFaces(ctx.h.cardImageSrc(row.id)), lift: (row.rate - baseline) * 100 }));
+  const shown = {
     withPicks,
     baseline,
     best: rows.filter((r) => r.rate > baseline).sort((a, b) => b.lo - a.lo).slice(0, CARD_ROWS),
     worst: rows.filter((r) => r.rate < baseline).sort((a, b) => a.hi - b.hi).slice(0, CARD_ROWS),
   };
+  picksOnShow = Object.freeze({ best: shown.best, worst: shown.worst });
+  return shown;
 }
 
-function cardFace(row) {
+/** The cards on show, for the panel over each. */
+let picksOnShow = Object.freeze({ best: [], worst: [] });
+
+/** @param {string} key "pick-best:0" or "pick-worst:2" @returns {any} what the panel says (run-page-view.js peekHtml) */
+export function pickPeek(key) {
+  const [kind, at] = key.split(":");
+  const row = ({ "pick-best": picksOnShow.best, "pick-worst": picksOnShow.worst })[kind]?.[Number(at)];
+  if (!row) return null;
+  return {
+    ...row,
+    rows: [
+      { label: "With it", value: `${plural(row.wins, "win")} in ${plural(row.runs, "climb")}` },
+      { label: "Win rate", value: `${fixed(row.rate * 100)}%` },
+    ],
+  };
+}
+
+/** @param {any} row @param {number} i @param {"best"|"worst"} side */
+function cardFace(row, i, side) {
   const sign = row.lift >= 0 ? "+" : "−";
   return `
         <li class="v-pick">
-          <span class="v-pick-art">${row.src ? `<img src="${esc(row.src)}" alt="" loading="lazy" decoding="async" width="205" height="256">` : ""}</span>
+          <button class="v-pick-art" type="button" data-peek="pick-${side}:${i}" aria-label="${esc(row.label)}">${cardImg(row)}</button>
           <span class="v-pick-name">${esc(row.label)}</span>
           <span class="v-pick-lift ${row.lift >= 0 ? "is-win" : "is-loss"}">${sign}${fixed(Math.abs(row.lift), 0)}<small> pts</small></span>
           <span class="v-pick-n">${plural(row.runs, "climb")}</span>
@@ -396,8 +417,8 @@ function cardsHtml(model, { order }) {
         <span class="v-chip">vs your <b>${fixed(model.baseline * 100)}%</b></span>
       </header>
       <div class="v-picks-cols">
-        <div><p class="v-impact-head is-win">Take these</p><ol class="v-picks-row">${model.best.map(cardFace).join("") || '<li class="v-impact-empty">Nothing clears the bar yet</li>'}</ol></div>
-        <div><p class="v-impact-head is-loss">Think twice</p><ol class="v-picks-row">${model.worst.map(cardFace).join("") || '<li class="v-impact-empty">Nothing stands out</li>'}</ol></div>
+        <div><p class="v-impact-head is-win">Take these</p><ol class="v-picks-row">${model.best.map((row, i) => cardFace(row, i, "best")).join("") || '<li class="v-impact-empty">Nothing clears the bar yet</li>'}</ol></div>
+        <div><p class="v-impact-head is-loss">Think twice</p><ol class="v-picks-row">${model.worst.map((row, i) => cardFace(row, i, "worst")).join("") || '<li class="v-impact-empty">Nothing stands out</li>'}</ol></div>
       </div>
       <p class="v-sc-note">Climbs where you picked the card at least once, ranked so a lucky few climbs can't top the list.</p>
     </section>`;

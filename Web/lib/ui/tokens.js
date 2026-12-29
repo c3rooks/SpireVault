@@ -7,7 +7,7 @@
 
 /** The five playable characters, in roster order. */
 /** Characters with a colour token (--v-char-<key>). Not all have a theme. */
-export const CHARACTER_KEYS = Object.freeze(["ironclad", "silent", "defect", "regent", "necrobinder", "fool"]);
+export const CHARACTER_KEYS = Object.freeze(["ironclad", "silent", "defect", "regent", "necrobinder", "fool", "watcher"]);
 
 const FALLBACK_VAR = "var(--v-text-2)";
 

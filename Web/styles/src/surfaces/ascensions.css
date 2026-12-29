@@ -21,6 +21,8 @@
      standard bands' colours. */
   --tier-blitz: var(--v-info);
   --asc-taper: 4.4%;
+  /* Levels above the ground floor: the roof sits on the last one. */
+  --asc-levels: 10;
   display: flex;
   flex-direction: column;
 }
@@ -145,7 +147,7 @@
 .v-asc-roof {
   position: relative;
   display: block;
-  width: calc((100% - 10 * var(--asc-taper)) * 0.92 * 0.82);
+  width: calc((100% - var(--asc-levels) * var(--asc-taper)) * 0.92 * 0.82);
   height: 64px;
   margin-bottom: calc(var(--v-outline-w) * -1);
 }

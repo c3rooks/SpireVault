@@ -48,6 +48,8 @@ export function normalizeRun(run) {
     if (k === "regent"   || k === "re" || k === "rg") return "regent";
     if (k === "necrobinder" || k === "nb" || k === "binder") return "necrobinder";
     if (k === "defect"   || k === "df" || k === "de") return "defect";
+    // Only in the first game, whose run ids say so (lib/sts1-run-parser.js).
+    if (k === "watcher" && String(run.id ?? "").startsWith("s1-")) return "watcher";
     return null;
   })();
   // Rollups (macOS CLI history.json) keep the save's mode under
@@ -317,7 +319,7 @@ export async function extractRuns(parsed, context = {}) {
     // `immutable` for a year, so an unversioned URL here would pin whatever
     // parser a user first downloaded. This is the file that has to change the
     // day STS2 ships a new save schema. Bump on every parser edit.
-    const { parseSTS2Run } = await import("./sts2-run-parser.js?v=7");
+    const { parseSTS2Run } = await import("./sts2-run-parser.js?v=21");
     const r = parseSTS2Run(parsed, "drop.run", context);
     if (!r) return { ok: false, error: "File has STS2 run shape but couldn't be parsed." };
     return { ok: true, runs: [r] };
@@ -330,7 +332,10 @@ export async function extractRuns(parsed, context = {}) {
   else if (Array.isArray(parsed?.history)) arr = parsed.history;
   else return { ok: false, error: "Couldn't find a run list in this file." };
 
-  const runs = arr.map(normalizeRun).filter(Boolean);
+  // Runs of the first game keep everything their own save said.
+  const isFirstGame = (run) => String(run?.id ?? "").startsWith("s1-");
+  const reread = arr.some(isFirstGame) ? (await import("./sts1-run-parser.js?v=14")).rereadSts1Run : normalizeRun;
+  const runs = arr.map((run) => (isFirstGame(run) ? reread(run) : normalizeRun(run))).filter(Boolean);
   return { ok: true, runs };
 }
 

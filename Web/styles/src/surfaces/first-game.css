@@ -1,0 +1,178 @@
+/* ==========================================================================
+   Slay the Spire's side of the page (<html data-game="1">, lib/game.js): the
+   first game's teal, and the header with the picked climber's painting
+   (lib/ui/stage-hero.js). The player's own theme, when they chose one, keeps
+   its colors; only the default palette turns teal.
+   ========================================================================== */
+:root[data-game="1"][data-theme="inked"] {
+  --v-bg: #0b2e38;
+  --v-bg-deep: #07222b;
+  --v-surface-1: #11485a;
+  --v-surface-2: #196075;
+  --v-line: #2f8398;
+  --v-text-2: #bfe6ea;
+  --v-text-3: #8cc0c8;
+  --v-accent: #e8502e;
+  --v-accent-hi: #ff8a62;
+  --v-glow-a: #147084;
+  --v-glow-b: #4a1a14;
+  --v-stage-sky-1: #1a0808;
+  --v-stage-near: #0b2e38;
+}
+
+/* ---- The painting ---------------------------------------------------------- */
+/* Each painting fades into its own dark: the edge, the middle, the light.
+   --hero-*: how wide it is drawn and where, so the face clears the toolbar. */
+.v-hero {
+  --hero-a: #170607;
+  --hero-b: #3a0a0a;
+  --hero-c: #6d120e;
+  --hero-w: clamp(430px, 45vw, 648px);
+  --hero-right: 0px;
+  --hero-top: 0px;
+  position: absolute;
+  inset: 0 0 calc(var(--v-ledge-h) - 12px);
+  overflow: hidden;
+  background: radial-gradient(60% 120% at 62% 60%, var(--hero-c) 0%, var(--hero-b) 48%, var(--hero-a) 100%);
+}
+.v-hero[data-hero="silent"] {
+  --hero-a: #040d04;
+  --hero-b: #0b2208;
+  --hero-c: #1c4a0c;
+  --hero-w: clamp(430px, 39vw, 560px);
+  --hero-top: -6px;
+}
+.v-hero[data-hero="defect"] {
+  --hero-a: #050a22;
+  --hero-b: #0a1a4a;
+  --hero-c: #12408a;
+}
+.v-hero[data-hero="watcher"] {
+  --hero-a: #0b0616;
+  --hero-b: #1f0f33;
+  --hero-c: #4a1c58;
+  --hero-right: -46px;
+}
+.v-hero img {
+  position: absolute;
+  top: var(--hero-top);
+  right: var(--hero-right);
+  width: var(--hero-w);
+  max-width: none;
+  height: auto;
+  mask-image:
+    linear-gradient(90deg, transparent 0, rgb(0 0 0 / 0.55) 22%, #000 46%),
+    linear-gradient(180deg, transparent 0, #000 26%);
+  mask-composite: intersect;
+}
+.v-hero-veil {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--hero-a) 78%, transparent),
+    color-mix(in srgb, var(--hero-a) 35%, transparent) 34%,
+    transparent 62%
+  );
+}
+
+/* ---- Whose painting: the game's stone character buttons ---------------------- */
+.banner-climbers {
+  position: absolute;
+  right: var(--stage-gutter);
+  bottom: calc(var(--v-ledge-h) + 8px);
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: var(--v-outline);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--v-ink) 74%, transparent);
+  pointer-events: auto;
+}
+.banner-climbers button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity var(--v-dur-1) ease;
+}
+.banner-climbers img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* The stone has a clear margin of its own. */
+  scale: 1.2;
+}
+.banner-climbers button:hover {
+  opacity: 1;
+}
+.banner-climbers button[aria-pressed="true"] {
+  opacity: 1;
+  box-shadow: 0 0 0 2px var(--v-title);
+}
+.banner-climbers button:focus-visible {
+  outline: 3px solid var(--v-title);
+  outline-offset: 3px;
+}
+
+/* ---- By character: the paintings in the tiles ---------------------------------- */
+:root[data-game="1"] .v-char-art {
+  place-items: stretch;
+  background: var(--v-bg-deep);
+}
+:root[data-game="1"] .v-char-art img {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  object-fit: cover;
+  object-position: 74% 8%;
+  filter: none;
+}
+:root[data-game="1"] .v-char[data-char="silent"] .v-char-art img { object-position: 88% 30%; }
+:root[data-game="1"] .v-char[data-char="defect"] .v-char-art img { object-position: 82% 34%; }
+:root[data-game="1"] .v-char[data-char="watcher"] .v-char-art img { object-position: 52% 22%; }
+
+/* ---- Portraits: square crops of the paintings, filling their frames ------------- */
+:root[data-game="1"] :is(.v-run-sigil, .v-rd-plate, .v-cmp-plate, .v-lr-plate, .v-cb-plate) img {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  margin: 0;
+  object-fit: cover;
+  object-position: 50% 30%;
+  filter: none;
+}
+:root[data-game="1"] .v-cb-plate img { object-position: 74% 8%; }
+:root[data-game="1"] .v-cb[data-char="silent"] .v-cb-plate img { object-position: 88% 30%; }
+:root[data-game="1"] .v-cb[data-char="defect"] .v-cb-plate img { object-position: 82% 34%; }
+:root[data-game="1"] .v-cb[data-char="watcher"] .v-cb-plate img { object-position: 52% 22%; }
+:root[data-game="1"] .v-cb.is-unplayed .v-cb-plate img { filter: grayscale(1) brightness(0.75); }
+
+/* ---- Twenty-one levels ----------------------------------------------------------- */
+:root[data-game="1"] .v-asc {
+  --asc-taper: 2.2%;
+  --asc-levels: 20;
+}
+:root[data-game="1"] .v-asc-tiers { align-self: start; }
+:root[data-game="1"] :is(.v-asc-tier-list, .v-asc-tier) { flex: none; }
+
+@media (max-width: 880px) {
+  :root[data-game="1"] .v-asc { --asc-taper: 1.5%; }
+  .v-hero,
+  .v-hero[data-hero="silent"],
+  .v-hero[data-hero="defect"],
+  .v-hero[data-hero="watcher"] {
+    --hero-w: 420px;
+    --hero-right: -62px;
+    --hero-top: 42px;
+  }
+  .banner-climbers {
+    right: 12px;
+    gap: 4px;
+  }
+}

@@ -152,9 +152,23 @@ for (let lvl = 0; lvl <= 10; lvl++) {
   for (const constName of ["CLASS_PREFIXES", "CHAR_THEME", "CHAR_META"]) {
     const block = src.match(new RegExp(`const ${constName} = [\\s\\S]*?${ENUM_END[constName]}`));
     if (!block) { fail(`script.js: could not locate ${constName}`); continue; }
-    if (/watcher/i.test(block[0])) fail(`script.js ${constName} still references Watcher`);
+    // The Watcher is a climber of the first game only: she has a theme and a
+    // name, and none of Slay the Spire 2's cards carry her prefix.
+    if (constName === "CLASS_PREFIXES" && /watcher/i.test(block[0])) fail(`script.js ${constName} still references Watcher`);
     for (const ch of [...ROSTER, ...BETA_ROSTER]) {
       if (!block[0].includes(ch)) fail(`script.js ${constName} is missing "${ch}"`);
+    }
+  }
+}
+
+{
+  const src = readFileSync(join(WEB, "lib/game.js"), "utf8");
+  const rosters = [...src.matchAll(/roster: Object\.freeze\(\[([^\]]*)\]\)/g)].map((m) => m[1]);
+  if (rosters.length !== 2) fail("lib/game.js: could not locate the two rosters");
+  else {
+    if (/watcher/i.test(rosters[1])) fail("lib/game.js puts the Watcher in Slay the Spire 2");
+    for (const ch of [...ROSTER, ...BETA_ROSTER]) {
+      if (!rosters[1].includes(`"${ch}"`)) fail(`lib/game.js roster of Slay the Spire 2 is missing "${ch}"`);
     }
   }
 }

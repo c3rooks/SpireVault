@@ -75,6 +75,9 @@ const MANIFEST = [
   ["v-surfaces", "surfaces/overview-grid.css"],
   ["v-surfaces", "surfaces/overview-widgets.css"],
   ["v-surfaces", "surfaces/overview-showcase.css"],
+  ["v-surfaces", "surfaces/overview-last-run.css"],
+  ["v-surfaces", "surfaces/win-streaks.css"],
+  ["v-surfaces", "surfaces/overview-then-now.css"],
   ["v-surfaces", "surfaces/overview-arrange.css"],
   ["v-surfaces", "surfaces/overview-tour.css"],
   ["v-surfaces", "surfaces/empty.css"],
@@ -87,6 +90,7 @@ const MANIFEST = [
   ["v-surfaces", "surfaces/coop.css"],
   ["v-surfaces", "surfaces/community.css"],
   ["v-surfaces", "surfaces/settings.css"],
+  ["v-surfaces", "surfaces/first-game.css"],
   ["v-host", "host/desktop.css"],
   ["v-util", "util/util.css"],
 ];

@@ -10,12 +10,15 @@
 // (stats wording, names, art paths) so both looks keep computing every number
 // the same way.
 
+import { IS_FIRST_GAME } from "../../game.js?v=14";
 import { esc } from "../html.js?v=1";
 import { handHtml, winRateHtml, charactersHtml, relicsHtml, sectionTitleHtml, overviewHtml } from "../views.js?v=10";
 import { trendChartHtml, floorChartHtml } from "../charts.js?v=2";
 import { createLayout, columnPlan } from "./layout.js?v=1";
-import { MORE_WIDGETS, VISIT_WIDGET } from "./widgets-more.js?v=2";
-import { SHOWCASE_WIDGETS } from "./widgets-showcase.js?v=1";
+import { MORE_WIDGETS, VISIT_WIDGET } from "./widgets-more.js?v=16";
+import { SHOWCASE_WIDGETS } from "./widgets-showcase.js?v=10";
+import { LAST_RUN_WIDGET } from "./last-run.js?v=14";
+import { THEN_NOW_WIDGET } from "./then-now.js?v=14";
 
 const RECENT_PATH_RUNS = 20;
 const RECENT_FORM_RUNS = 10;
@@ -42,6 +45,12 @@ const LAST_BEAT = 16;
  * @property {(id: string) => string|null} relicImageSrc
  * @property {(id: string) => string} cardLabel
  * @property {(id: string) => string|null} cardImageSrc
+ * @property {(run: object) => object} runGlance  one run for the Last run widget
+ * @property {() => boolean} isSample  the runs on show are the sample ones, not the player's
+ * @property {() => ReadonlyArray<{ key: string, name: string, face: object }>} climbers  the roster, in order
+ * @property {() => ReadonlyArray<any>} otherGameRuns  the other game's runs in this browser
+ * @property {() => string} bannerClimber  the climber on the first game's banner
+ * @property {(runs: ReadonlyArray<object>) => string} winStreaks  the streak table, "" when no run counts
  *
  * @typedef {Object} OverviewContext
  * @property {number} now                     epoch ms, for "this week" numbers
@@ -132,9 +141,13 @@ function relicsModel(ctx) {
   };
 }
 
+/** Co-op and the live counts are Slay the Spire 2's; "Then and now" is the first game's. */
+const ONLY_IN_TWO = Object.freeze(["coop", "community"]);
+
 /** @type {ReadonlyArray<Widget>} */
-const WIDGET_LIST = [
+const ALL_WIDGETS = [
   VISIT_WIDGET,
+  LAST_RUN_WIDGET,
   {
     id: "hand",
     title: "Your hand",
@@ -172,6 +185,18 @@ const WIDGET_LIST = [
     needs: "One climb",
     model: (ctx) => (ctx.h.characterPanel ? ctx.h.characterPanel(ctx.report) : { characters: ctx.h.characterRows(ctx.report) }),
     html: (model, { order }) => charactersHtml(model, order),
+  },
+  {
+    id: "streaks",
+    title: "Win streaks",
+    blurb: "Best and current win streak for every climber, in every mode.",
+    category: "characters",
+    sizes: ["M", "L", "W"],
+    defaultSize: "L",
+    reveals: true,
+    needs: "One climb",
+    model: (ctx) => ctx.h.winStreaks(ctx.runs),
+    html: (table, { order }) => table && `<section class="v-panel" data-reveal style="--r:${order}"><h3 class="v-eyebrow">Best win streaks</h3>${table}</section>`,
   },
   {
     id: "trend",
@@ -235,6 +260,11 @@ const WIDGET_LIST = [
   ...MORE_WIDGETS,
 ];
 
+/** The widgets this game has. */
+const WIDGET_LIST = IS_FIRST_GAME
+  ? [...ALL_WIDGETS.filter((widget) => !ONLY_IN_TWO.includes(widget.category)), THEN_NOW_WIDGET]
+  : ALL_WIDGETS;
+
 /** Every widget, by id. */
 export const WIDGETS = Object.freeze(Object.fromEntries(WIDGET_LIST.map((widget) => [widget.id, Object.freeze(widget)])));
 
@@ -257,8 +287,10 @@ export const CATALOG = Object.freeze(
 export const DEFAULT_ENTRIES = Object.freeze([
   { id: "hand" },
   { id: "notices" },
+  { id: "lastRun" },
   { id: "winRate" },
   { id: "characters" },
+  ...(IS_FIRST_GAME ? [{ id: "thenNow" }] : []),
   { id: "heading", settings: { text: "Trends", sub: "win rate over time, and where climbs end" } },
   { id: "trend" },
   { id: "floors" },

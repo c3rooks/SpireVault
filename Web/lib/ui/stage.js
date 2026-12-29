@@ -17,8 +17,10 @@
 // line) and its click handlers; only the markup is ours. The figures are the
 // game's sprites re-inked for this stage by scripts/build-stage-sprites.mjs.
 
+import { IS_FIRST_GAME } from "../game.js?v=14";
 import { esc } from "./html.js?v=1";
 import { STAGE_ACTOR_ART } from "./stage-actors.js?v=2";
+import { heroHtml } from "./stage-hero.js?v=14";
 import { STAGE_PROPS } from "./stage-props.js?v=1";
 import { dealScene, peekScene, preloadScene, sceneFarHtml, sceneMidHtml, sceneTints } from "./stage-scenes.js?v=2";
 
@@ -163,6 +165,7 @@ function torchesHtml(recent) {
  * @property {number} hiLevel   highest ascension reached, -1 when none
  * @property {number} [cap]     top ascension level (defaults to 10)
  * @property {ReadonlyArray<{ won: boolean, label?: string }>} [recent]  last runs, oldest → newest
+ * @property {{ climber: string }} [hero]  the first game: this climber's painting in place of a scene
  * @property {string} [scene]   scenery id (stage-scenes.js) for every stage; by default each stage
  *                              is dealt its own, a new one each time its tab is shown
  */
@@ -181,11 +184,11 @@ export function stageBackdropHtml(model, sceneId = null) {
   const scene = model.scene || sceneId;
   return `
     <div class="v-stage-layer v-stage-far">
-      ${sceneFarHtml(scene)}
+      ${model.hero ? heroHtml(model.hero) : sceneFarHtml(scene)}
       ${spireHtml(hiLevel, cap)}
     </div>
     <div class="v-stage-layer v-stage-mid" aria-hidden="true">
-      ${sceneMidHtml(scene)}
+      ${model.hero ? "" : sceneMidHtml(scene)}
     </div>
     <div class="v-stage-layer v-stage-near">
       <svg class="v-stage-ledge" viewBox="0 0 1200 44" preserveAspectRatio="none" aria-hidden="true">
@@ -262,12 +265,13 @@ const FALLBACK_ASPECT = 0.66;
 const SHADOW_OVERHANG = 0.08;
 
 /**
- * Inked art for an actor, or null when none has been built for it.
+ * Inked art for an actor, or null when none has been built for it. The
+ * figures are drawn from Slay the Spire 2, so the first game has none.
  * @param {string} id
  * @returns {import("./stage-actors.js").StageActorArt | null}
  */
 export function actorArt(id) {
-  return Object.prototype.hasOwnProperty.call(STAGE_ACTOR_ART, id) ? STAGE_ACTOR_ART[id] : null;
+  return !IS_FIRST_GAME && Object.prototype.hasOwnProperty.call(STAGE_ACTOR_ART, id) ? STAGE_ACTOR_ART[id] : null;
 }
 
 /** @param {number} value */
@@ -1278,7 +1282,7 @@ function onTabOpened(event) {
   const tab = event instanceof CustomEvent && event.detail ? event.detail.tab : null;
   if (typeof tab !== "string" || tab === openTab) return;
   openTab = tab;
-  if (!lastModel || lastModel.scene) return;
+  if (!lastModel || lastModel.scene || IS_FIRST_GAME) return;
   const backdrop = document.querySelector(`.tab-panel[data-tab="${CSS.escape(tab)}"] > .panel-head > .v-stage-bg`);
   if (!backdrop) return;
   sceneOf.set(backdrop, dealScene());
@@ -1364,7 +1368,7 @@ export function renderStage(model) {
   document.querySelectorAll(".v-stage-bg").forEach((backdrop) => {
     const panel = backdrop.closest(".tab-panel");
     const onScreen = panel instanceof HTMLElement && !panel.hidden;
-    if (onScreen && !model.scene && !sceneOf.has(backdrop)) {
+    if (onScreen && !IS_FIRST_GAME && !model.scene && !sceneOf.has(backdrop)) {
       sceneOf.set(backdrop, dealScene());
       if (panel.dataset.tab) openTab = panel.dataset.tab;
     }

@@ -10,7 +10,7 @@
 // in index.html, so there is no flash. This module must agree with that
 // script on the storage keys and the list of theme ids.
 
-import { invalidateColorCache, isCharacterKey } from "./tokens.js?v=1";
+import { invalidateColorCache, isCharacterKey } from "./tokens.js?v=15";
 import { esc } from "./html.js?v=1";
 import { reduced } from "./motion.js?v=2";
 

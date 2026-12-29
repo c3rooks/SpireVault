@@ -15,6 +15,7 @@
 // Tier colours are never passed in: each element carries data-tier and the
 // colour is a token chosen in styles/src/surfaces/ascensions.css.
 
+import { IS_FIRST_GAME } from "../game.js?v=14";
 import { esc, fixed, clamp } from "./html.js?v=1";
 import { segmentedHtml, summaryHtml } from "./filter-controls.js?v=1";
 
@@ -266,11 +267,13 @@ function detailRow(level) {
     </details>`;
 }
 
+const EARLY_ACCESS_NOTE = '<p class="v-asc-note">Slay the Spire 2 is in Early Access — modifiers can shift between patches. Confirm live details on the in-game level-select screen.</p>';
+
 /** @param {AscensionsModel} model */
 function breakdown(model) {
   return `
     <div class="v-section-title v-asc-title"><h3>Detailed breakdown</h3><p>${model.climber ? "Open a level for its modifier" : "Open a level for its modifier and your climbers there"}</p></div>
-    <p class="v-asc-note">Slay the Spire 2 is in Early Access — modifiers can shift between patches. Confirm live details on the in-game level-select screen.</p>
+    ${IS_FIRST_GAME ? "" : EARLY_ACCESS_NOTE}
     <div class="v-asc-rows" data-reveal style="--r:2">
       ${model.levels.map(detailRow).join("")}
     </div>`;

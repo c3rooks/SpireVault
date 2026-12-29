@@ -223,7 +223,7 @@ function sanitizeParty(v: unknown): string[] | undefined {
 /** Trust nothing the client sends — coerce every field to its expected
  *  type and clamp lengths. Returns null if `id` or `character` are
  *  missing (the only fields we treat as load-bearing). */
-function sanitizeRun(raw: unknown): RunSummary | null {
+export function sanitizeRun(raw: unknown): RunSummary | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
   const id = clampString(r.id, 96);

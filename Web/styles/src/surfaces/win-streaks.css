@@ -1,0 +1,26 @@
+/* ==========================================================================
+   Best win streaks, climber by mode (lib/win-streaks.js), in the new look's
+   colors. The table's shape is in styles.css ("Win streaks"), shared with
+   the classic look.
+   ========================================================================== */
+.ws-table {
+  --ws-text: var(--v-text);
+  --ws-text-2: var(--v-text-2);
+  --ws-line: 2px dashed var(--v-line);
+  --ws-hot: var(--v-win);
+  --ws-record: var(--v-title);
+  --ws-number-font: var(--v-font-display);
+  --ws-face-edge: var(--v-outline);
+  --ws-face-radius: var(--v-radius-sm);
+}
+.ws-note {
+  margin-bottom: 0;
+  color: var(--v-text-2);
+  font-size: var(--v-text-sm);
+}
+.ws-table .is-record .ws-cell b {
+  color: var(--v-title);
+}
+.ws-face[class] {
+  background: color-mix(in srgb, var(--v-char) 58%, var(--v-ink));
+}

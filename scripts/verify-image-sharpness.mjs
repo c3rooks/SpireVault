@@ -6,7 +6,8 @@
  *
  * Starts Web/scripts/dev-static.mjs on its own port, opens the sample data
  * signed out, and walks each tab (plus the open relic page) in the new look on
- * a 2x laptop and a 3x phone, and in the classic look on a 2x laptop. Prints
+ * a 2x laptop, a plain 1x monitor and a 3x phone, and in the classic look on a
+ * 2x laptop. Prints
  * each stretched image once, worst first, and exits non-zero when any image is
  * stretched past the tolerance.
  *
@@ -29,10 +30,12 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const BOOT_TIMEOUT_MS = 20000;
 /** Drawn at up to this many device pixels per file pixel still reads as sharp. */
 const TOLERANCE = 1.15;
-const NOTICE_KEY = "vault.web.ui.notice";
+/** First-visit cards that would lie over the page: the new-look notice and the Overview tour. */
+const SEEN_KEYS = Object.freeze(["vault.web.ui.notice", "vault.web.overview.tour.v1"]);
 const TABS = ["overview", "characters", "ascensions", "relics", "cards", "runs", "news", "overlay", "settings"];
 const SETUPS = Object.freeze([
   { name: "new look, laptop 2x", path: "/", viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 },
+  { name: "new look, monitor 1x", path: "/", viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 },
   { name: "new look, phone 3x", path: "/", viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true },
   { name: "classic, laptop 2x", path: "/?ui=classic", viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 },
 ]);
@@ -173,9 +176,9 @@ function measureInPage() {
 async function openSetup(browser, setup) {
   const { name, path, ...contextOptions } = setup;
   const context = await browser.newContext(contextOptions);
-  await context.addInitScript((key) => {
-    try { window.localStorage.setItem(key, "seen"); } catch { /* storage blocked */ }
-  }, NOTICE_KEY);
+  await context.addInitScript((keys) => {
+    try { keys.forEach((key) => window.localStorage.setItem(key, "seen")); } catch { /* storage blocked */ }
+  }, SEEN_KEYS);
   await context.route((url) => url.hostname !== "127.0.0.1", (route) => route.abort());
   const page = await context.newPage();
   await page.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded" });

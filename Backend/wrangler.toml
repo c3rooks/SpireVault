@@ -61,9 +61,19 @@ crons = []
 name = "COOP_PLAY"
 class_name = "CoopPlayDO"
 
+# Shared runs (src/run-links-do.ts): one row per link, with its picture. Kept
+# out of KV so sharing never spends the writes sign-ins and run sync need.
+[[durable_objects.bindings]]
+name = "RUN_LINKS"
+class_name = "RunLinksDO"
+
 [[migrations]]
 tag = "v1-coop-play"
 new_sqlite_classes = ["CoopPlayDO"]
+
+[[migrations]]
+tag = "v2-run-links"
+new_sqlite_classes = ["RunLinksDO"]
 
 # Local-dev environment override. Activated by running
 #   `npx wrangler dev --env localdev`
@@ -81,6 +91,10 @@ DEV_COOP_SANDBOX = "1"
 [[env.localdev.durable_objects.bindings]]
 name = "COOP_PLAY"
 class_name = "CoopPlayDO"
+
+[[env.localdev.durable_objects.bindings]]
+name = "RUN_LINKS"
+class_name = "RunLinksDO"
 
 [[env.localdev.kv_namespaces]]
 binding = "LOBBIES"

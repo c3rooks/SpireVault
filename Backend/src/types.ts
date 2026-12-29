@@ -221,6 +221,9 @@ export interface Env {
    */
   COOP_PLAY: DurableObjectNamespace<import("./coop-play-do").CoopPlayDO>;
 
+  /** Shared runs, one object for everyone (run-links-do.ts). */
+  RUN_LINKS: DurableObjectNamespace<import("./run-links-do").RunLinksDO>;
+
   /** Web Push (coop-play-push.ts). Both unset → "ping me" is unavailable. */
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_JWK?: string;

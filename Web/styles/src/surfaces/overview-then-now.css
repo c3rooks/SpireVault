@@ -1,0 +1,124 @@
+/* ==========================================================================
+   The Overview's "Then and now" widget (lib/ui/overview/then-now.js): one
+   climber in Slay the Spire on the left, in Slay the Spire 2 on the right,
+   their records between them. Shown on the first game's side.
+   ========================================================================== */
+.v-tn {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 372px minmax(0, 1fr);
+  height: 236px;
+  overflow: hidden;
+  border: var(--v-outline);
+  border-radius: 18px;
+  background: var(--v-surface-1);
+  box-shadow: var(--v-shadow);
+}
+.v-tn-side {
+  position: relative;
+  overflow: hidden;
+}
+.v-tn-side--then { background: #4a0b0a; }
+.v-tn[data-char="silent"] .v-tn-side--then { background: #0b2208; }
+.v-tn[data-char="defect"] .v-tn-side--then { background: #0a1a4a; }
+.v-tn-side--now {
+  background: radial-gradient(
+    circle at 42% 45%,
+    color-mix(in srgb, var(--v-char) 80%, white),
+    color-mix(in srgb, var(--v-char) 74%, black) 60%,
+    color-mix(in srgb, var(--v-char) 52%, black)
+  );
+}
+.v-tn-painting {
+  position: absolute;
+  top: -26px;
+  right: -14px;
+  width: 520px;
+  max-width: none;
+  height: auto;
+}
+.v-tn-figure {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  width: auto;
+  height: 218px;
+  translate: -50% 0;
+  filter: var(--v-actor-ink);
+}
+.v-tn-logo {
+  position: absolute;
+  bottom: 12px;
+  width: auto;
+  height: 62px;
+}
+.v-tn-side--then .v-tn-logo { left: 14px; }
+.v-tn-side--now .v-tn-logo {
+  right: 14px;
+  height: 58px;
+}
+.v-tn-rows {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 18px;
+  border: solid var(--v-ink);
+  border-width: 0 2px;
+}
+.v-tn-row {
+  display: grid;
+  grid-template-columns: 1fr 128px 1fr;
+  align-items: center;
+  height: 47px;
+  border-bottom: 2px dashed var(--v-line);
+}
+.v-tn-row:last-child { border-bottom: 0; }
+.v-tn-row span {
+  color: var(--v-text-2);
+  font-size: var(--v-text-xs);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+}
+.v-tn-row b {
+  color: var(--v-paper);
+  font-family: var(--v-font-display);
+  font-size: 25px;
+  font-weight: 800;
+  font-variant-numeric: lining-nums;
+  line-height: 1;
+  white-space: nowrap;
+}
+.v-tn-row b:last-child { text-align: right; }
+.v-tn-row b.is-better { color: #5fe39a; }
+.v-tn-row small {
+  margin-left: 5px;
+  color: var(--v-text-2);
+  font-family: var(--v-font-text);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+@media (max-width: 1100px) {
+  .v-tn { grid-template-columns: minmax(0, 1fr) 330px minmax(0, 1fr); }
+}
+@media (max-width: 880px) {
+  .v-tn {
+    grid-template-columns: 1fr 1fr;
+    height: auto;
+  }
+  .v-tn-side { height: 150px; }
+  .v-tn-painting {
+    top: -14px;
+    right: -34px;
+    width: 330px;
+  }
+  .v-tn-figure { height: 142px; }
+  .v-tn-logo { height: 40px; }
+  .v-tn-side--now .v-tn-logo { height: 38px; }
+  .v-tn-side--now { order: 1; }
+  .v-tn-rows {
+    order: 2;
+    grid-column: 1 / 3;
+    padding: 8px 18px;
+    border-width: 2px 0 0;
+  }
+}

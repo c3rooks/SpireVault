@@ -94,8 +94,12 @@ import { esc } from "./html.js?v=1";
  *   roomCount: number,
  *   legend: ReadonlyArray<{ src: string, label: string }>,
  *   relics: ReadonlyArray<{ label: string, src: string|null }>,
- *   deck: ReadonlyArray<{ label: string, src: string|null, count: number, upgraded: boolean }>,
- *   deckCount: number,
+ *   deckHtml: string,    trusted, from lib/run-page-view.js (both looks share it)
+ *   deckCount: string,   "28 cards"
+ *   lostHtml: string,    trusted, likewise; "" when no card left the deck
+ *   lostCount: string,
+ *   isShared: boolean,   someone else's run, opened from its link
+ *   noteHtml: string,    trusted, the line above the buttons; "" until there is one
  *   picks: ReadonlyArray<{ floor: number, picked: string|null, skipped: ReadonlyArray<string> }>,
  *   pickCount: number,
  * }} RunDetailModel
@@ -314,7 +318,7 @@ function runRow(row, compareMode) {
       ${stamp(row.result, "v-run-stamp")}
       <span class="v-run-actions">
         <button class="v-run-btn v-run-btn--link" type="button" data-action="copy-row-link" data-run-id="${id}"
-                title="Copy a direct link to this run" aria-label="Copy link to this run"></button>
+                title="Copy a link to this run that anyone can open" aria-label="Copy link to this run"></button>
         <button class="v-run-btn v-run-btn--share" type="button" data-action="share-run" data-run-id="${id}"
                 title="Share this run" aria-label="Share this run">${icon("share")}<span>Share</span></button>
       </span>
@@ -396,10 +400,9 @@ function pathNode(node) {
     : node.mark === "abandon" ? `<span class="v-node-badge">${icon("flag")}</span>` : "";
   const sr = `Floor ${node.floor}, ${node.typeLabel}${node.mark ? `, ${MARK_LABEL[node.mark]}` : ""}`;
   return `
-    <li class="v-node v-node--${esc(node.type)}${isBoss ? " is-boss" : ""}${markClass}" title="Floor ${node.floor} · ${esc(node.typeLabel)}${node.mark ? ` · ${MARK_LABEL[node.mark]}` : ""}">
-      <span class="v-node-orb"><img class="path-node-icon" data-node-type="${esc(node.type)}" src="${esc(node.icon)}" alt="" width="32" height="32" decoding="async" aria-hidden="true">${badge}</span>
+    <li class="v-node v-node--${esc(node.type)}${isBoss ? " is-boss" : ""}${markClass}">
+      <button class="v-node-orb" type="button" data-peek="floor:${node.floor}" aria-label="${esc(sr)}"><img class="path-node-icon" data-node-type="${esc(node.type)}" src="${esc(node.icon)}" alt="" width="32" height="32" decoding="async" aria-hidden="true">${badge}</button>
       <span class="v-node-floor" aria-hidden="true">${node.floor}</span>
-      <span class="v-sr">${esc(sr)}</span>
     </li>`;
 }
 
@@ -432,10 +435,10 @@ function pathSection(model) {
   return `
     <section class="v-rd-sec v-rd-path">
       <header class="v-rd-sec-head">
-        <h4>The path you took</h4>
+        <h4>${model.isShared ? "The path they took" : "The path you took"}</h4>
         <span class="v-rd-count">${plural(model.roomCount, "room")}</span>
       </header>
-      <p class="v-rd-note">Every room you walked through, read from your <code>.run</code> file. The save only records rooms you visited, so the branches you skipped are not drawn.</p>
+      <p class="v-rd-note">Every room on the way up. Pick one to see what happened there.</p>
       ${model.acts.map(actBlock).join("")}
       <ul class="v-rd-legend" aria-label="Map legend">${legend}</ul>
     </section>`;
@@ -458,25 +461,13 @@ function relicSection(model) {
     </section>`;
 }
 
-/** @param {RunDetailModel} model */
-function deckSection(model) {
-  if (!model.deck.length) return "";
-  const items = model.deck
-    .map((card) => {
-      const name = `${card.label}${card.upgraded ? "+" : ""}`;
-      return `
-        <li class="v-rd-card${card.count > 1 ? " is-stack" : ""}${card.upgraded ? " is-upgraded" : ""}"
-            title="${esc(name)}${card.count > 1 ? ` ×${card.count}` : ""}${card.upgraded ? " (upgraded)" : ""}">
-          <span class="v-rd-card-art">${art(card, "v-rd-card-fallback")}</span>
-          ${card.count > 1 ? `<span class="v-rd-card-count" aria-hidden="true">×${card.count}</span>` : ""}
-          <span class="v-sr">${esc(name)}${card.count > 1 ? `, ${card.count} copies` : ""}</span>
-        </li>`;
-    })
-    .join("");
+/** @param {string} title @param {string} count @param {string} html trusted; "" draws nothing */
+function cardsSection(title, count, html) {
+  if (!html) return "";
   return `
     <section class="v-rd-sec">
-      <header class="v-rd-sec-head"><h4>Final deck</h4><span class="v-rd-count">${plural(model.deckCount, "card")}</span></header>
-      <ul class="v-rd-deck">${items}</ul>
+      <header class="v-rd-sec-head"><h4>${title}</h4><span class="v-rd-count">${esc(count)}</span></header>
+      ${html}
     </section>`;
 }
 
@@ -529,11 +520,15 @@ export function runDetailHtml(model) {
       <dl class="v-rd-stats">${stats}</dl>
       ${pathSection(model)}
       ${relicSection(model)}
-      ${deckSection(model)}
+      ${cardsSection("Final deck", model.deckCount, model.deckHtml)}
+      ${cardsSection("Lost along the way", model.lostCount, model.lostHtml)}
       ${picksSection(model)}
       <footer class="v-rd-actions">
-        <button class="v-btn v-btn--primary" type="button" data-action="share-from-detail">${icon("share")}<span>Share this run</span></button>
-        <button class="v-btn v-rd-copy" type="button" data-action="copy-run-link" title="Copy a direct link to this run">Copy link</button>
+        <div class="rp rp-share" data-run-share aria-live="polite"${model.noteHtml ? "" : " hidden"}>${model.noteHtml}</div>
+        ${model.isShared
+          ? '<button class="v-btn v-btn--primary" type="button" data-rp-shared="own">See your own runs</button>'
+          : `<button class="v-btn v-btn--primary" type="button" data-action="share-from-detail">${icon("share")}<span>Share this run</span></button>`}
+        <button class="v-btn v-rd-copy" type="button" data-action="copy-run-link" title="Copy a link to this run that anyone can open">Copy link</button>
         <button class="v-btn" type="button" data-action="close-detail">Close</button>
       </footer>
     </article>`;

@@ -50,6 +50,7 @@
  */
 
 import { idText, localSeat, sameId } from "./run-owner.js?v=1";
+import { writeRunLog } from "./run-log.js?v=14";
 
 // "fool" is The Fool, the STS2 public-beta character (v0.113.0). It is
 // not on the main branch yet, so only beta players' saves carry it.
@@ -338,6 +339,14 @@ export function parseSTS2Run(obj, sourceName = "unknown.run", context = {}) {
     });
   }
 
+  // When each card came and went, and what every floor did (lib/run-log.js).
+  // Not for a run still going: its history is written once, when it ends.
+  const log = inProgress ? undefined : writeRunLog({
+    deck: player.deck,
+    points: (Array.isArray(obj.map_point_history) ? obj.map_point_history : []).flatMap((act) => (Array.isArray(act) ? act : [])),
+    statsOf: (point) => (point && typeof point === "object" ? statsOf(point, player, seat.index, isCoop) : null),
+  });
+
   // Live "current state" snapshot. Two valid sources:
   //
   //   1. `players[0].current_hp / .max_hp / .gold` — this is where
@@ -404,6 +413,7 @@ export function parseSTS2Run(obj, sourceName = "unknown.run", context = {}) {
     // streaks (lib/stat-filters.js). Only present when true, so every
     // other record is what it always was.
     ...(isCustom ? { isCustom: true } : {}),
+    ...(log ? { log } : {}),
     modifiers,
     inProgress,
     currentHp,

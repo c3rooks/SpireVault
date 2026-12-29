@@ -19,20 +19,32 @@
 // legacy record forward (without deleting it — preserves the legacy
 // path for the same browser used in guest mode again later).
 //
+// The first game's runs sit beside these under the same rules, on names of
+// their own ("current.sts1", "current.sts1:<steamID>", and its own folder
+// link), so the two games never mix (lib/game.js).
+//
 // Why IndexedDB and not localStorage?
 //   `history.json` for an active player can blow past 5 MB in a hurry; that's
 //   right at the localStorage ceiling on most browsers. IndexedDB is the only
 //   cross-browser story for "blob of arbitrary JSON, read once on boot".
 // =========================================================================
 
+import { GAME, IS_FIRST_GAME, gameKey } from "./game.js?v=14";
+import { joinRuns } from "./run-copies.js?v=12";
+
 const DB_NAME = "vault-web";
 const DB_VERSION = 2;
 const STORE = "history";
 const HANDLES_STORE = "handles";
-const LEGACY_KEY = "current";
-const HANDLE_KEY = "history-file";
+/** Runs saved signed out. @param {import("./game.js").GameNumber} [game] */
+const guestKey = (game = GAME) => gameKey("current", game);
+/** Runs saved under an account. @param {string} steamID @param {import("./game.js").GameNumber} [game] */
+const accountKey = (steamID, game = GAME) => `${guestKey(game)}:${steamID}`;
+const HANDLE_FILE = "history-file";
+const HANDLE_KEY = gameKey(HANDLE_FILE);
 /** Saved `FileSystemDirectoryHandle` from showDirectoryPicker — enables silent re-scan. */
-const HANDLE_KEY_DIR = "history-directory";
+const HANDLE_DIR = "history-directory";
+const HANDLE_KEY_DIR = gameKey(HANDLE_DIR);
 
 let activeSteamID = null;
 /** The account whose runs a signed-out visitor still sees on this device
@@ -61,9 +73,9 @@ export function loadedFromFallback() {
   return servedFallback;
 }
 
-/** Resolve the IDB key for the active scope. */
-function activeHistoryKey() {
-  return activeSteamID ? `${LEGACY_KEY}:${activeSteamID}` : LEGACY_KEY;
+/** Resolve the IDB key for the active scope. @param {import("./game.js").GameNumber} [game] */
+function activeHistoryKey(game = GAME) {
+  return activeSteamID ? accountKey(activeSteamID, game) : guestKey(game);
 }
 
 function open() {
@@ -83,8 +95,9 @@ function open() {
   });
 }
 
-export async function saveHistory(record) {
-  const key = activeHistoryKey();
+/** @param {any} record @param {import("./game.js").GameNumber} [game] the game the runs are from */
+export async function saveHistory(record, game = GAME) {
+  const key = activeHistoryKey(game);
   const db = await open();
   await new Promise((res, rej) => {
     const tx = db.transaction(STORE, "readwrite");
@@ -106,16 +119,45 @@ function runCount(record) {
   return Array.isArray(record?.runs) ? record.runs.length : 0;
 }
 
-/** Reads one history record; null when absent or unreadable. */
-function readRecord(key) {
-  return new Promise((res) => {
-    open().then((db) => {
-      const tx = db.transaction(STORE, "readonly");
-      const req = tx.objectStore(STORE).get(key);
-      req.onsuccess = () => { res(req.result ?? null); db.close(); };
-      req.onerror = () => { res(null); try { db.close(); } catch {} };
-    }).catch(() => res(null));
-  });
+/**
+ * Reads one history record; null when there is none. Rejects when the store
+ * cannot be read: whoever adds to a record must not take that for "empty".
+ * @param {string} key @returns {Promise<any>}
+ */
+async function readRecord(key) {
+  const db = await open();
+  try {
+    return await new Promise((res, rej) => {
+      const req = db.transaction(STORE, "readonly").objectStore(STORE).get(key);
+      req.onsuccess = () => res(req.result ?? null);
+      req.onerror = () => rej(req.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+/** The same, for a page that shows what it can. @param {string} key */
+const readRecordIfAble = (key) => readRecord(key).catch(() => null);
+
+/**
+ * Several saved records as one: every run in any of them.
+ * @param {any[]} records most trusted first; null for one that is not there
+ */
+export function joinRecords(records) {
+  const holding = records.filter((record) => runCount(record) > 0);
+  if (holding.length < 2) return holding[0] ?? records.find(Boolean) ?? null;
+  return { ...holding[0], runs: joinRuns(holding.map((record) => record.runs)) };
+}
+
+/**
+ * Every run this browser holds of a game: the account's (or, signed out, the
+ * lapsed account's) and those saved without one.
+ * @param {import("./game.js").GameNumber} game
+ */
+export async function peekHistory(game) {
+  const accounts = [activeSteamID ?? fallbackSteamID].filter(Boolean).map((id) => accountKey(id, game));
+  return joinRecords(await Promise.all([...accounts, guestKey(game)].map(readRecord)));
 }
 
 export async function loadHistory() {
@@ -133,24 +175,24 @@ export async function loadHistory() {
     // Signed out. A lapsed sign-in must not hide runs this device saved
     // under that account: show whichever holds more, theirs or the guest's.
     if (!fallbackSteamID) return value;
-    const lapsed = await readRecord(`${LEGACY_KEY}:${fallbackSteamID}`);
+    const lapsed = await readRecordIfAble(accountKey(fallbackSteamID));
+    if (IS_FIRST_GAME) {
+      servedFallback = runCount(lapsed) > 0;
+      return joinRecords([value, lapsed]);
+    }
     if (runCount(lapsed) > runCount(value)) {
       servedFallback = true;
       return lapsed;
     }
     return value;
   }
+  // The first game's runs are only ever in this browser, a folder or a few at
+  // a time: whatever either record holds is shown.
+  if (IS_FIRST_GAME) return joinRecords([value, await readRecordIfAble(guestKey())]);
   // Signed-in path: prefer the richer record across scoped+legacy. This
   // fixes the "stuck at 1 run" class where an old scoped snapshot exists
   // but the user later imported a much larger set under legacy scope.
-  const legacy = await new Promise((res) => {
-    open().then((db2) => {
-      const tx2 = db2.transaction(STORE, "readonly");
-      const req2 = tx2.objectStore(STORE).get(LEGACY_KEY);
-      req2.onsuccess = () => { res(req2.result ?? null); db2.close(); };
-      req2.onerror = () => { res(null); try { db2.close(); } catch {} };
-    }).catch(() => res(null));
-  });
+  const legacy = await readRecordIfAble(guestKey());
 
   const scopedRuns = Array.isArray(value?.runs) ? value.runs.length : 0;
   const legacyRuns = Array.isArray(legacy?.runs) ? legacy.runs.length : 0;
@@ -183,7 +225,9 @@ export async function clearHistory(opts = {}) {
       store.delete(activeHistoryKey());
       // "Clear my runs" while signed out also clears the lapsed account's
       // runs being shown, or they would come straight back on reload.
-      if (opts.includeFallback && !activeSteamID && fallbackSteamID) store.delete(`${LEGACY_KEY}:${fallbackSteamID}`);
+      if (opts.includeFallback && !activeSteamID && fallbackSteamID) store.delete(accountKey(fallbackSteamID));
+      // Likewise the first game's runs saved before signing in, which are on screen with the account's.
+      if (opts.includeFallback && IS_FIRST_GAME) store.delete(guestKey());
     }
     tx.oncomplete = res;
     tx.onerror = () => rej(tx.error);
@@ -206,13 +250,14 @@ export async function clearHistory(opts = {}) {
 // return to "prompt" until the user grants again.
 // =========================================================================
 
-export async function saveHandle(handle) {
+/** @param {FileSystemFileHandle} handle @param {import("./game.js").GameNumber} [game] whose saves it is */
+export async function saveHandle(handle, game = GAME) {
   const db = await open();
   await new Promise((res, rej) => {
     const tx = db.transaction(HANDLES_STORE, "readwrite");
     const store = tx.objectStore(HANDLES_STORE);
-    store.put(handle, HANDLE_KEY);
-    store.delete(HANDLE_KEY_DIR);
+    store.put(handle, gameKey(HANDLE_FILE, game));
+    store.delete(gameKey(HANDLE_DIR, game));
     tx.oncomplete = () => res();
     tx.onerror    = () => rej(tx.error || new Error("saveHandle tx errored"));
     tx.onabort    = () => rej(tx.error || new Error("saveHandle tx aborted"));
@@ -243,13 +288,14 @@ export async function clearHandle() {
   db.close();
 }
 
-export async function saveDirectoryHandle(handle) {
+/** @param {FileSystemDirectoryHandle} handle @param {import("./game.js").GameNumber} [game] whose saves it holds */
+export async function saveDirectoryHandle(handle, game = GAME) {
   const db = await open();
   await new Promise((res, rej) => {
     const tx = db.transaction(HANDLES_STORE, "readwrite");
     const store = tx.objectStore(HANDLES_STORE);
-    store.put(handle, HANDLE_KEY_DIR);
-    store.delete(HANDLE_KEY);
+    store.put(handle, gameKey(HANDLE_DIR, game));
+    store.delete(gameKey(HANDLE_FILE, game));
     tx.oncomplete = () => res();
     tx.onerror    = () => rej(tx.error || new Error("saveDirectoryHandle tx errored"));
     tx.onabort    = () => rej(tx.error || new Error("saveDirectoryHandle tx aborted"));

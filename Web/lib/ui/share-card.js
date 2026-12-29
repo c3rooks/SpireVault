@@ -43,6 +43,8 @@ const LEDGE = Object.freeze([
 /**
  * @typedef {Object} ShareCardModel
  * @property {string} characterKey   "ironclad", "silent", …
+ * @property {string} gameTitle      "Slay the Spire 2"
+ * @property {string | null} [figureSrc]  the climber's own figure; set for the first game, which has no painted rooms here
  * @property {string} characterName
  * @property {string} characterColor  hex
  * @property {"win" | "loss" | "unknown"} outcome
@@ -88,6 +90,7 @@ function backdropFor(key) {
  * @returns {{ climber: string | null, planes: string[] }}
  */
 export function shareCardArt(model) {
+  if (model.figureSrc) return { climber: model.figureSrc, planes: [] };
   const art = STAGE_ACTOR_ART[model.characterKey];
   const { base, mid, front } = backdropFor(model.roomKey || model.characterKey).planes;
   return {
@@ -542,7 +545,7 @@ function drawHand(ctx, palette, model, images) {
 }
 
 /** The maker's mark: the one line that says what made this, and where. */
-function drawFooter(ctx, palette) {
+function drawFooter(ctx, palette, model) {
   const baseline = H - 26;
   ctx.font = `800 26px ${FONT_DISPLAY}`;
   const mark = "SpireVault";
@@ -557,7 +560,7 @@ function drawFooter(ctx, palette) {
 
   ctx.font = `600 15px ${FONT_TEXT}`;
   ctx.fillStyle = palette.onPaper2;
-  ctx.fillText("Run tracker for Slay the Spire 2", MARGIN + markWidth + 42, baseline - 2);
+  ctx.fillText(`Run tracker for ${model.gameTitle}`, MARGIN + markWidth + 42, baseline - 2);
 
   ctx.textAlign = "right";
   ctx.font = `800 17px ${FONT_TEXT}`;
@@ -603,7 +606,7 @@ export function drawShareCard(canvas, model, images, palette) {
   drawFacts(ctx, palette, model, textLeft, W - MARGIN);
   drawRelics(ctx, palette, model, art);
   drawHand(ctx, palette, model, art);
-  drawFooter(ctx, palette);
+  drawFooter(ctx, palette, model);
   ctx.restore();
 
   roundedPath(ctx, FRAME / 2, FRAME / 2, W - FRAME, H - FRAME, RADIUS);

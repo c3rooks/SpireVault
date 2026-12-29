@@ -6,12 +6,15 @@
 // Arrange state lives on `.v-ov[data-arrange]`, never on <html>: a root class
 // or attribute change makes lib/ui/stage.js re-fit every header.
 
-import { CATALOG, cellHtml } from "./registry.js?v=3";
-import { loadLayout, saveLayout } from "./store.js?v=3";
+import { CATALOG, cellHtml } from "./registry.js?v=17";
+import { loadLayout, saveLayout } from "./store.js?v=17";
+import { createPeek } from "../../card-peek.js?v=10";
+import { handleLastRunPress, lastRunPeek } from "./last-run.js?v=14";
+import { pickPeek } from "./widgets-showcase.js?v=10";
 import { configure } from "./layout.js?v=1";
 
-export { WIDGETS, CATALOG, DEFAULT_ENTRIES, defaultLayout, renderOverview, cellHtml } from "./registry.js?v=3";
-export { loadLayout, saveLayout, STORAGE_KEY } from "./store.js?v=3";
+export { WIDGETS, CATALOG, DEFAULT_ENTRIES, defaultLayout, renderOverview, cellHtml } from "./registry.js?v=17";
+export { loadLayout, saveLayout, STORAGE_KEY } from "./store.js?v=17";
 
 /**
  * @typedef {Object} OverviewDeps  what script.js lends the editor
@@ -57,10 +60,30 @@ export function isArranging() {
   return arranging;
 }
 
+/**
+ * The Last run widget's arrows and climbers: draws that one widget again and
+ * keeps the keyboard where it was.
+ * @param {Element} target @returns {boolean} true when the press was for it
+ */
+function onLastRunPress(target) {
+  const cell = /** @type {HTMLElement|null} */ (target.closest(".v-w[data-key]"));
+  if (!deps || arranging || !cell) return false;
+  const context = deps.context();
+  const focusOn = handleLastRunPress(target, context.byDateDesc);
+  if (focusOn === null) return false;
+  const item = loadLayout().items.find((it) => it.key === cell.dataset.key);
+  const html = item ? cellHtml(item, context, 0) : "";
+  if (html) cell.innerHTML = html;
+  const next = focusOn.map((selector) => cell.querySelector(selector)).find(Boolean);
+  if (next instanceof HTMLElement) next.focus({ preventScroll: true });
+  return true;
+}
+
 /** @param {MouseEvent} event */
 function onClick(event) {
   const target = event.target instanceof Element ? event.target : null;
   if (!target) return;
+  if (target.closest("[data-lr-step], [data-lr-climber]") && onLastRunPress(target)) return;
   const setting = target.closest("[data-ov-set]");
   if (setting) {
     event.preventDefault();
@@ -103,6 +126,8 @@ export function initOverview(overviewDeps) {
   if (deps) return;
   deps = overviewDeps;
   document.addEventListener("click", onClick);
+  const body = deps.body();
+  if (body) createPeek({ area: body, host: document.body, id: "ov-peek", isStrip: true, entryFor: (key) => (arranging ? null : lastRunPeek(key) ?? pickPeek(key)) });
 }
 
 /**
@@ -115,7 +140,7 @@ export async function openArrange(options = {}) {
   const lent = deps;
   arranging = true;
   try {
-    const editor = await import("./edit.js?v=4");
+    const editor = await import("./edit.js?v=18");
     editor.enterArrange({
       ...lent,
       pickKey: options.pickKey,
@@ -171,7 +196,7 @@ export function maybeStartTour() {
     // Boot may have drawn the Overview again since: find today's button.
     const current = deps && deps.body()?.querySelector('[data-action="ov-arrange"]');
     const ready = current instanceof HTMLElement && current.getClientRects().length > 0
-      && !arranging && !document.querySelector("dialog[open]") && !document.getElementById("v-look-notice");
+      && !arranging && !document.querySelector("dialog[open], .modal-backdrop:not([hidden])") && !document.getElementById("v-look-notice");
     if (ready) void startTour(0);
     else tourChecked = false;
   }, TOUR_DELAY_MS);

@@ -14,7 +14,7 @@
 
 import { esc } from "./html.js?v=1";
 import { reduced } from "./motion.js?v=2";
-import { THEMES, getTheme, getThemePreference, lookSwitchHtml, onThemeChange, setTheme, themeSwatchesHtml } from "./theme.js?v=5";
+import { THEMES, getTheme, getThemePreference, lookSwitchHtml, onThemeChange, setTheme, themeSwatchesHtml } from "./theme.js?v=19";
 
 const PHONE_QUERY = "(max-width: 880px)";
 const SHEET_ID = "v-mnav-sheet";

@@ -46,6 +46,7 @@
   --v-char-regent: #ffc53a;
   --v-char-necrobinder: #b583ff;
   --v-char-fool: #f27ec0;
+  --v-char-watcher: #b06cf0;
   --v-char: var(--v-text-2);
 
   /* ---- Shape ----------------------------------------------------------- */
@@ -155,3 +156,4 @@
 [data-char="regent"] { --v-char: var(--v-char-regent); }
 [data-char="necrobinder"] { --v-char: var(--v-char-necrobinder); }
 [data-char="fool"] { --v-char: var(--v-char-fool); }
+[data-char="watcher"] { --v-char: var(--v-char-watcher); }

@@ -1,0 +1,512 @@
+/* run-page.css
+   The parts of the run page both looks share (lib/run-page-view.js): the deck
+   in pickup order, the cards lost along the way, the panel over a card or a
+   floor, the older/newer arrows, the link strip. Each look only sets the
+   colors and edges below. */
+
+.rp,
+.rp-nav,
+.rp-peek {
+  --rp-text: var(--text, #f4eddc);
+  --rp-text-2: var(--text-2, #b6abc4);
+  --rp-fill: var(--card-raised, #1a1626);
+  --rp-on: var(--accent, #ff6b1a);
+  --rp-on-text: #17100a;
+  --rp-edge: 1px solid var(--border-strong, #3a3450);
+  --rp-radius: 10px;
+  --rp-shadow: none;
+  --rp-focus: var(--accent-hi, #ffa05c);
+  --rp-peek-bg: #0a0712;
+  --rp-peek-edge: 1px solid var(--border-strong, #3a3450);
+  --rp-peek-text: #f4eddc;
+  --rp-peek-text-2: #b6abc4;
+  --rp-peek-title: var(--gold, #d4af37);
+  --rp-peek-shadow: 0 18px 40px rgb(0 0 0 / 0.55);
+  --rp-title-font: inherit;
+  --rp-good: var(--win, #6dd97c);
+  --rp-bad: var(--loss, #ff5f6d);
+}
+html[data-ui="next"] :is(.rp, .rp-nav, .rp-peek) {
+  --rp-text: var(--v-on-paper);
+  --rp-text-2: var(--v-on-paper-2);
+  --rp-fill: var(--v-paper-2);
+  --rp-on: var(--v-gold);
+  --rp-on-text: var(--v-ink);
+  --rp-edge: var(--v-outline);
+  --rp-radius: var(--v-radius-sm);
+  --rp-shadow: 2px 2px 0 var(--v-ink);
+  --rp-focus: var(--v-ink);
+  --rp-peek-bg: var(--v-bg-deep);
+  --rp-peek-edge: 3px solid var(--v-violet);
+  --rp-peek-text: var(--v-text);
+  --rp-peek-text-2: var(--v-text-2, var(--v-text));
+  --rp-peek-title: var(--v-title);
+  --rp-peek-shadow: 5px 5px 0 var(--v-ink);
+  --rp-title-font: var(--v-font-heading);
+  --rp-good: var(--v-win);
+  --rp-bad: var(--v-loss);
+}
+
+/* ---- The deck ------------------------------------------------------------ */
+.rp-switch {
+  display: inline-flex;
+  margin: 0 0 16px;
+  border: var(--rp-edge);
+  border-radius: 999px;
+  background: var(--rp-fill);
+  overflow: hidden;
+}
+.rp-switch button {
+  min-height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--rp-text);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.rp-switch button[aria-pressed="true"] {
+  background: var(--rp-on);
+  color: var(--rp-on-text);
+}
+.rp-switch button:focus-visible {
+  outline: 3px solid var(--rp-focus);
+  outline-offset: -4px;
+}
+.rp-deck {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 16px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rp-card {
+  min-width: 0;
+}
+.rp-card-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--rp-text);
+  font: inherit;
+  cursor: pointer;
+}
+.rp-card-btn:focus-visible {
+  outline: 3px solid var(--rp-focus);
+  outline-offset: 3px;
+}
+.rp-card-face {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 205 / 256;
+  isolation: isolate;
+  transition: transform 160ms cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+.rp-card-face img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+html[data-ui="next"] .rp-card-face img {
+  filter: drop-shadow(2px 2px 0 var(--v-ink));
+}
+.rp-card-btn.is-peeking .rp-card-face {
+  transform: translateY(-4px);
+}
+.rp-card-blank {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 8px;
+  border: var(--rp-edge);
+  border-radius: 10px;
+  background: var(--rp-fill);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.rp-card-tag {
+  color: var(--rp-text-2);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.rp-card.is-pile .rp-card-face::before,
+.rp-card.is-pile .rp-card-face::after {
+  content: "";
+  position: absolute;
+  inset: 4% 6% 2%;
+  z-index: -1;
+  border: var(--rp-edge);
+  border-radius: 10px;
+  background: var(--rp-fill);
+  transform: rotate(4deg) translate(4px, 1px);
+}
+.rp-card.is-pile .rp-card-face::after {
+  transform: rotate(-3deg) translate(-3px, 2px);
+}
+.rp-card-count {
+  position: absolute;
+  top: -8px;
+  right: -4px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  min-width: 32px;
+  height: 28px;
+  padding: 0 6px;
+  border: var(--rp-edge);
+  border-radius: 999px;
+  background: var(--rp-on);
+  box-shadow: var(--rp-shadow);
+  color: var(--rp-on-text);
+  font-size: 0.875rem;
+  font-weight: 800;
+}
+.rp-card.is-lost .rp-card-face img {
+  opacity: 0.62;
+}
+.rp-card.is-lost .is-peeking .rp-card-face img {
+  opacity: 1;
+}
+.rp-note {
+  max-width: 62ch;
+  margin: 16px 0 0;
+  color: var(--rp-text-2);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+/* ---- The panel over a card or a floor -------------------------------------- */
+.rp-peek {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 40;
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  width: max-content;
+  max-width: min(460px, calc(100vw - 20px));
+  padding: 14px 16px;
+  border: var(--rp-peek-edge);
+  border-radius: 14px;
+  background: var(--rp-peek-bg);
+  box-shadow: var(--rp-peek-shadow);
+  color: var(--rp-peek-text);
+  pointer-events: none;
+}
+.rp-peek[hidden] {
+  display: none;
+}
+/* 410 x 512 files: 172 px stays inside them on a 2x screen. */
+.rp-peek-art {
+  display: block;
+  flex: none;
+  width: 172px;
+  height: auto;
+}
+/* A relic: its picture at the size it is sharp at. */
+.rp-peek-icon {
+  display: block;
+  flex: none;
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+}
+.rp-peek-say {
+  max-width: 34ch;
+  margin: 8px 0 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.rp-peek-text {
+  min-width: 168px;
+}
+.rp-peek-title {
+  margin: 0;
+  color: var(--rp-peek-title);
+  font-family: var(--rp-title-font);
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.15;
+}
+.rp-peek-sub {
+  margin: 2px 0 0;
+  color: var(--rp-peek-text-2);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.rp-peek dl {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
+}
+.rp-peek dl > div {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+}
+.rp-peek dt {
+  color: var(--rp-peek-text-2);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.rp-peek dd {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+.rp-peek [data-tone="bad"] dd { color: var(--rp-bad); }
+.rp-peek [data-tone="good"] dd { color: var(--rp-good); }
+.rp-peek-icons {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.rp-peek-icons img {
+  display: block;
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+}
+
+/* ---- Older / newer ---------------------------------------------------------- */
+.rp-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  margin-right: 12px;
+}
+.rp-nav:empty {
+  display: none;
+}
+.rp-nav button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: var(--rp-edge);
+  border-radius: var(--rp-radius);
+  background: var(--rp-fill);
+  box-shadow: var(--rp-shadow);
+  color: var(--rp-text);
+  cursor: pointer;
+}
+.rp-nav button:focus-visible {
+  outline: 3px solid var(--rp-focus);
+  outline-offset: 2px;
+}
+.rp-nav button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.rp-nav-place {
+  min-width: 84px;
+  color: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- The link strip ----------------------------------------------------------- */
+.rp-share {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 0 0 4px;
+  color: var(--rp-text);
+}
+.rp-share[hidden] {
+  display: none;
+}
+.rp-share-say {
+  flex: 1 1 260px;
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+.rp-share-row {
+  display: flex;
+  flex: 1 1 320px;
+  gap: 8px;
+  min-width: 0;
+}
+.rp-share-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 42px;
+  padding: 0 12px;
+  border: var(--rp-edge);
+  border-radius: var(--rp-radius);
+  background: var(--rp-fill);
+  color: var(--rp-text);
+  font: inherit;
+  font-size: 0.875rem;
+}
+/* Two ways forward, not an address: as wide as its buttons. */
+.rp-share-row.is-choice {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+}
+.rp-btn {
+  flex: none;
+  min-height: 42px;
+  padding: 0 16px;
+  border: var(--rp-edge);
+  border-radius: var(--rp-radius);
+  background: var(--rp-fill);
+  color: var(--rp-text);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.rp-btn--main {
+  background: var(--rp-on);
+  color: var(--rp-on-text);
+}
+.rp-btn:focus-visible,
+.rp-share-row input:focus-visible {
+  outline: 3px solid var(--rp-focus);
+  outline-offset: 2px;
+}
+
+/* ---- A shared run that is on its way, or gone --------------------------------- */
+.rp-gone {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 10px;
+  min-height: 260px;
+  padding: 32px 24px;
+  color: var(--rp-text);
+  text-align: center;
+}
+.rp-gone h3 {
+  margin: 0;
+  color: var(--rp-text);
+  font-family: var(--rp-title-font);
+  font-size: 1.5rem;
+  line-height: 1.15;
+}
+.rp-gone p {
+  max-width: 42ch;
+  margin: 0;
+  color: var(--rp-text-2);
+}
+.rp-gone > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+@media (hover: hover) {
+  .rp-nav button:not(:disabled):hover,
+  .rp-btn:not(.rp-btn--main):hover { filter: brightness(1.08); }
+}
+
+@media (max-width: 720px) {
+  .rp-deck {
+    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+    gap: 14px 10px;
+  }
+  .rp-switch,
+  .rp-switch button {
+    flex: 1 1 auto;
+  }
+  .rp-switch {
+    display: flex;
+  }
+  .rp-switch button {
+    min-height: 44px;
+    padding: 0 10px;
+  }
+  .rp-nav {
+    gap: 4px;
+    margin-right: 6px;
+  }
+  .rp-nav-place {
+    min-width: 0;
+    padding: 0 4px;
+  }
+  .rp-nav-place b { font-weight: 700; }
+  .rp-btn,
+  .rp-share-row input { min-height: 44px; height: 44px; }
+  /* Copy link sits right below, so the address itself only shows when it has
+     to be copied by hand. */
+  .rp-share { flex-wrap: nowrap; }
+  .rp-share:has(.is-needed),
+  .rp-share[data-state="signin"],
+  .rp-share[data-state="sample"] { flex-wrap: wrap; }
+  .rp-share-say { flex: 1 1 auto; font-size: 0.8125rem; line-height: 1.35; }
+  .rp-share-row { flex: none; }
+  .rp-share-row.is-needed { flex: 1 1 100%; }
+  .rp-share-row:not(.is-needed) input { display: none; }
+  /* On a phone the panel sits along the bottom, over the buttons. */
+  .rp-peek.is-docked {
+    inset: auto 8px calc(8px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    max-width: none;
+    max-height: 62dvh;
+    overflow-y: auto;
+    pointer-events: auto;
+  }
+  /* Over a tab, not the run page: above the bar of tabs, and above a toast
+     (z-index 9050), which shares that spot and would cover what was asked for. */
+  #ov-peek.is-docked {
+    bottom: calc(var(--v-tabbar-h, 0px) + 8px + env(safe-area-inset-bottom, 0px));
+    z-index: 9060;
+  }
+  .rp-peek-art { width: 128px; }
+  .rp-peek-text { flex: 1 1 auto; min-width: 0; }
+  .rp-peek dl > div { grid-template-columns: 76px minmax(0, 1fr); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rp-card-face { transition: none; }
+  .rp-card-btn.is-peeking .rp-card-face { transform: none; }
+}
+.prefer-reduced-motion .rp-card-face { transition: none; }
+.prefer-reduced-motion .rp-card-btn.is-peeking .rp-card-face { transform: none; }
+
+/* A button that says "Copied" for a moment keeps its width, so its shorter
+   text sits in the middle (script.js flashCopied). */
+.is-flashed {
+  justify-content: center;
+  text-align: center;
+}

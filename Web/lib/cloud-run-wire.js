@@ -430,9 +430,10 @@ function isFilled(value) {
 }
 
 /** What one copy of a run may hold that the other lacks, because the client
- *  that wrote it was older or (sourceFile) because only a device that read
- *  the save knows it. */
-const DETAIL_FIELDS = Object.freeze(["cardPicks", "pathByAct", "modifiers", "party", "partySize", "gameMode", "wasAbandoned", "isCustom", "sourceFile"]);
+ *  that wrote it was older or (sourceFile, log) because only a device that
+ *  read the save knows it. The run's history (lib/run-log.js) is not sent:
+ *  it would double every upload the server has to merge. */
+const DETAIL_FIELDS = Object.freeze(["cardPicks", "pathByAct", "modifiers", "party", "partySize", "gameMode", "wasAbandoned", "isCustom", "sourceFile", "log"]);
 
 /**
  * The run a device keeps when it and the Steam copy both hold one. The newer
@@ -450,7 +451,7 @@ export function bestOf(local, cloud) {
   const filled = {};
   for (const field of DETAIL_FIELDS) {
     // Card picks are one player's: never a teammate's under the local player's climber.
-    if (field === "cardPicks" && !sameSide(winner, other)) continue;
+    if ((field === "cardPicks" || field === "log") && !sameSide(winner, other)) continue;
     if (!isFilled(winner?.[field]) && isFilled(other?.[field])) filled[field] = other[field];
   }
   // A path that names its rooms comes from a reading of the save made since

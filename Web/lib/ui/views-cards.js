@@ -50,7 +50,7 @@ import { toneKey, toneLegendHtml } from "./tone-legend.js?v=3";
  */
 
 const PODIUM_SIZE = 3;
-const CHARACTERS = new Set(["ironclad", "silent", "defect", "regent", "necrobinder", "fool"]);
+const CHARACTERS = new Set(["ironclad", "silent", "defect", "regent", "necrobinder", "fool", "watcher"]);
 
 const CARD_GLYPH =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2.5" fill="currentColor"/></svg>';

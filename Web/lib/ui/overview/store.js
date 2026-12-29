@@ -2,12 +2,14 @@
 // its own key (vault.web.prefs.v1 holds booleans only). A layout equal to the
 // default is not stored at all, so whoever never arranged keeps following the
 // default as it changes. Storage can be missing or throw (private windows,
-// blocked site data): the default is used and nothing breaks.
+// blocked site data): the default is used and nothing breaks. Each game keeps
+// its own layout.
 
+import { gameKey } from "../../game.js?v=14";
 import { sanitize, sameArrangement } from "./layout.js?v=1";
-import { CATALOG, defaultLayout } from "./registry.js?v=3";
+import { CATALOG, defaultLayout } from "./registry.js?v=17";
 
-export const STORAGE_KEY = "vault.web.overview.layout.v1";
+export const STORAGE_KEY = gameKey("vault.web.overview.layout.v1");
 
 /** @returns {import("./layout.js").Layout} the saved layout, cleaned, or the default */
 export function loadLayout() {

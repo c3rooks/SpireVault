@@ -13,21 +13,42 @@
 //   Co-op (presence + canned-message invite system + Steam deep-links)
 // =========================================================================
 
-import * as Stats from "/lib/stats-engine.js?v=12";
+import { GAMES, GAME, IS_FIRST_GAME, THIS_GAME, gameKey, gameOfRun, hasTab, otherGame, chosenGame, rememberGame, showGame, canSwitchGame } from "/lib/game.js?v=14";
+import { gameOfFiles } from "/lib/linked-saves.js?v=11";
+import { isSts1Save, parseSts1Run } from "/lib/sts1-run-parser.js?v=14";
+import * as Stats from "/lib/stats-engine.js?v=26";
 import * as RunOwner from "/lib/run-owner.js?v=1";
-import * as Filters from "/lib/stat-filters.js?v=6";
-import * as HistoryStore from "/lib/history-store.js?v=9";
+import * as Filters from "/lib/stat-filters.js?v=20";
+import * as HistoryStore from "/lib/history-store.js?v=22";
 import * as InviteAPI from "/lib/invites.js?v=4";
 import * as HighlightsAPI from "/lib/highlights.js?v=1";
-import * as AscInfo from "/lib/ascension-info.js?v=3";
+import * as AscInfoTwo from "/lib/ascension-info.js?v=3";
 import * as RunDates from "/lib/run-dates.js?v=1";
-import * as CharInfo from "/lib/character-info.js?v=3";
-import * as RelicInfo from "/lib/relic-info.js?v=4";
+import * as CharInfoTwo from "/lib/character-info.js?v=3";
+import * as RelicInfoTwo from "/lib/relic-info.js?v=4";
 import * as OverlayEngine from "/lib/overlay-engine.js?v=1";
-import * as SyncBridge from "/lib/sync-bridge.js?v=8";
+import * as SyncBridge from "/lib/sync-bridge.js?v=18";
 import * as LiveRun from "/lib/live-run.js?v=4";
-import * as CloudWire from "/lib/cloud-run-wire.js?v=5";
-import * as RoomIcons from "/lib/run-history-icons.js?v=1";
+import * as CloudWire from "/lib/cloud-run-wire.js?v=19";
+import * as RoomIconsTwo from "/lib/run-history-icons.js?v=1";
+import * as InfoOne from "/lib/sts1-info.js?v=13";
+import * as RoomIconsOne from "/lib/sts1-rooms.js?v=13";
+import * as FirstEmpty from "/lib/sts1-empty.js?v=13";
+import { bannerClimber, climberButtonsHtml, pickBannerClimber } from "/lib/sts1-climber.js?v=13";
+import * as RunLinks from "/lib/run-links.js?v=14";
+import * as RunPageModel from "/lib/run-page-model.js?v=14";
+import { cardFaces } from "/lib/card-faces.js?v=10";
+import * as RunPageView from "/lib/run-page-view.js?v=14";
+import { winStreakBoard, streakBoardHtml } from "/lib/win-streaks.js?v=13";
+import { createRunPage, savedDeckView } from "/lib/run-page.js?v=13";
+import { createRunSharing } from "/lib/run-share.js?v=13";
+
+// The words and room icons of the game on this page (lib/game.js).
+const AscInfo = IS_FIRST_GAME ? InfoOne : AscInfoTwo;
+const CharInfo = IS_FIRST_GAME ? InfoOne : CharInfoTwo;
+const RelicInfo = IS_FIRST_GAME ? InfoOne : RelicInfoTwo;
+const RoomIcons = IS_FIRST_GAME ? RoomIconsOne : RoomIconsTwo;
+
 // Co-op is one-tap Play (lib/coop-play.js). The Play module is loaded on demand, for signed-in players only: it draws
 // the inked climbers from /lib/ui/, and signed-out visitors (classic look by
 // default) must not download any of the new UI.
@@ -94,7 +115,7 @@ const STS2_APP_ID = "2868840";
  * on an old client — instruct hard refresh. If it DOES match, the
  * bug is real and we can stop chasing cache ghosts.
  */
-const VAULT_BUILD = "v273-2026-11-29-live-run-steady";
+const VAULT_BUILD = "v286-news-018";
 
 /** True on wrangler pages dev / local loopback — not production hostnames. */
 function isLocalDevHost() {
@@ -441,20 +462,23 @@ const STORAGE_OVERLAY_STATE = "vault.web.overlay.v1";
  *  schema tolerance) so the next auto-refresh forces a re-parse with
  *  the new parser instead of trusting a cached "nothing changed" verdict
  *  that was made before the fix existed. */
-const STORAGE_DIR_FP        = "vault.web.history.dir-fp.v2";
+const DIR_FP                = "vault.web.history.dir-fp.v2";
+const STORAGE_DIR_FP        = gameKey(DIR_FP);
 /** Display name of the linked save folder ("SlayTheSpire2", "history", …) — survives reloads so the "Linked" pill paints instantly. */
-const STORAGE_LINKED_NAME   = "vault.web.history.linked-name";
+const LINKED_NAME           = "vault.web.history.linked-name";
+const STORAGE_LINKED_NAME   = gameKey(LINKED_NAME);
 // "1" when the linked folder/file came with a handle the browser lets us
 // re-read (showDirectoryPicker / showOpenFilePicker). A folder chosen
 // through the plain folder <input> (Safari, Firefox, and Chrome's fallback)
 // leaves only its name: it can be imported again, not refreshed.
-const STORAGE_LINKED_LIVE   = "vault.web.history.linked-live";
+const LINKED_LIVE           = "vault.web.history.linked-live";
+const STORAGE_LINKED_LIVE   = gameKey(LINKED_LIVE);
 /** Epoch-ms of the last successful disk read (any source: folder picker,
  *  drag-drop, single-file picker, auto-refresh tick). Used by the
  *  Safari/Firefox "Refresh from disk?" nudge to decide if it's been
  *  long enough since the last import to be worth nagging the user.
  *  Skipped on Chromium because auto-refresh handles freshness there. */
-const STORAGE_LAST_IMPORT_AT = "vault.web.history.last-import-at";
+const STORAGE_LAST_IMPORT_AT = gameKey("vault.web.history.last-import-at");
 /** Epoch-ms of the last time we showed the no-FSA refresh nudge so we
  *  don't spam it on every visibility flicker. */
 /** "granted" once navigator.storage.persist() succeeded on this
@@ -463,10 +487,10 @@ const STORAGE_DURABLE_FLAG   = "vault.web.storage.durable";
 /** Lightweight localStorage mirror of the last successful IDB save.
  *  If IndexedDB hiccups on boot, this lets us show "you had N runs"
  *  and aggressively pull from cloud instead of looking empty. */
-const STORAGE_LOCAL_BACKUP   = "vault.web.history.backup.v1";
+const STORAGE_LOCAL_BACKUP   = gameKey("vault.web.history.backup.v1");
 /** Last time the user closed/hid the tab — powers "since you were here". */
-const STORAGE_LAST_VISIT_AT    = "vault.web.lastVisitAt";
-const STORAGE_LAST_VISIT_RUNS  = "vault.web.lastVisitRunCount";
+const STORAGE_LAST_VISIT_AT    = gameKey("vault.web.lastVisitAt");
+const STORAGE_LAST_VISIT_RUNS  = gameKey("vault.web.lastVisitRunCount");
 
 /**
  * Ask the browser to mark this origin's storage as durable ("persistent"
@@ -969,14 +993,15 @@ const KNOWN_TABS = ["overview", "characters", "ascensions", "relics", "cards", "
 // (`~/Library/Application Support/AscensionCompanion/vault/`) was
 // what the macOS Vault CLI wrote. Still accepted by the parser, but
 // no longer surfaced in the UI because almost nobody has it.
-const HISTORY_PATH_MAC = "~/Library/Application Support/SlayTheSpire2";
-const HISTORY_PATH_WIN = "%APPDATA%\\SlayTheSpire2";
-const HISTORY_PATH_LINUX = "~/.local/share/SlayTheSpire2";
+// The first game keeps its runs in its own install folder (lib/game.js).
+const HISTORY_PATH_MAC = THIS_GAME.savePaths.mac;
+const HISTORY_PATH_WIN = THIS_GAME.savePaths.win;
+const HISTORY_PATH_LINUX = THIS_GAME.savePaths.linux;
 /** Full deep paths to the actual `.run` files. Shown as a hint so the
  *  user knows what shape the inside of the picked folder should have. */
-const HISTORY_PATH_MAC_FULL   = "~/Library/Application Support/SlayTheSpire2/steam/<your-steam-id>/profile1/saves/history/";
-const HISTORY_PATH_WIN_FULL   = "%APPDATA%\\SlayTheSpire2\\steam\\<your-steam-id>\\profile1\\saves\\history\\";
-const HISTORY_PATH_LINUX_FULL = "~/.local/share/SlayTheSpire2/steam/<your-steam-id>/profile1/saves/history/";
+const HISTORY_PATH_MAC_FULL   = IS_FIRST_GAME ? `${HISTORY_PATH_MAC}/SlayTheSpire.app/Contents/Resources/runs` : "~/Library/Application Support/SlayTheSpire2/steam/<your-steam-id>/profile1/saves/history/";
+const HISTORY_PATH_WIN_FULL   = IS_FIRST_GAME ? `${HISTORY_PATH_WIN}\\runs` : "%APPDATA%\\SlayTheSpire2\\steam\\<your-steam-id>\\profile1\\saves\\history\\";
+const HISTORY_PATH_LINUX_FULL = IS_FIRST_GAME ? `${HISTORY_PATH_LINUX}/runs` : "~/.local/share/SlayTheSpire2/steam/<your-steam-id>/profile1/saves/history/";
 
 // ─── STS2 asset library ────────────────────────────────────────────────
 // Card / relic / character art lives under /assets/sts2/ as optimized
@@ -986,7 +1011,7 @@ const HISTORY_PATH_LINUX_FULL = "~/.local/share/SlayTheSpire2/steam/<your-steam-
 // roundtrips. If the manifest fails to load we silently fall back to
 // the previous text-only / SVG-only renderers — assets are an enhancement,
 // not a hard dependency.
-const ASSET_BASE = "/assets/sts2";
+const ASSET_BASE = THIS_GAME.assetBase;
 let assetManifest = { cards: new Set(), relics: new Set(), characters: new Set(), potions: new Set(), bosses: new Set() };
 // Friendly display names: { cards: { slug: "Blood Wall" }, relics: { ... } }
 // Sourced from the iOS Companion's GameDatabase by extract_sts2_labels.py.
@@ -994,7 +1019,11 @@ let assetManifest = { cards: new Set(), relics: new Set(), characters: new Set()
 // spell things in the UI*. Without labels we'd show "Bloodwall" instead
 // of "Blood Wall" because the asset slug is concatenated.
 let assetLabels = { cards: {}, relics: {}, bosses: {} };
+/** What the first game's labels.json says about each card: { color, isBasic }. */
+let cardFacts = {};
 let assetManifestLoaded = false;
+/** Settles once names and art are known (or could not be loaded). */
+let assetsReady = Promise.resolve();
 
 async function loadAssetManifest() {
   if (assetManifestLoaded) return;
@@ -1020,7 +1049,8 @@ async function loadAssetManifest() {
     // relic, names and art, pulled from the game itself
     // (scripts/sync-sts2-labels.mjs, build-card-faces.mjs, build-relic-icons.mjs),
     // plus The Fool's character art.
-    const MANIFEST_VERSION = 6;
+    // The first game has its own file (scripts/build-sts1-art.mjs), counted from 1.
+    const MANIFEST_VERSION = IS_FIRST_GAME ? 1 : 6;
     const [manRes, labRes] = await Promise.all([
       fetch(`${ASSET_BASE}/manifest.json?v=${MANIFEST_VERSION}`, { cache: "force-cache" }),
       fetch(`${ASSET_BASE}/labels.json?v=${MANIFEST_VERSION}`,   { cache: "force-cache" }).catch(() => null),
@@ -1044,6 +1074,8 @@ async function loadAssetManifest() {
         // let lookups fall through to prettifyId(slug).
         bosses: lj.bosses || {},
       };
+      cardFacts = lj.cardFacts || {};
+      if (IS_FIRST_GAME) InfoOne.setRelicInfo(lj.relicInfo || {});
     }
     assetManifestLoaded = true;
     console.info(`[Vault] assets ready: ${assetManifest.cards.size} cards, ${assetManifest.relics.size} relics, ${assetManifest.characters.size} characters · ${Object.keys(assetLabels.cards).length} card labels, ${Object.keys(assetLabels.relics).length} relic labels`);
@@ -1254,26 +1286,30 @@ const RELIC_SLUG_ALIASES = Object.freeze({
   specimen: "thespecimen",
 });
 
+/** The first game's relics were redrawn in place; see CARD_ART_VERSION. */
+const RELIC_ART_TOKEN = IS_FIRST_GAME ? "?v=2" : "";
+const relicArtUrl = (slug) => `${ASSET_BASE}/relics/${slug}.webp${RELIC_ART_TOKEN}`;
+
 function relicImageSrc(id) {
   const slug = String(id || "").trim().toLowerCase();
   if (!slug) return null;
-  if (assetManifest.relics.has(slug)) return `${ASSET_BASE}/relics/${slug}.webp`;
+  if (assetManifest.relics.has(slug)) return relicArtUrl(slug);
   // Hand-curated alias — wins over generic fallbacks because it knows
   // the exact asset name we ship.
   const aliased = RELIC_SLUG_ALIASES[slug];
   if (aliased && assetManifest.relics.has(aliased)) {
-    return `${ASSET_BASE}/relics/${aliased}.webp`;
+    return relicArtUrl(aliased);
   }
   // Most relic asset slugs are concatenated (`artofwar`, `bagofmarbles`)
   // even though STS1-era code often emitted snake_case (`art_of_war`).
   // Try the underscore-stripped form as a fallback.
   const concat = slug.replace(/_/g, "");
-  if (assetManifest.relics.has(concat)) return `${ASSET_BASE}/relics/${concat}.webp`;
+  if (assetManifest.relics.has(concat)) return relicArtUrl(concat);
   // The article-prepended form: `chosen_cheese` → `thechosencheese`.
   // We already cover the explicit case in the alias map but keep the
   // generic form for future relics nobody's added there yet.
   const articled = "the" + concat;
-  if (assetManifest.relics.has(articled)) return `${ASSET_BASE}/relics/${articled}.webp`;
+  if (assetManifest.relics.has(articled)) return relicArtUrl(articled);
   // Some manifest entries collapse only the trailing words and keep one
   // leading underscore — e.g. `self_formingclay` (manifest) for input
   // `self_forming_clay`. Try every "first-N joined, rest concatenated"
@@ -1282,7 +1318,7 @@ function relicImageSrc(id) {
   if (parts.length >= 3) {
     for (let split = 1; split < parts.length; split++) {
       const variant = parts.slice(0, split).join("_") + "_" + parts.slice(split).join("");
-      if (assetManifest.relics.has(variant)) return `${ASSET_BASE}/relics/${variant}.webp`;
+      if (assetManifest.relics.has(variant)) return relicArtUrl(variant);
     }
   }
   return null;
@@ -1299,7 +1335,14 @@ const CHARACTER_ASSET_VERSION = "v2";
 function characterImageSrc(name) {
   const slug = String(name || "").trim().toLowerCase();
   if (!slug || !assetManifest.characters.has(slug)) return null;
+  if (IS_FIRST_GAME) return `${ASSET_BASE}/characters/${slug}.webp`;
   return `${ASSET_BASE}/characters/${slug}-${CHARACTER_ASSET_VERSION}.webp`;
+}
+
+/** A climber's face for small portraits: the first game has square crops of its paintings. */
+function characterFaceSrc(name) {
+  const src = characterImageSrc(name);
+  return IS_FIRST_GAME && src ? `${ASSET_BASE}/faces/${String(name).trim().toLowerCase()}.webp` : src;
 }
 
 /** Architect asset path.
@@ -1319,7 +1362,7 @@ function bossImageSrc(slug) {
   // diorama from the "stale `force-cache` manifest serves an old
   // bosses list" race that previously made the boss render as a
   // letter glyph fallback.
-  if (s === "architect") {
+  if (s === "architect" && !IS_FIRST_GAME) {
     return `${ASSET_BASE}/bosses/${ARCHITECT_ASSET_BASENAME}.webp`;
   }
   if (!assetManifest.bosses.has(s)) return null;
@@ -1351,6 +1394,10 @@ function bossImageSrcset(slug) {
 // every other site in the file still treats it as the single source of
 // truth for "is there a logged-in user right now."
 let session = readSession();
+/** Whether this visit began at app.spirevault.app/r/<id>, a run someone shared. */
+const SHARED_RUN_PATH = RunLinks.isSharedRunPath(window.location.pathname);
+// The link is for the people it was sent to: analytics hear "/r", not its id.
+if (SHARED_RUN_PATH) try { window.gtag?.("set", { page_location: `${window.location.origin}/r` }); } catch { /* blocked */ }
 
 /** Tabs that need a Steam account. A signed-out visitor sees a sign-in
  *  screen in their place (.tab-lock in index.html, whose data-steam-lock
@@ -1374,7 +1421,9 @@ function isTabLocked(tab) {
  */
 function guestNoteText() {
   if (HistoryStore.loadedFromFallback()) return "You were signed out. Sign in again to keep your runs syncing.";
+  if (parsedRuns.length > 0 && !isDemoMode && IS_FIRST_GAME) return "Your runs are saved in this browser only.";
   if (parsedRuns.length > 0 && !isDemoMode) return "Saved in this browser only. Sign in to back up your runs.";
+  if (IS_FIRST_GAME) return "Optional. Your runs show without it.";
   return `Optional. Unlocks ${steamLockedTabNames()}.`;
 }
 
@@ -1485,11 +1534,13 @@ const IS_UI_NEXT = (() => {
 /** Tabs whose header is a Stage (the diorama). */
 const STAGE_TABS = Object.freeze(["overview", "characters", "ascensions", "relics", "cards"]);
 let UI = null;
+/** @type {ReadonlyArray<any>} the other game's runs, for "Then and now" */
+let otherGameRuns = Object.freeze([]);
 /** Set for one page load after the new UI failed to load, so the retry
  *  below happens once per tab session, never in a loop. */
 const UI_RETRY_KEY = "vault.web.ui.retry";
 const uiReady = IS_UI_NEXT
-  ? import("/lib/ui/index.js?v=25")
+  ? import("/lib/ui/index.js?v=38")
       .then((mod) => {
         mod.bootUI({
           stageTabs: STAGE_TABS,
@@ -1997,8 +2048,12 @@ function bootShellFirstPaint() {
       const known = new Set(KNOWN_TABS);
       const linked = new URLSearchParams(window.location.search).get("tab");
       const last = localStorage.getItem(STORAGE_LAST_TAB);
-      if (linked && known.has(linked)) tab = linked;
-      else if (session && last && known.has(last)) tab = last;
+      // Only tabs this game has: opening a tab the other game owns turns the
+      // page to that game, and that is for a click, never for a restore.
+      const opens = (name) => Boolean(name) && known.has(name) && hasTab(name);
+      if (SHARED_RUN_PATH) tab = "overview";
+      else if (opens(linked)) tab = linked;
+      else if (session && opens(last)) tab = last;
     } catch { /* private mode */ }
     switchTab(tab);
     paintInitialTabShell();
@@ -2334,7 +2389,7 @@ function attachDesktopHostActionBridge() {
     if (labelEl && /^(Import|Pick(\s|$))/i.test(labelEl.textContent || "")) {
       labelEl.textContent = "Link saves";
     }
-    btn.setAttribute("title", "Choose your Slay the Spire 2 save folder");
+    btn.setAttribute("title", `Choose your ${THIS_GAME.title} save folder`);
   });
 
   document.addEventListener("click", (e) => {
@@ -2401,6 +2456,8 @@ function detectInAppBrowser() {
 function detectInAppBrowserAndWarn() {
   const name = detectInAppBrowser();
   if (!name) return;
+  // A shared run opened from Discord or Reddit reads fine without a sign-in.
+  if (SHARED_RUN_PATH) return;
   // Fire-and-forget beacon so the operator dashboard sees the share of
   // mobile traffic that's hitting an in-app browser. This is the single
   // strongest signal for "you have lots of views but few sign-ups".
@@ -2483,6 +2540,8 @@ function maybeBeaconDiagnostic(reason, detail) {
  * surfaced within a day instead of three weeks.
  */
 function sendBeacon(reason, detail) {
+  // A local copy never adds to the live counts.
+  if (isLocalDevHost()) return;
   try {
     const payload = JSON.stringify({
       reason,
@@ -2825,7 +2884,8 @@ async function boot() {
         try { localStorage.setItem("vault.coop.invite.v1", invitedBranch); } catch { /* storage blocked: Play opens on the saved version */ }
       }
     }
-    if (path === "/overlay") initialTab = "overlay";
+    if (SHARED_RUN_PATH) initialTab = null;
+    else if (path === "/overlay") initialTab = "overlay";
     else if (path === "/coop" || partyMatch) initialTab = "coop";
     else if (qsTab && known.has(qsTab)) initialTab = qsTab;
   } catch {}
@@ -2852,7 +2912,10 @@ async function boot() {
   // Host queue > query-param > last-tab > default. The host queue
   // ranks highest because a fresh native sidebar click is more recent
   // intent than the URL the host opened the WebView with.
-  switchTab(hostQueuedTab || initialTab || lastTab || (session ? "coop" : "overview"));
+  // Behind a shared run the app opens on a quiet tab: the run is the page.
+  // The first game has no co-op: a last visit that ended there opens on Overview.
+  const wantedTab = hostQueuedTab || initialTab || (SHARED_RUN_PATH ? "overview" : lastTab) || (session ? "coop" : "overview");
+  switchTab(hasTab(wantedTab) ? wantedTab : "overview");
   // Never leave #app-content empty while slow boot awaits (IDB, cloud) run.
   paintInitialTabShell();
 
@@ -2874,7 +2937,9 @@ async function boot() {
   // detail modal as soon as the in-memory parsedRuns set contains it.
   // Late ingest is also handled — see the openDeepLinkedRunIfPresent
   // call inside commitParsedRuns.
-  try { openDeepLinkedRunIfPresent(); } catch (e) { console.warn("deeplink boot failed", e); }
+  reopenRunFromAddress();
+  // app.spirevault.app/r/<id>: a run someone shared.
+  if (SHARED_RUN_PATH) void openSharedRun();
 
   // Signed in: co-op Play and the sign-out buttons. Signed out, the Co-op
   // tab shows its Steam sign-in screen and nothing is wired.
@@ -3053,18 +3118,18 @@ async function boot() {
   const $folderInput = document.getElementById("history-folder-input");
   if ($folderInput) {
     $folderInput.addEventListener("change", (e) => {
-      const files = e.target.files;
-      if (files && files.length > 0) {
+      // A copy: the list empties when the field is cleared below.
+      const files = Array.from(e.target.files ?? []);
+      if (files.length > 0) {
         sendBeacon("ingest-folder-input-picked", `count=${files.length}`);
         // Remember the folder display name so the "Linked" pill paints.
         // Pull it from the first file's webkitRelativePath which has the
         // form `<folder-name>/<...>/file.run`.
-        try {
-          const rel = files[0]?.webkitRelativePath || "";
-          const root = rel.split("/")[0] || "";
-          if (root) rememberLinkedFolderName(root);
-        } catch {}
-        void ingestHistoryFiles(files);
+        const root = String(files[0].webkitRelativePath || "").split("/")[0];
+        void gameOfFiles(files).then((game) => {
+          if (root) rememberLinkedFolderName(root, { game });
+          return ingestHistoryFiles(files);
+        });
       }
       e.target.value = "";
     });
@@ -3084,7 +3149,7 @@ async function boot() {
   // Load asset manifest in parallel with the message catalog. Both are
   // best-effort: failures degrade gracefully (no card art / no preset
   // notes) without blocking the rest of the boot sequence.
-  void loadAssetManifest();
+  assetsReady = loadAssetManifest();
 
   const runBootSlowPath = async () => {
   vaultDevBootStep("slow");
@@ -3199,12 +3264,13 @@ async function boot() {
     } else if (session?.steamID) {
       parsedRuns = [];
       isDemoMode = false;
-    } else if (hasLinkedSaves) {
+    } else if (hasLinkedSaves || IS_FIRST_GAME) {
+      // The first game has no sample runs: its side opens on where the runs are.
       parsedRuns = [];
       isDemoMode = false;
     } else {
       try {
-        const { getDemoRuns } = await import("./lib/demo-runs.js?v=3");
+        const { getDemoRuns } = await import("./lib/demo-runs.js?v=17");
         parsedRuns = getDemoRuns();
         isDemoMode = true;
       } catch {
@@ -3223,6 +3289,7 @@ async function boot() {
   currentRun = null;
 
   renderActiveTab();
+  reopenRunFromAddress();
   // Initial paint of the "new run" sidebar dot — silent if no runs
   // are loaded yet, lights up if the cached/cloud data already
   // includes runs the user hasn't seen since their last visit.
@@ -3233,9 +3300,12 @@ async function boot() {
   // installed (lib/sync-bridge.js).
   // The run in progress on Overview (lib/live-run.js): the "Climbing now"
   // strip, its run view and the run-over recap, fed by SpireVault Sync.
-  startLiveRun();
+  // Both read Slay the Spire 2's saves only.
+  if (!IS_FIRST_GAME) startLiveRun();
+  // "Then and now" is an Overview widget, which only the new look has.
+  if (IS_FIRST_GAME && IS_UI_NEXT) void loadOtherGameRuns();
 
-  SyncBridge.start({
+  if (!IS_FIRST_GAME) SyncBridge.start({
     getSteamId: () => session?.steamID || "",
     isSignedIn: () => Boolean(session?.steamID),
     runCount: () => (isDemoMode ? 0 : parsedRuns.length),
@@ -3488,6 +3558,8 @@ function escapeHtml(s) {
 function syncTabUrl(tab) {
   try {
     const u = new URL(window.location.href);
+    // A shared run keeps its address while it is open (closeSharedRun).
+    if (RunLinks.isSharedRunPath(u.pathname)) return;
     if (tab === "overlay") {
       u.pathname = "/overlay";
       u.searchParams.delete("tab");
@@ -3567,6 +3639,8 @@ function markClassicSettingsButton(tab) {
 
 function switchTab(tab) {
   if (!tab) tab = "coop";
+  // Co-op and Run Coach belong to Slay the Spire 2: turn to its side.
+  if (!hasTab(tab)) { showGame(otherGame(), tab); return; }
   // Overlay is hidden in production. Redirect any deep-link to overview.
   if (tab === "overlay" && !OVERLAY_NAV_VISIBLE) tab = "overview";
   // Force-hide every floating hover surface BEFORE we hide/show panels.
@@ -3584,7 +3658,7 @@ function switchTab(tab) {
     try { setCompareMode(false); } catch {}
   }
   activeTab = tab;
-  localStorage.setItem(STORAGE_LAST_TAB, tab);
+  if (!RunLinks.isSharedRunPath(window.location.pathname)) localStorage.setItem(STORAGE_LAST_TAB, tab);
   syncTabUrl(tab);
   updateTabTitle();
   // Notify any embedding host (the macOS WKWebView listens for this
@@ -3600,7 +3674,7 @@ function switchTab(tab) {
   // tab was restored).
   vaultGtagEvent("page_view", {
     page_title: `Vault · ${tab}`,
-    page_location: typeof window !== "undefined" ? window.location.href : "",
+    page_location: RunLinks.isSharedRunPath(window.location.pathname) ? `${window.location.origin}/r` : window.location.href,
     page_path: `/?tab=${tab}`,
     tab,
     ui_variant: IS_UI_NEXT ? "next" : "classic",
@@ -3721,7 +3795,7 @@ function switchTab(tab) {
  * thing I read still the latest thing published?" — without forcing
  * a chronological compare that could go wrong on a typo.
  */
-const LATEST_NEWS_POST_ID = "post-017-2026-11-29-spirevault-sync";
+const LATEST_NEWS_POST_ID = "post-018-2026-12-29-slay-the-spire";
 const STORAGE_NEWS_LAST_READ = "vault.web.news.lastRead";
 
 /** Show the "NEW" pill on the sidebar News button when the user
@@ -3966,8 +4040,44 @@ function aimClassicBubbleTails() {
   });
 }
 
+/** The first game's header: its climber buttons, on every stats tab. */
+function renderBannerClimbers(slots) {
+  const climber = bannerClimber(runsByDateDesc(parsedRuns));
+  document.documentElement.dataset.banner = climber;
+  const html = climberButtonsHtml(climber, prettifyCharacterName);
+  slots.forEach((slot) => { if (slot.innerHTML !== html) slot.innerHTML = html; });
+}
+
+// The two logos are links to each game's side, so they work before (and
+// without) this script. With it, the other game opens on the same tab.
+document.querySelectorAll("[data-show-game]").forEach((link) => {
+  if (Number(link.getAttribute("data-show-game")) === GAME) link.setAttribute("aria-current", "page");
+});
+document.addEventListener("click", (event) => {
+  const link = event.target instanceof Element ? event.target.closest("[data-show-game]") : null;
+  if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  const game = Number(link.getAttribute("data-show-game"));
+  if ((game === 1 || game === 2) && game !== GAME) showGame(game, activeTab);
+});
+
+document.addEventListener("click", (event) => {
+  const button = event.target instanceof Element ? event.target.closest("[data-banner-climber]") : null;
+  if (!button || !pickBannerClimber(button.getAttribute("data-banner-climber"))) return;
+  renderCompanion();
+  document.querySelector(`.tab-panel:not([hidden]) [data-banner-climber="${button.getAttribute("data-banner-climber")}"]`)?.focus({ preventScroll: true });
+  // The painting, and "Then and now", which follows the same climber.
+  renderActiveTab();
+});
+
 function renderCompanion() {
   const slots = document.querySelectorAll(".companion-slot");
+  // The duel is Slay the Spire 2's. The first game's header shows the climber
+  // the player picked, with the game's own buttons to pick another.
+  if (IS_FIRST_GAME) {
+    renderBannerClimbers(slots);
+    return;
+  }
   if (!slots.length) return;
   // New UI: the duel is drawn by lib/ui/stage.js with re-inked sprites, so
   // wait for that module instead of flashing the classic art first.
@@ -4244,6 +4354,8 @@ function recordCloudSync(count) {
 }
 
 function loadCloudSyncFromStorage() {
+  // The Steam copy holds Slay the Spire 2 runs only.
+  if (IS_FIRST_GAME) return;
   try {
     const raw = localStorage.getItem("vault.web.lastCloudSync");
     if (!raw) return;
@@ -4323,6 +4435,9 @@ function runsStatus() {
   };
 }
 
+/** "1 climb", "1,204 climbs" @param {number} count */
+const climbCount = (count) => `${count.toLocaleString("en-US")} climb${count === 1 ? "" : "s"}`;
+
 function runsStatusBase() {
   if (isDemoMode || parsedRuns.length === 0) return null;
   // SpireVault Sync is reading the save folder for this tab: say so.
@@ -4335,6 +4450,9 @@ function runsStatusBase() {
     : "";
   if (autoRefreshState.phase === "ok" || autoRefreshState.phase === "running") {
     return { live: true, stale: false, main: "Live from your saves", sub: newestLabel };
+  }
+  if (readAt && IS_FIRST_GAME && Date.now() - readAt <= RUNS_STALE_AFTER_MS) {
+    return { stale: false, main: `${climbCount(parsedRuns.length)}, up to date`, sub: `read ${relativeAgoLabel(readAt)}` };
   }
   if (readAt) {
     return {
@@ -4462,7 +4580,7 @@ let coopPlayMounted = false;
 const COOP_NO_RUNS = Object.freeze([]);
 /** Mount one-tap co-op Play (signed-in only). Idempotent. */
 function ensureCoopPlayMounted() {
-  if (coopPlayMounted || !session) return;
+  if (coopPlayMounted || !session || IS_FIRST_GAME) return;
   const root = document.getElementById("coop-play-root");
   if (!root) return;
   coopPlayMounted = true;
@@ -4600,6 +4718,8 @@ function showSessionExpiredBanner() {
 
 async function pushNow(silent) {
   if (!session?.steamID) return;
+  // The feed says who is playing Slay the Spire 2.
+  if (IS_FIRST_GAME) return;
   const body = readMyForm();
   // Reflect the new status in the bottom profile dock immediately so
   // the user gets visible feedback that their status switch landed,
@@ -5165,7 +5285,7 @@ function positionTooltip($tip, anchor) {
 // Runs dot specifically signals *your own* fresh runs — that's the
 // whole point. STS2 writes the run; we want to scream about it.
 // -------------------------------------------------------------------------
-const STORAGE_RUNS_LAST_SEEN_AT = "vault.web.runs.lastSeenAt";
+const STORAGE_RUNS_LAST_SEEN_AT = gameKey("vault.web.runs.lastSeenAt");
 
 function newestRunEndedAt() {
   let max = 0;
@@ -6096,6 +6216,7 @@ function prettifyCharacterName(c) {
   const map = {
     ironclad: "Ironclad", silent: "Silent", regent: "Regent",
     necrobinder: "Necrobinder", defect: "Defect", fool: "The Fool",
+    watcher: "Watcher", // the first game only
   };
   const k = String(c).toLowerCase();
   return map[k] || c;
@@ -6458,6 +6579,11 @@ function selectNewsPost(id, { updateHash } = { updateHash: true }) {
 /** Wire the share-modal's "Share to community" button + caption count.
  *  Idempotent — safe to call multiple times. */
 function wireShareToCommunity() {
+  if (IS_FIRST_GAME) {
+    // Highlights is Slay the Spire 2's feed; a first-game run shares as a link or a picture.
+    document.querySelector(".share-community")?.remove();
+    return;
+  }
   const $btn = document.getElementById("share-to-community");
   const $cap = document.getElementById("share-community-caption");
   const $cnt = document.getElementById("share-community-caption-count");
@@ -6916,6 +7042,7 @@ function isDropOverlayAllowedHere() {
 
 function wireDropOverlay() {
   const $ov = document.getElementById("drop-overlay");
+  if (IS_FIRST_GAME) document.getElementById("drop-overlay-title").textContent = "Drop your SlayTheSpire folder here";
   let dragDepth = 0;
 
   window.addEventListener("dragenter", (e) => {
@@ -6988,7 +7115,7 @@ function wireDropOverlay() {
         sendBeacon("ingest-drop-folder", `entries=${entries.length}`);
         void collectFilesFromEntries(entries).then((files) => {
           if (files.length === 0) {
-            toast("No .run or .json files found in that folder. Open it and drag the inner history/ folder instead, or use the Pick files button.", { duration: 10000 });
+            toast(`No .run or .json files found in that folder. ${IS_FIRST_GAME ? "Drag the whole SlayTheSpire folder in" : "Open it and drag the inner history/ folder"} instead, or use the Pick files button.`, { duration: 10000 });
             return;
           }
           void ingestHistoryFiles(files);
@@ -7004,7 +7131,7 @@ function wireDropOverlay() {
       if (nullEntries > 0 && entries.length === 0 && (!files || files.length === 0)) {
         console.warn("[Vault import] drop: all webkitGetAsEntry() returned null and dataTransfer.files is empty", { nullEntries });
         sendBeacon("ingest-drop-null-entries", `nullEntries=${nullEntries}`);
-        toast("The browser couldn't read that folder via drag-drop. Click 'Find my STS2 saves' (Windows) or 'Pick files' to import via the file picker instead.", { duration: 12000 });
+        toast(`The browser couldn't read that folder via drag-drop. Click '${IS_FIRST_GAME ? "Find my runs" : "Find my STS2 saves"}' (Windows) or 'Pick files' to import via the file picker instead.`, { duration: 12000 });
         return;
       }
     }
@@ -7139,10 +7266,11 @@ function triggerFilePicker() {
  * Bump when lib/sts2-run-parser.js starts reading something new from the
  * saves. Runs are cached already parsed, so a linked folder whose files did
  * not change would otherwise keep the old reading until the next new run.
+ * 4: the first game's shop buys, cards and potions told apart by id.
  * 2: each room's game key (bosses, Ancients, "?" rooms) for the act path
  *    icons, and Rest Sites read as rests (they came through as unknown).
  */
-const RUN_PARSE_REVISION = 2;
+const RUN_PARSE_REVISION = 4;
 
 /** Stable fingerprint of a `.run` tree so the background loop skips work when nothing changed. */
 function fingerprintFromFiles(files) {
@@ -7163,21 +7291,33 @@ try {
 // the file is unchanged. Folder-mode imports use lastDirectoryFingerprint.
 let lastIngestedMTime = 0;
 
-function persistDirectoryFingerprint(fp) {
-  lastDirectoryFingerprint = fp;
-  try { localStorage.setItem(STORAGE_DIR_FP, fp); } catch { /* private mode */ }
+/** @param {string} fp @param {1 | 2} [game] whose folder it is */
+function persistDirectoryFingerprint(fp, game = GAME) {
+  if (game === GAME) lastDirectoryFingerprint = fp;
+  try { localStorage.setItem(gameKey(DIR_FP, game), fp); } catch { /* private mode */ }
 }
 
 /** Persist the linked folder's display name so the "Linked" status pill
  *  in the panel-head can render synchronously without waiting for an
  *  IndexedDB round-trip. Called whenever a directory is picked / cleared. */
-function rememberLinkedFolderName(name, { live = false } = {}) {
+function rememberLinkedFolderName(name, { live = false, game = GAME } = {}) {
+  const [nameKey, liveKey] = [gameKey(LINKED_NAME, game), gameKey(LINKED_LIVE, game)];
   try {
-    if (name) localStorage.setItem(STORAGE_LINKED_NAME, name);
-    else localStorage.removeItem(STORAGE_LINKED_NAME);
-    if (name && live) localStorage.setItem(STORAGE_LINKED_LIVE, "1");
-    else localStorage.removeItem(STORAGE_LINKED_LIVE);
+    if (name) localStorage.setItem(nameKey, name);
+    else localStorage.removeItem(nameKey);
+    if (name && live) localStorage.setItem(liveKey, "1");
+    else localStorage.removeItem(liveKey);
   } catch { /* private mode */ }
+}
+
+/** Keep a picked folder as the save folder of the game it holds. @param {FileSystemDirectoryHandle} dirHandle @param {1 | 2} game */
+async function linkFolder(dirHandle, game) {
+  try {
+    await HistoryStore.saveDirectoryHandle(dirHandle, game);
+  } catch (e) {
+    console.warn("saveDirectoryHandle failed", e);
+  }
+  rememberLinkedFolderName(dirHandle.name || `${GAMES[game].short} saves`, { live: true, game });
 }
 /** True when the linked saves can be re-read without asking the user to
  *  pick them again (see STORAGE_LINKED_LIVE). */
@@ -7379,7 +7519,7 @@ async function scanForHistoryViaDirectoryPicker() {
       // location" feature so a returning user lands on the folder
       // they picked last time, even when the saved handle was
       // wiped (e.g. after a clear-site-data).
-      id: "sts2-saves",
+      id: IS_FIRST_GAME ? "sts1-saves" : "sts2-saves",
       startIn: "documents",
     });
   } catch (e) {
@@ -7399,26 +7539,15 @@ async function scanForHistoryViaDirectoryPicker() {
         : platform === "linux" ? HISTORY_PATH_LINUX_FULL
         : HISTORY_PATH_MAC_FULL;
       toast(
-        `Picker was canceled or blocked by the browser. If you saw "Can't open this folder because it contains system files", drag the SlayTheSpire2 folder onto this page instead — it bypasses that block. Your saves: ${where}`,
+        `Picker was canceled or blocked by the browser. If you saw "Can't open this folder because it contains system files", drag the ${THIS_GAME.saveFolder} folder onto this page instead — it bypasses that block. Your saves: ${where}`,
         { duration: 14000 }
       );
     } else {
       console.warn("directory picker failed", e);
       sendBeacon("ingest-picker-error", `platform=${platform} name=${e?.name || "Error"}`);
-      toast("Couldn't open the folder picker. Drag your SlayTheSpire2 folder onto this page instead, or click Pick files as a fallback.", { duration: 12000 });
+      toast(`Couldn't open the folder picker. Drag your ${THIS_GAME.saveFolder} folder onto this page instead, or click Pick files as a fallback.`, { duration: 12000 });
     }
     return;
-  }
-
-  // Persist the handle FIRST — before the (possibly slow) recursive
-  // walk and parse. This way, even if scanning crashes mid-flight or
-  // the user closes the tab during ingest, the next visit can still
-  // re-read silently. Without this, a single failed ingest meant
-  // forever re-prompting the user with the picker.
-  try {
-    await HistoryStore.saveDirectoryHandle(dirHandle);
-  } catch (e) {
-    console.warn("saveDirectoryHandle (early) failed", e);
   }
 
   // Upgrade to PERSISTENT permission while we still hold the user
@@ -7434,13 +7563,21 @@ async function scanForHistoryViaDirectoryPicker() {
   } catch (e) {
     console.warn("requestPermission on directory failed", e);
   }
-  try {
-    rememberLinkedFolderName(dirHandle.name || "STS2 saves", { live: true });
-  } catch { /* private mode */ }
 
   // Walk the directory recursively, collect every `.run` (or .json) file.
   toast("Scanning folder…");
-  const files = await collectFilesFromDirectoryHandle(dirHandle);
+  let files;
+  try {
+    files = await collectFilesFromDirectoryHandle(dirHandle);
+  } catch (e) {
+    await linkFolder(dirHandle, GAME);
+    throw e;
+  }
+  // Keep the folder BEFORE the (possibly slow) parse: even if that crashes
+  // or the user closes the tab during ingest, the next visit can still
+  // re-read silently instead of asking for the folder again.
+  const folderGame = await gameOfFiles(files);
+  await linkFolder(dirHandle, folderGame);
   if (files.length === 0) {
     // Specific diagnostic — the previous "didn't find anything" toast
     // didn't tell the user where to look next. Three real cases:
@@ -7466,20 +7603,22 @@ async function scanForHistoryViaDirectoryPicker() {
     // For macOS specifically: also nudge them to drill down into
     // `steam/<your-id>/profile1/saves/history/` because the parent
     // SlayTheSpire2/ has no `.run` files at the top level.
-    const drillHint = platform === "mac"
+    const drillHint = IS_FIRST_GAME
+      ? `Slay the Spire keeps them in ${where}, one folder per climber.`
+      : platform === "mac"
       ? "STS2 buries them at steam/<your-id>/profile1/saves/history/ inside that folder. Try drilling into 'steam' first."
       : platform === "windows"
         ? "STS2 stores them under steam\\<your-id>\\profile1\\saves\\history\\."
         : "STS2 stores them under steam/<your-id>/profile1/saves/history/.";
     toast(
-      `No .run files in "${dirHandle.name || "that folder"}". ${drillHint} Or drag the whole SlayTheSpire2 folder from Finder onto this page — that always works.`,
+      `No .run files in "${dirHandle.name || "that folder"}". ${drillHint} Or drag the whole ${THIS_GAME.saveFolder} folder ${platform === "mac" ? "from Finder " : ""}onto this page — that always works.`,
       { duration: 14000 }
     );
     return;
   }
   const ok = await ingestHistoryFiles(files);
   if (!ok) return;
-  persistDirectoryFingerprint(fingerprintFromFiles(files));
+  persistDirectoryFingerprint(fingerprintFromFiles(files), folderGame);
   // Re-render headers so the "Linked" pill shows up immediately.
   try { renderActiveTab(); } catch { /* defensive */ }
 }
@@ -7535,11 +7674,11 @@ async function scanForHistoryViaFilePicker() {
   try {
     pickedHandles = await window.showOpenFilePicker({
       types: [
-        { description: "STS2 run save", accept: { "application/json": [".run", ".json", ".save"] } },
+        { description: `${THIS_GAME.title} run`, accept: { "application/json": [".run", ".json", ".save"] } },
       ],
       multiple: true,
       excludeAcceptAllOption: false,
-      id: "sts2-saves",
+      id: IS_FIRST_GAME ? "sts1-saves" : "sts2-saves",
       startIn: "documents",
     });
   } catch (e) {
@@ -7550,22 +7689,17 @@ async function scanForHistoryViaFilePicker() {
     return;
   }
 
-  // Save the FIRST file handle eagerly + upgrade to persistent
-  // permission while we still own the user gesture. Mirrors what we
-  // do in the directory-picker path; without this the file-handle
-  // path quietly degrades to "import every time, no auto refresh".
+  // Upgrade to persistent permission while we still own the user
+  // gesture. Mirrors what we do in the directory-picker path; without
+  // this the file-handle path quietly degrades to "import every time,
+  // no auto refresh".
   if (pickedHandles.length === 1) {
-    try { await HistoryStore.saveHandle(pickedHandles[0]); }
-    catch (e) { console.warn("saveHandle (early) failed", e); }
     try {
       if (typeof pickedHandles[0].requestPermission === "function") {
         await tipAllowEveryVisit(pickedHandles[0]);
         await pickedHandles[0].requestPermission({ mode: "read" });
       }
     } catch (e) { console.warn("requestPermission on file failed", e); }
-    try { localStorage.removeItem(STORAGE_DIR_FP); } catch { /* private mode */ }
-    lastDirectoryFingerprint = "";
-    rememberLinkedFolderName(pickedHandles[0].name || "history.json", { live: true });
   }
 
   const files = [];
@@ -7573,6 +7707,14 @@ async function scanForHistoryViaFilePicker() {
     try { files.push(await h.getFile()); } catch (e) { console.warn("getFile failed", e); }
   }
   if (files.length === 0) return;
+  // One file is kept as the linked save of the game it is from.
+  if (pickedHandles.length === 1) {
+    const game = await gameOfFiles(files);
+    try { await HistoryStore.saveHandle(pickedHandles[0], game); }
+    catch (e) { console.warn("saveHandle (early) failed", e); }
+    persistDirectoryFingerprint("", game);
+    rememberLinkedFolderName(pickedHandles[0].name || "history.json", { live: true, game });
+  }
   const ok = await ingestHistoryFiles(files);
   if (ok) {
     try { renderActiveTab(); } catch { /* defensive */ }
@@ -7776,7 +7918,7 @@ async function autoReloadHistoryFromFileHandle({ silent, allowPermissionPrompt }
 async function reloadSavedHistoryInteractive() {
   // With SpireVault Sync connected, Refresh reads the whole save folder again
   // through it: no folder picker.
-  if (SyncBridge.isConnected()) {
+  if (!IS_FIRST_GAME && SyncBridge.isConnected()) {
     void SyncBridge.syncNow({ announce: true });
     return;
   }
@@ -8230,6 +8372,11 @@ async function readOneFile(file, { owner = "", signedIn = "" } = {}) {
     return { ok: false, error: `${file.name || "File"} isn't valid JSON: ${e?.message || ""}` };
   }
 
+  if (isSts1Save(parsed)) {
+    const run = parseSts1Run(parsed);
+    return run ? { ok: true, runs: [run] } : { ok: false, error: `${file.name || "File"} is a Slay the Spire run SpireVault couldn't read.` };
+  }
+
   const coopIds = RunOwner.coopPlayerIds(parsed);
   const hints = RunOwner.ownerHints({ path: RunOwner.pathOf(file), given: owner, signedIn });
   if (coopIds.length > 0 && !RunOwner.localSeat(parsed.players, hints).known) {
@@ -8263,11 +8410,13 @@ async function ingestHistoryFiles(files, { silent = false, merge = false, owner 
   // came along with a folder drop).
   const plausible = list.filter((f) => {
     const name = (f.name || "").toLowerCase();
+    // The first game's folder also holds its launcher's settings.
+    if (name === "config.json") return false;
     return name.endsWith(".json") || name.endsWith(".run") || name.endsWith(".save");
   });
   if (plausible.length === 0) {
     sendBeacon("ingest-no-plausible", `chosen=${list.length}`);
-    if (!silent) toast(`None of those ${list.length} file(s) look like STS2 saves (.run or history.json).`);
+    if (!silent) toast(`None of those ${list.length} file(s) look like ${THIS_GAME.short} saves (.run or history.json).`);
     return false;
   }
   // Split interactive vs. auto-refresh into separate reason codes.
@@ -8311,6 +8460,8 @@ async function ingestHistoryFiles(files, { silent = false, merge = false, owner 
   // remember the first error to surface if we got zero runs total.
   const seenIds = new Set();
   const runs = [];
+  /** Runs of the game this page does not show: they go to that game's side. */
+  const othersRuns = [];
   let firstError = null;
   let okFiles = 0;
   for (let i = 0; i < results.length; i++) {
@@ -8323,8 +8474,13 @@ async function ingestHistoryFiles(files, { silent = false, merge = false, owner 
     for (const run of r.runs) {
       if (!run?.id || seenIds.has(run.id)) continue;
       seenIds.add(run.id);
-      runs.push(run);
+      (gameOfRun(run) === GAME ? runs : othersRuns).push(run);
     }
+  }
+
+  if (othersRuns.length > 0) {
+    const isKept = await shelveOtherGame(othersRuns, { silent, alone: runs.length === 0 });
+    if (runs.length === 0) return isKept;
   }
 
   if (runs.length === 0) {
@@ -8373,7 +8529,9 @@ async function ingestHistoryFiles(files, { silent = false, merge = false, owner 
   console.info(`[Vault] loaded ${runs.length} unique run(s) from ${okFiles}/${plausible.length} file(s)`);
   // SpireVault Sync hands over only the files that are new on disk, and the
   // commit below replaces the whole run set: the loaded runs ride along.
-  const runsToCommit = merge
+  // The first game sorts its saves into a folder per climber, so one pick may
+  // hold only some of them: its runs always add up.
+  const runsToCommit = merge || IS_FIRST_GAME
     ? SyncBridge.mergeWithLoaded(runs, { loaded: isDemoMode ? [] : parsedRuns, live: currentRun })
     : runs;
   const committed = await commitParsedRuns(runsToCommit, plausible[0]?.name || "save", { silent, fileCount: plausible.length, stayOnTab: merge });
@@ -8385,11 +8543,51 @@ async function ingestHistoryFiles(files, { silent = false, merge = false, owner 
   // hundreds of `.run` files. Surface a recovery banner so they don't
   // silently sit on garbage stats. Skip this for silent auto-refresh
   // and for single-file imports (someone consciously picked one run).
-  if (!silent && plausible.length >= 1 && runs.length > 0 && runs.length < 5) {
+  if (!IS_FIRST_GAME && !silent && plausible.length >= 1 && runs.length > 0 && runs.length < 5) {
     setTimeout(() => maybeShowImportRecoveryBanner(runs.length), 600);
   }
 
   return committed;
+}
+
+/**
+ * Runs of the other game that came with an import: added to that game's side,
+ * then said where they are. When the import held nothing else, the page turns
+ * to that game, since those are the runs the player asked for.
+ * @param {any[]} runs @param {{ silent: boolean, alone: boolean }} how
+ * @returns {Promise<boolean>} whether they were kept
+ */
+async function shelveOtherGame(runs, { silent, alone }) {
+  const game = otherGame();
+  const { title } = GAMES[game];
+  const count = `${runs.length} ${title} climb${runs.length === 1 ? "" : "s"}`;
+  if (!canSwitchGame()) {
+    if (!silent) toast(`Those are ${title} runs. This app shows ${THIS_GAME.title}; open app.spirevault.app in a browser to see them.`, { duration: 9000 });
+    return false;
+  }
+  const finished = runs.filter((run) => !run.inProgress);
+  try {
+    const kept = await HistoryStore.peekHistory(game);
+    const known = (kept?.runs ?? []).map(reviveRun);
+    const all = SyncBridge.mergeWithLoaded(finished, { loaded: known, live: null });
+    const newestFirst = [...all].sort((a, b) => (b.endedAt?.getTime?.() ?? 0) - (a.endedAt?.getTime?.() ?? 0));
+    await HistoryStore.saveHistory({ savedAt: new Date().toISOString(), sourceFilename: "import", runs: newestFirst.map(serializeRun) }, game);
+    localStorage.setItem(gameKey("vault.web.history.last-import-at", game), String(Date.now()));
+  } catch (e) {
+    console.error("[Vault] could not keep the other game's runs", e);
+    if (!silent) toast(`Found ${count}, but this browser couldn't save them.`);
+    return false;
+  }
+  sendBeacon("ingest-other-game", `game=${game} runs=${runs.length} alone=${alone ? 1 : 0}`);
+  if (silent) return true;
+  if (alone) {
+    toast(`Loaded ${count}. Opening ${title}…`);
+    setTimeout(() => showGame(game, "overview"), 900);
+  } else {
+    // After the "Loaded N runs" toast, which is about the game on screen.
+    setTimeout(() => toast(`Found ${count} too. Tap its logo to see ${runs.length === 1 ? "it" : "them"}.`, { duration: 10000 }), 1600);
+  }
+  return true;
 }
 
 /**
@@ -8655,7 +8853,7 @@ async function commitParsedRuns(runs, sourceName, { silent, fileCount = 1, stayO
   // Late deep-link resolution: if the URL points at `?run=<id>` and
   // we now have that run in memory (because it just ingested), open
   // its modal. Idempotent if already open — won't flicker.
-  try { openDeepLinkedRunIfPresent(); } catch (e) { console.warn("deeplink open failed", e); }
+  reopenRunFromAddress();
   // Victory celebration overlay — fires when 1–3 new wins land (covers a
   // fresh run completing mid-session or a quick back-to-back). Skipped
   // for demo data and bulk first-time imports.
@@ -8763,6 +8961,7 @@ function noteDetailRefill() {
  *  through this single entry point.
  */
 async function hydrateFromCloudIfAvailable() {
+  if (IS_FIRST_GAME) return { changed: false, count: parsedRuns.length };
   try {
     const blob = await CloudRuns.download();
     // Unreadable is not empty: say so, so no caller tells the player their
@@ -8867,6 +9066,7 @@ async function hydrateFromCloudIfAvailable() {
       toast(`Synced ${cloudOnly} run${cloudOnly === 1 ? "" : "s"} from your other device.`);
     }
     renderActiveTab();
+    reopenRunFromAddress();
     // Cloud-merged runs from another device are by definition newer-
     // than-anything-local for that id, so light the sidebar dot if
     // the user isn't already on the Recent Runs tab.
@@ -8946,7 +9146,8 @@ const CloudRuns = (() => {
    *  While an upload is in flight or a retry is waiting, the set takes
    *  the pending slot instead and goes up with that. */
   function upload(runs) {
-    if (!session || !session.steamID || !Array.isArray(runs)) return;
+    // The Steam copy holds Slay the Spire 2 runs only; the first game's stay in this browser.
+    if (IS_FIRST_GAME || !session || !session.steamID || !Array.isArray(runs)) return;
     if (fingerprintForRuns(runs) === lastUploadFingerprint) return;
     pendingRuns = mergeRunSets(pendingRuns, runs);
     if (inflightUpload || retryTimer) return;
@@ -9239,7 +9440,7 @@ function csvEscape(v) {
  *  asking for CSV want spreadsheet-friendly summary stats. */
 function exportAllRuns(format) {
   if (parsedRuns.length === 0) {
-    toast("Drop your STS2 save folder first — nothing to export yet.");
+    toast(`Drop your ${THIS_GAME.short} save folder first — nothing to export yet.`);
     return;
   }
   const stamp = todayStamp();
@@ -9251,7 +9452,7 @@ function exportAllRuns(format) {
       runCount: parsedRuns.length,
       runs: parsedRuns.map(serializeRun),
     };
-    downloadTextFile(`spirevault-runs-${stamp}.json`, JSON.stringify(payload, null, 2), "application/json");
+    downloadTextFile(`spirevault-${IS_FIRST_GAME ? "slay-the-spire-" : ""}runs-${stamp}.json`, JSON.stringify(payload, null, 2), "application/json");
     toast(`Exported ${parsedRuns.length} run${parsedRuns.length === 1 ? "" : "s"} to JSON.`);
     return;
   }
@@ -9282,7 +9483,7 @@ function exportAllRuns(format) {
       ].map(csvEscape).join(",");
       lines.push(row);
     }
-    downloadTextFile(`spirevault-runs-${stamp}.csv`, lines.join("\r\n"), "text/csv;charset=utf-8");
+    downloadTextFile(`spirevault-${IS_FIRST_GAME ? "slay-the-spire-" : ""}runs-${stamp}.csv`, lines.join("\r\n"), "text/csv;charset=utf-8");
     toast(`Exported ${parsedRuns.length} run${parsedRuns.length === 1 ? "" : "s"} to CSV.`);
     return;
   }
@@ -9340,7 +9541,7 @@ function renderStatsTab(tab) {
     $body.innerHTML = renderEmptyState();
     if (UI) {
       // No runs yet: the stage stays up, with a dark spire and no torches.
-      UI.Stage.renderStage({ hiLevel: -1, recent: [] });
+      UI.Stage.renderStage(buildStageModel(-1));
       UI.Motion.afterRender($body);
     }
     $body.querySelectorAll("[data-action='scan']").forEach((btn) => {
@@ -9644,7 +9845,7 @@ function renderStatsTab(tab) {
 // Pure paint from the same `report` renderStatsTab already computed —
 // no extra passes over parsedRuns beyond one cheap streak fold.
 // =========================================================================
-const CREST_ROSTER = ["ironclad", "silent", "defect", "regent", "necrobinder", "fool"];
+const CREST_ROSTER = THIS_GAME.roster;
 
 function renderHeadCrests(report) {
   const crest = (name) => document.querySelector(`.head-crest[data-crest="${name}"]`);
@@ -9702,7 +9903,7 @@ function renderHeadCrests(report) {
         ${CREST_ROSTER.map((key) => {
           const b = (report.byCharacter || []).find((x) => x.key === key) || null;
           const theme = charTheme(key);
-          const src = characterImageSrc(key);
+          const src = characterFaceSrc(key);
           const wr = b && b.runs > 0 ? Math.round(b.winrate * 100) : null;
           const art = src
             ? `<img src="${src}" alt="" loading="lazy" decoding="async" />`
@@ -9723,7 +9924,7 @@ function renderHeadCrests(report) {
   if ($as) {
     // A10 is the current Early Access ceiling (see lib/ascension-info.js);
     // if Mega Crit raises it, the track stretches to whatever was reached.
-    const cap = Math.max(10, hiLevel);
+    const cap = Math.max(THIS_GAME.maxAscension, hiLevel);
     const ticks = Array.from({ length: cap + 1 }, (_, i) => {
       const h = 10 + (i / cap) * 22;
       const lit = i <= hiLevel;
@@ -9956,7 +10157,7 @@ function renderDemoBanner() {
 let cachedKnownSchemas = null;
 async function loadKnownSchemas() {
   if (cachedKnownSchemas) return cachedKnownSchemas;
-  const mod = await import("./lib/sts2-run-parser.js?v=7");
+  const mod = await import("./lib/sts2-run-parser.js?v=21");
   cachedKnownSchemas = mod.KNOWN_SCHEMA_VERSIONS || new Set();
   return cachedKnownSchemas;
 }
@@ -9985,7 +10186,7 @@ let liveRunParser = null;
 
 /** Hands lib/live-run.js the app's own names, art and run windows, so the strip matches the rest of the app. */
 function startLiveRun() {
-  void import("./lib/sts2-run-parser.js?v=7").then((mod) => { liveRunParser = mod.parseSTS2Run; });
+  void import("./lib/sts2-run-parser.js?v=21").then((mod) => { liveRunParser = mod.parseSTS2Run; });
   const words = (id) => String(id || "").toLowerCase().split("_").map((w) => (w ? w[0].toUpperCase() + w.slice(1) : "")).join(" ");
   LiveRun.start({
     parse: (raw, ownerIds) => (liveRunParser ? liveRunParser(raw, "current_run.save", { ownerIds }) : null),
@@ -10376,9 +10577,9 @@ function wireAltPathsPanel(root) {
           <strong class="alt-paths-personalized-title">${copied ? "✓ Copied to clipboard" : "Your path"}</strong>
           <code class="alt-paths-personalized-path">${esc(raw)}</code>
           <ol class="alt-paths-personalized-steps">
-            <li><strong>Click <em>Find my STS2 saves</em> or <em>Pick files</em></strong> above to open the file picker.</li>
+            <li><strong>Click <em>${IS_FIRST_GAME ? "Find my runs" : "Find my STS2 saves"}</em> or <em>Pick files</em></strong> above to open the file picker.</li>
             <li>${pickerHint}</li>
-            <li>Click <strong>Select Folder</strong> when you see <code>SlayTheSpire2</code> (or <code>history</code>) in the breadcrumb — we walk every subfolder for <code>.run</code> files.</li>
+            <li>Click <strong>Select Folder</strong> when you see <code>${THIS_GAME.saveFolder}</code> (or <code>${IS_FIRST_GAME ? "runs" : "history"}</code>) in the breadcrumb — we walk every subfolder for <code>.run</code> files.</li>
           </ol>
           <p class="alt-paths-personalized-foot muted small">
             Reminder: this is a UX nudge — we don't read your filesystem from the browser. The picker still has to open and you click <em>Select</em>. ${copied ? "" : "(Clipboard copy was blocked by the browser — select the path above and copy manually.)"}
@@ -10409,15 +10610,16 @@ function renderEmptyStateNext() {
     platform: platform === "mac" || platform === "windows" || platform === "linux" ? platform : "other",
     hasDirPicker: typeof window.showDirectoryPicker === "function",
     canKeepFolder: canKeepSaveFolder(),
-    signedIn: !!session?.steamID,
+    // The first game's runs have no Steam copy to restore from.
+    signedIn: !IS_FIRST_GAME && !!session?.steamID,
     personaName: session?.personaName || "Steam User",
-    backupCount,
+    backupCount: IS_FIRST_GAME ? 0 : backupCount,
     paths: {
       mac: { folder: HISTORY_PATH_MAC, full: HISTORY_PATH_MAC_FULL },
       windows: { folder: HISTORY_PATH_WIN, full: HISTORY_PATH_WIN_FULL },
       linux: { folder: HISTORY_PATH_LINUX, full: HISTORY_PATH_LINUX_FULL },
     },
-    altPaths: platform === "mac" ? ALT_SAVE_PATHS_MAC : platform === "linux" ? ALT_SAVE_PATHS_LINUX : ALT_SAVE_PATHS_WIN,
+    altPaths: IS_FIRST_GAME ? FirstEmpty.ALT_FOLDERS[platform] ?? FirstEmpty.ALT_FOLDERS.windows : platform === "mac" ? ALT_SAVE_PATHS_MAC : platform === "linux" ? ALT_SAVE_PATHS_LINUX : ALT_SAVE_PATHS_WIN,
   });
 }
 
@@ -10425,6 +10627,7 @@ function renderEmptyState() {
   if (UI?.EmptyView) return renderEmptyStateNext();
   const platform = detectPlatform();
   const hasDirPicker = typeof window.showDirectoryPicker === "function";
+  if (IS_FIRST_GAME) return FirstEmpty.emptyHtml({ path: savePathForPlatform(), hasDirPicker, esc });
 
   // Platform-specific path callout. The path constant points at the
   // SlayTheSpire2/ parent on each OS; the directory walker recurses
@@ -10580,6 +10783,7 @@ const CHAR_THEME = {
   regent:      { color: "#d4af37", icon: "crown"  },
   necrobinder: { color: "#b27dff", icon: "skull"  },
   fool:        { color: "#f27ec0", icon: "note"   }, // STS2 public beta (v0.113.0)
+  watcher:     { color: "#b06cf0", icon: "eye"    }, // the first game only
 };
 
 function charTheme(name) {
@@ -10606,7 +10810,7 @@ function charIcon(key) {
  *  The image and SVG share the same containing slot dimensions, so
  *  layouts don't shift between assetless boots and asset-loaded ones. */
 function charPortraitOrIcon(name, theme) {
-  const src = characterImageSrc(name);
+  const src = characterFaceSrc(name);
   if (src) {
     return `<img class="char-portrait" src="${src}" alt="${esc(capitalize(name || ""))}" loading="lazy" decoding="async" />`;
   }
@@ -11506,7 +11710,8 @@ function buildStageModel(hiLevel) {
       floor: Number.isFinite(r.floorReached) ? r.floorReached : undefined,
       date: stageRunDate(r.endedAt || r.startedAt),
     }));
-  return { hiLevel, recent };
+  if (!IS_FIRST_GAME) return { hiLevel, recent };
+  return { hiLevel, recent, cap: THIS_GAME.maxAscension, hero: { climber: bannerClimber(runsByDateDesc(parsedRuns)) } };
 }
 
 /** "Nov 12": the short date the torches' plate shows for a run. */
@@ -11697,12 +11902,76 @@ function buildCharacterRows(report, streaks = new Map()) {
       winratePct: bucket ? bucket.winrate * 100 : 0,
       // Same re-inked figure as the header duel, so one character is not
       // drawn two different ways on one screen.
-      portraitSrc: inked ? inked.src : characterImageSrc(key),
+      // The first game has its character-select paintings for the big tiles.
+      portraitSrc: inked ? inked.src : IS_FIRST_GAME && characterImageSrc(key) ? `${ASSET_BASE}/paintings/${key}.webp` : characterImageSrc(key),
+      faceSrc: climberFace(key).src,
       isPortraitInked: !!inked,
       iconHtml: charIcon(charTheme(key).icon),
       streak: shownStreak(streaks, key),
     };
   });
+}
+
+/** A climber's figure for a small plate, with an icon where there is no art. */
+function climberFace(key) {
+  const inked = UI ? UI.Stage.actorArt(key) : null;
+  return { src: inked ? inked.src : characterFaceSrc(key), isInked: !!inked, iconHtml: charIcon(charTheme(key).icon) };
+}
+
+/** Best and current win streaks, climber by mode; both looks use this table. */
+function renderWinStreaks(runs) {
+  return streakBoardHtml(winStreakBoard(runs, CREST_ROSTER), {
+    name: prettifyCharacterName,
+    face: (key) => {
+      const face = climberFace(key);
+      return `<span class="ws-face${face.isInked ? " is-inked" : ""}" aria-hidden="true">${face.src ? `<img src="${esc(face.src)}" alt="" loading="lazy" decoding="async">` : face.iconHtml}</span>`;
+    },
+  });
+}
+
+/** How many of a run's relics and cards the Last run widget shows. */
+const GLANCE_RELICS = 7;
+const GLANCE_CARDS = 4;
+
+/** A relic's picture, and what the panel over it says. @param {string} id */
+function relicGlance(id) {
+  const icon = relicImageSrc(id);
+  // The words are kept under the picture's own name, whatever the save calls it.
+  const info = RelicInfo.relicInfoFor(id) || RelicInfo.relicInfoFor(/\/([^/?]+)\.webp/.exec(icon || "")?.[1]);
+  const rarity = info?.rarity ? `${info.rarity[0].toUpperCase()}${info.rarity.slice(1)} relic` : "Relic";
+  return { title: relicLabel(id), icon, sub: rarity, say: info?.effect || "" };
+}
+
+/** One run at a glance, for the Overview's Last run widget. */
+function runGlance(run) {
+  const { charKey, charName } = runArtNext(run.character);
+  const page = RunPageModel.runPage(run, RUN_PAGE_NAMES, runPathNodes(run));
+  const relicIds = Array.isArray(run.relics) ? run.relics : [];
+  const relics = relicIds.map(relicGlance).filter((relic) => relic.icon).slice(0, GLANCE_RELICS);
+  const time = Number.isFinite(run.playTimeSeconds) && run.playTimeSeconds > 0 && run.won !== true ? formatPlayTime(run.playTimeSeconds) : "";
+  const result = runResultNext(run);
+  const when = run.endedAt || run.startedAt;
+  return {
+    id: String(run.id),
+    charKey,
+    charName,
+    face: climberFace(charKey),
+    mode: runAscText(run),
+    date: when ? formatRunDate(when) : "Date unknown",
+    fate: runFateNext(run),
+    facts: [
+      time,
+      page.deck.length > 0 ? `${page.deck.length} cards` : "",
+      relicIds.length > 0 ? pluralRuns(relicIds.length, "relic") : "",
+      page.end ? `${page.end.gold} gold` : "",
+    ].filter(Boolean),
+    relics,
+    moreRelics: relicIds.length - relics.length,
+    // The newest cards that are not from the starting deck.
+    cards: page.deck.filter((card) => !card.isBasic && card.src).slice(-GLANCE_CARDS),
+    result,
+    resultLabel: { win: "Victory", loss: "Defeat", abandon: "Abandoned" }[result],
+  };
 }
 
 /**
@@ -11726,6 +11995,12 @@ function overviewHelpers() {
     relicImageSrc,
     cardLabel,
     cardImageSrc,
+    runGlance,
+    isSample: () => isDemoMode,
+    otherGameRuns: () => otherGameRuns,
+    bannerClimber: () => bannerClimber(runsByDateDesc(parsedRuns)),
+    climbers: () => CREST_ROSTER.map((key) => ({ key, name: prettifyCharacterName(key), face: climberFace(key) })),
+    winStreaks: renderWinStreaks,
     // The By character widget: rows under the section's mode and ascension
     // filter, with each climber's win streak (the stats-filters work).
     characterPanel: (report) => {
@@ -11736,6 +12011,16 @@ function overviewHelpers() {
       };
     },
   };
+}
+
+/** The first game's side sets this climber's record beside Slay the Spire 2's. */
+async function loadOtherGameRuns() {
+  const record = await HistoryStore.peekHistory(otherGame()).catch((e) => {
+    console.warn("could not read the other game's runs", e);
+    return null;
+  });
+  otherGameRuns = Object.freeze((record?.runs ?? []).map(reviveRun));
+  if (otherGameRuns.length > 0) renderActiveTab();
 }
 
 /** One render's worth of data for the Overview widgets. */
@@ -11987,7 +12272,7 @@ function renderSettingsTab() {
   $body.innerHTML = `
     <div class="settings-grid">
       <!-- How runs get here on this device: filled by SyncBridge.renderSettings(). -->
-      <section class="settings-card settings-card--sync" id="settings-sync" aria-labelledby="settings-sync-title"></section>
+      ${IS_FIRST_GAME ? "" : `<section class="settings-card settings-card--sync" id="settings-sync" aria-labelledby="settings-sync-title"></section>`}
       ${UI ? renderAppearanceCard() : renderUiBetaSettingsCard()}
       <!-- ───────── Save Data card ───────── -->
       <section class="settings-card">
@@ -11998,7 +12283,8 @@ function renderSettingsTab() {
               ? `Linked to <strong>${esc(linkedName)}</strong>. New runs load by themselves.`
               : isLinked
                 ? `Imported from <strong>${esc(linkedName)}</strong>. To pick up new runs, press Refresh and choose the folder again.`
-                : "Link your STS2 save folder to see your runs."}
+                : `Link your ${esc(THIS_GAME.short)} save folder to see your runs.`}
+            ${IS_FIRST_GAME ? "These runs are kept in this browser only." : ""}
           </p>
         </header>
 
@@ -12007,7 +12293,7 @@ function renderSettingsTab() {
             <span class="settings-stat-label">Runs loaded</span>
             <span class="settings-stat-value">${runCount.toLocaleString()} run${runCount === 1 ? "" : "s"}</span>
           </div>
-          ${isAuthed && lastSyncCount != null ? `
+          ${isAuthed && lastSyncCount != null && !IS_FIRST_GAME ? `
             <div class="settings-status-cell">
               <span class="settings-stat-label">Cloud sync</span>
               <span class="settings-stat-value">${lastSyncCount.toLocaleString()} run${lastSyncCount === 1 ? "" : "s"}</span>
@@ -12066,8 +12352,12 @@ function renderSettingsTab() {
           <h3>Account</h3>
           <p class="settings-card-sub">
             ${isAuthed
-              ? "Signed in with Steam. Your runs sync across devices."
-              : "Signed out. Sign in with Steam to enable cross-device sync, the co\u2011op feed, community highlights and beta features."}
+              ? IS_FIRST_GAME
+                ? "Signed in with Steam. Your Slay the Spire 2 runs sync across devices."
+                : "Signed in with Steam. Your runs sync across devices."
+              : IS_FIRST_GAME
+                ? "Signed out. Slay the Spire works without an account. Signing in is for Slay the Spire 2: sync, co\u2011op and highlights."
+                : "Signed out. Sign in with Steam to enable cross-device sync, the co\u2011op feed, community highlights and beta features."}
           </p>
         </header>
 
@@ -12098,7 +12388,7 @@ function renderSettingsTab() {
           <label class="settings-pref">
             <span>
               <strong>Auto-open new run</strong>
-              <span class="muted small">When STS2 writes a new run, pop the detail modal automatically.</span>
+              <span class="muted small">When ${esc(THIS_GAME.short)} writes a new run, pop the detail modal automatically.</span>
             </span>
             <input class="settings-toggle" type="checkbox" data-pref-key="autoOpenNewRun" ${getPref("autoOpenNewRun") ? "checked" : ""}>
           </label>
@@ -12133,7 +12423,7 @@ function renderSettingsTab() {
       </section>
 
       <!-- ───────── Beta: Run Coach (its own page, data-tab="beta") ───────── -->
-      <section class="settings-card settings-card--beta">
+      ${IS_FIRST_GAME ? "" : `<section class="settings-card settings-card--beta">
         <header class="settings-card-head">
           <h3>Run Coach <span class="settings-beta-tag">Beta</span></h3>
           <p class="settings-card-sub">A floating coach over Slay the Spire 2 that answers what to play next. Bring your own OpenAI or Anthropic key.</p>
@@ -12143,7 +12433,7 @@ function renderSettingsTab() {
             ? `<button class="btn-ghost" type="button" data-action="open-run-coach">Open Run Coach</button>`
             : `<button class="btn-ghost" type="button" data-action="signin-cta">Sign in with Steam to try it</button>`}
         </div>
-      </section>
+      </section>`}
 
       <!-- ───────── Danger / advanced card ───────── -->
       <section class="settings-card settings-card--danger">
@@ -12173,7 +12463,7 @@ function renderSettingsTab() {
       </section>
     </div>
   `;
-  renderSyncSettingsCard();
+  if (!IS_FIRST_GAME) renderSyncSettingsCard();
   $body.querySelector('[data-action="open-run-coach"]')?.addEventListener("click", () => switchTab("beta"));
 
   // Wire this card's buttons. Disconnect is delegated at the document
@@ -12219,14 +12509,14 @@ async function clearLocalCacheConfirmed() {
   const ok = window.confirm(
     "Clear your locally cached run history?\n\n" +
     "This wipes the cached parse and disconnects any linked save folder. " +
-    "Your actual STS2 save files are NOT touched. " +
+    `Your actual ${THIS_GAME.short} save files are NOT touched. ` +
     "You can re-link the folder anytime to repopulate."
   );
   if (!ok) return;
   try { await HistoryStore.clearHistory({ allScopes: false, includeFallback: true }); } catch (e) { console.warn(e); }
   try { await HistoryStore.clearDirectoryHandle(); } catch {}
   try { await HistoryStore.clearHandle(); } catch {}
-  try { localStorage.removeItem("vault.web.linkedFolderName"); } catch {}
+  try { localStorage.removeItem(STORAGE_LINKED_NAME); } catch {}
   parsedRuns = [];
   currentRun = null;
   // Nothing is showing now — not real runs, not the sample set.
@@ -12235,7 +12525,7 @@ async function clearLocalCacheConfirmed() {
   lastIngestedMTime = 0;
   // "Disconnects any linked save folder" covers SpireVault Sync too: it stays
   // off until the player turns it back on, or the runs would be back in a minute.
-  SyncBridge.pause();
+  if (!IS_FIRST_GAME) SyncBridge.pause();
   toast("Local cache cleared.");
   renderActiveTab();
 }
@@ -12785,7 +13075,7 @@ function renderCharCards(buckets, opts = {}) {
 // win-count tiers (5/10/25/50), longest streak (3/5/10), first daily,
 // first character clear (Ironclad/Silent/etc.).
 // =========================================================================
-const MILESTONES_KEY = "vault.web.milestones.awarded.v1";
+const MILESTONES_KEY = gameKey("vault.web.milestones.awarded.v1");
 
 function readAwarded() {
   try { return new Set(JSON.parse(localStorage.getItem(MILESTONES_KEY) || "[]")); }
@@ -12947,6 +13237,7 @@ const CHAR_META = (() => {
     { id: "regent",      label: "Regent",      color: "#fbbf24" },
     { id: "necrobinder", label: "Necrobinder", color: "#a78bfa" },
     { id: "fool",        label: "The Fool",    color: "#f27ec0" }, // STS2 public beta
+    { id: "watcher",     label: "Watcher",     color: "#b06cf0" }, // the first game only
   ]) map[c.id] = c;
   return map;
 })();
@@ -13344,11 +13635,21 @@ function rosterBuckets(byCharacter) {
   return [...CREST_ROSTER, ...extras].map((key) => byKey.get(key) || { key, runs: 0, wins: 0, winrate: 0 });
 }
 
+/** Classic Characters tab: the streak table under the climbers. */
+function renderClassicWinStreaks() {
+  const table = renderWinStreaks(parsedRuns);
+  if (!table) return "";
+  return `
+    ${secTitle("Best win streaks", "bolt")}
+    <div class="ws-panel">${table}</div>`;
+}
+
 function renderCharactersTab(report) {
   return `
     ${secTitle("Winrate by character", "people")}
     ${renderCharCards(rosterBuckets(report.byCharacter), { expandable: true })}
-    <div id="char-detail-slot" class="char-detail-slot"></div>`;
+    <div id="char-detail-slot" class="char-detail-slot"></div>
+    ${renderClassicWinStreaks()}`;
 }
 
 /** New look: one banner per roster character (played or not) from the
@@ -13366,6 +13667,7 @@ function buildCharactersTabModel(report) {
         difficulty: info ? info.difficulty : 0,
       };
     }),
+    streaksHtml: renderWinStreaks(parsedRuns),
   };
 }
 
@@ -13484,7 +13786,7 @@ function renderAscensionsTab(report) {
   // the screen never claims a level the game doesn't have. If a future
   // patch raises the cap, the bucket renders cleanly via UNKNOWN_TIER
   // without code changes.
-  const STS2_ASC_CAP = 10;
+  const STS2_ASC_CAP = THIS_GAME.maxAscension;
   // The tab follows its climber / ladder filter (spireSection). Unfiltered,
   // these are exactly report.byAscension's buckets.
   const { filter, runs } = spireSection();
@@ -13581,9 +13883,9 @@ function renderAscensionsTab(report) {
             <div class="asc-detail-body">
               <div class="asc-detail-title">${esc(info.title)}</div>
               <p class="asc-detail-text">${esc(info.detail)}</p>
-              <p class="asc-detail-note">
+              ${IS_FIRST_GAME ? "" : `<p class="asc-detail-note">
                 Slay the Spire 2 is in Early Access — modifiers can shift between patches. Confirm live details on the in-game level-select screen.
-              </p>
+              </p>`}
               ${classicLevelClimbersHtml(ascLevel, climbersAt(ascLevel))}
             </div>
           </details>`;
@@ -13614,7 +13916,7 @@ function renderAscensionsTab(report) {
 
 /** Highest ascension the new-look spire draws (same Early Access cap as
  *  renderAscensionsTab: levels above it are counted, not drawn). */
-const NEXT_ASC_CAP = 10;
+const NEXT_ASC_CAP = THIS_GAME.maxAscension;
 
 /** Blitz levels the new-look spire always draws: the patch notes give Blitz
  *  five levels of its own. A higher level in someone's saves adds storeys. */
@@ -14032,6 +14334,7 @@ function renderBucketTable(buckets, opts = {}) {
 /** The card's class (ironclad … necrobinder, colorless, curse, status) from
  *  its resolved art filename, else from the id itself; null when unknown. */
 function cardClassKey(id, src) {
+  if (IS_FIRST_GAME) return cardFacts[cardSlug(id).replace(/_plus$/, "")]?.color ?? null;
   const file = src ? src.slice(src.lastIndexOf("/") + 1) : "";
   const fromArt = file.split("_")[0];
   if (CLASS_PREFIXES.has(fromArt)) return fromArt;
@@ -14046,7 +14349,7 @@ function historyHasCardOffers(runs) {
 }
 
 /** New look: the double-size face for a card image URL, where the new look
- *  shows a card large (lib/ui/card-art-hd.js). The URL itself when there is
+ *  shows a card large (lib/card-art-hd.js). The URL itself when there is
  *  no large face, or outside the new look. */
 function largeCardImageSrc(src) {
   return UI && UI.CardArt ? UI.CardArt.hdCardSrc(src) : src;
@@ -14157,7 +14460,7 @@ function renderCards(report) {
  * filters survive a refresh — power users tend to settle on
  * "show me only my A10 wins" or similar.
  */
-const STORAGE_RUN_FILTERS = "vault.web.runfilters.v1";
+const STORAGE_RUN_FILTERS = gameKey("vault.web.runfilters.v1");
 /** Ascension chips saved before they matched the Ascensions tab's tiers
  *  (they were A1–A4 "low", A5–A8 "mid", A9–A10 "high"). A saved one maps to
  *  the tier closest to what it asked for, so nobody's filter is dropped;
@@ -14275,10 +14578,10 @@ function refreshCompareBar() {
   }
 }
 
-// STS2 ascension ceiling. Slay the Spire 2 caps ascension at A10 (vs
-// STS1's A20), so the Recent Runs filter buckets and bucket-membership
-// logic both treat A10 as the maximum.
-const STS2_MAX_ASCENSION = 10;
+// The game's ascension ceiling: A10 in Slay the Spire 2, A20 in the first
+// game. The Recent Runs filter buckets and bucket-membership logic both
+// treat it as the maximum.
+const MAX_ASCENSION = THIS_GAME.maxAscension;
 
 /** The Runs tab's game mode as it applies to these runs ("all" when the
  *  saved one has no runs, or the Mode chips are not on screen). */
@@ -14333,7 +14636,7 @@ function applyRunFilters(runs, { ignoreDate = false } = {}) {
       // a stray A20 save from a STS1-leftover importer still buckets
       // cleanly into the top tier instead of vanishing from results.
       const raw = Number.isFinite(r.ascension) ? r.ascension : -1;
-      const a = raw < 0 ? -1 : Math.min(STS2_MAX_ASCENSION, raw);
+      const a = raw < 0 ? -1 : Math.min(MAX_ASCENSION, raw);
       const tier = RUN_FILTER_TIERS.find((t) => t.id === runFilters.ascensionTier);
       if (tier?.band && !(a >= tier.band[0] && a <= tier.band[1])) return false;
     }
@@ -14348,7 +14651,7 @@ function applyRunFilters(runs, { ignoreDate = false } = {}) {
 }
 
 // One chip per climber; those without runs render disabled.
-const RUN_FILTER_CHARACTERS = ["ironclad", "silent", "defect", "regent", "necrobinder", "fool"];
+const RUN_FILTER_CHARACTERS = THIS_GAME.roster;
 // Ascension chips: the same tiers as the Ascensions tab (lib/ascension-info.js
 // ASCENSION_TIERS: A0 · A1–A3 · A4–A6 · A7–A9 · A10), so "mid climb" is the
 // same runs on both tabs. The tier name rides along as the chip's tooltip.
@@ -14540,7 +14843,7 @@ function renderRecentRuns(runs) {
                   <span>DURATION</span>
                 </div>` : ""}
               <span class="run-outcome ${wonClass}">${outcomeText}</span>
-              <button class="run-link-btn" type="button" data-action="copy-row-link" data-run-id="${runId}" title="Copy a direct link to this run" aria-label="Copy link">
+              <button class="run-link-btn" type="button" data-action="copy-row-link" data-run-id="${runId}" title="Copy a link to this run that anyone can open" aria-label="Copy link">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 1 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 1 0 7.07 7.07l1.71-1.71"/></svg>
               </button>
               <button class="run-share-btn" type="button" data-action="share-run" data-run-id="${runId}" title="Share this run" aria-label="Share this run">
@@ -14578,7 +14881,7 @@ function runArtNext(character) {
   return {
     charKey: key,
     charName: character ? prettifyCharacterName(character) : "Unknown",
-    artSrc: inked ? inked.src : characterImageSrc(key),
+    artSrc: inked ? inked.src : characterFaceSrc(key),
     isArtInked: !!inked,
     iconHtml: charIcon(charTheme(key).icon),
   };
@@ -15616,7 +15919,8 @@ function wireRunDetailModal() {
     console.warn("[Vault] run detail modal elements missing — detail UI disabled");
     return;
   }
-  $close.addEventListener("click", closeRunDetailModal);
+  $close.addEventListener("click", () => closeRunDetailModal());
+  document.getElementById("run-detail-body")?.addEventListener("click", onRunPageClick);
   $modal.addEventListener("click", (e) => {
     if (e.target.id === "run-detail-modal") closeRunDetailModal();
   });
@@ -15629,17 +15933,15 @@ function wireRunDetailModal() {
   // stops propagation in its own handler so this never fires on Share.
   document.addEventListener("click", (e) => {
     if (e.target.closest('[data-action="share-run"]')) return;
-    // Copy-row-link: produces `?tab=runs&run=<id>` URL on the
-    // clipboard so the user can paste it back to themselves or a
-    // friend. Stops propagation so the row click that would open
-    // the modal doesn't also fire.
+    // Copy-row-link: a link to this run that opens for anyone. Stops
+    // propagation so the row click that would open the run doesn't also fire.
     const linkBtn = e.target.closest('[data-action="copy-row-link"]');
     if (linkBtn) {
       e.stopPropagation();
       e.preventDefault();
       const id = linkBtn.dataset.runId;
       const run = parsedRuns.find((r) => String(r.id) === String(id));
-      if (run) copyRunDeepLink(run, linkBtn);
+      if (run) void copyRunLink(run, linkBtn);
       return;
     }
     if (e.target.closest('[data-action="open-run"]')) {
@@ -15679,35 +15981,165 @@ function wireRunDetailModal() {
   });
 }
 
+/** Names and art for the run page (lib/run-page-model.js). */
+const RUN_PAGE_NAMES = Object.freeze({
+  card: (id) => cardLabel(id),
+  cardArt: (id) => {
+    return cardFaces(cardImageSrc(id) || cardImageSrc(String(id).split("+")[0]));
+  },
+  isBasic: (id) => isBasicCard(id),
+  relic: (id) => ({ label: relicLabel(id), src: relicImageSrc(id) }),
+  potion: (id) => {
+    const slug = String(id).replace(/_/g, "");
+    return { label: RunPageModel.nameFromId(id), src: assetManifest.potions.has(slug) ? `${ASSET_BASE}/potions/${slug}.webp` : null };
+  },
+  foe: (id) => assetLabels.bosses[id] || assetLabels.bosses[id.replace(/_/g, "")] || RunPageModel.nameFromId(id),
+});
+
+/** Every room on a run's path, in order, by the game's name for it. */
+function runPathNodes(run) {
+  return (Array.isArray(run.pathByAct) ? run.pathByAct : [])
+    .flatMap((act) => (Array.isArray(act?.nodes) ? act.nodes : []))
+    .map((node) => ({ floor: node.floor, typeLabel: RoomIcons.roomArt(node).label }));
+}
+
+/** @type {ReturnType<typeof createRunPage> | null} */
+let runPageUi = null;
+/** The run on the page, and the runs its arrows walk through (newest first). */
+let openRun = null;
+let openRunList = [];
+/** Reopen this run after a Steam sign-in that began at its Copy link button. */
+const RUN_AFTER_SIGNIN_KEY = "vault.web.run-after-signin.v1";
+const runSharing = createRunSharing({
+  account: () => session?.steamID || "",
+  headers: () => ({ authorization: `Bearer ${session?.sessionToken || "__cookie__"}` }),
+  isSample: () => isDemoMode,
+  signIn: (runId) => {
+    if (runId) {
+      try { sessionStorage.setItem(RUN_AFTER_SIGNIN_KEY, String(runId)); } catch { /* private mode: the run is not reopened */ }
+    }
+    startSteamSignIn();
+  },
+  drawPicture: drawRunPicture,
+  track: (name) => vaultGtagEvent(name, {}),
+});
+
+/** The runs around `run`: the ones Recent Runs shows when it was opened there, else all of them. */
+function runsAround(run) {
+  const inView = activeTab === "runs" ? applyRunFilters(parsedRuns) : parsedRuns;
+  const list = inView.includes(run) ? inView : parsedRuns;
+  return [...list].sort((a, b) => (b.endedAt?.getTime() ?? 0) - (a.endedAt?.getTime() ?? 0));
+}
+
+/** @param {"older"|"newer"} direction */
+function stepRun(direction) {
+  const at = openRunList.indexOf(openRun);
+  const next = at < 0 ? null : openRunList[at + (direction === "older" ? 1 : -1)];
+  if (next) openRunDetailModal(next, { list: openRunList });
+}
+
+/**
+ * @param {any} run
+ * @param {{ skipUrl?: boolean, shared?: boolean, list?: any[] }} [opts]
+ *   shared: someone else's run, opened from its link; list: what the arrows walk through
+ */
 function openRunDetailModal(run, opts = {}) {
   const $modal = document.getElementById("run-detail-modal");
   const $body  = document.getElementById("run-detail-body");
   if (!$modal || !$body) return;
   // The row preview floats above everything; never leave it over the dialog.
   forceHideRunRowPreview();
-  $body.innerHTML = renderRunDetail(run);
-  // Wire the in-modal Share button to forward into the existing share
-  // canvas flow. Same handler the row Share button uses.
-  $body.querySelectorAll('[data-action="share-from-detail"]').forEach((btn) => {
-    btn.addEventListener("click", () => {
-      closeRunDetailModal();
-      openShareModal(run);
-    });
-  });
-  $body.querySelectorAll('[data-action="close-detail"]').forEach((btn) => {
-    btn.addEventListener("click", () => closeRunDetailModal());
-  });
-  // "Copy link" inside the modal — produces a shareable URL anyone
-  // can paste into Discord that re-opens the same run on load.
-  $body.querySelectorAll('[data-action="copy-run-link"]').forEach((btn) => {
-    btn.addEventListener("click", () => copyRunDeepLink(run, btn));
-  });
+  const isShared = opts.shared === true;
+  const page = RunPageModel.runPage(run, RUN_PAGE_NAMES, runPathNodes(run));
+  openRun = run;
+  openRunList = isShared ? [] : opts.list ?? runsAround(run);
+  $modal.classList.toggle("is-shared", isShared);
+  document.getElementById("run-detail-title").textContent = isShared ? "A run someone shared" : isDemoMode ? "A sample run" : "Run details";
+  $body.innerHTML = renderRunDetail(run, page, { isShared });
+  $body.scrollTop = 0;
+  runPageUi ??= createRunPage({ modal: $modal, body: $body, nav: document.getElementById("run-detail-nav"), onStep: stepRun });
+  runPageUi.show(page, { index: openRunList.indexOf(run), total: openRunList.length });
   $modal.hidden = false;
   document.body.style.overflow = "hidden";
+  if (isShared) return;
+  const $share = $body.querySelector("[data-run-share]");
+  if ($share instanceof HTMLElement) void runSharing.open(run, $share);
   // Reflect the open modal in the URL so deep links + browser back
   // both work. `opts.skipUrl` lets the boot-time deep-link opener
   // skip the round-trip when the URL already points here.
   if (!opts.skipUrl) syncRunUrl(run.id);
+}
+
+/** Buttons on the run page, whichever look drew them. */
+function onRunPageClick(e) {
+  const hit = (selector) => (e.target instanceof Element ? e.target.closest(selector) : null);
+  const action = hit("[data-action]")?.getAttribute("data-action");
+  if (action === "share-from-detail" && openRun) {
+    const run = openRun;
+    closeRunDetailModal();
+    openShareModal(run);
+  } else if (action === "close-detail") {
+    closeRunDetailModal();
+  } else if (action === "copy-run-link" && openRun) {
+    void copyRunLink(openRun, hit('[data-action="copy-run-link"]'));
+  }
+  const share = hit("[data-rp-share]")?.getAttribute("data-rp-share");
+  if (share === "signin" && openRun) runSharing.signIn(openRun);
+  if (share === "stop" && openRun) void runSharing.stop(openRun);
+  if (share === "import") {
+    closeRunDetailModal();
+    void scanForHistory();
+  }
+  if (share === "field") e.target.select();
+  const shared = hit("[data-rp-shared]")?.getAttribute("data-rp-shared");
+  if (shared === "own") closeRunDetailModal();
+  if (shared === "retry") void openSharedRun();
+}
+
+/** app.spirevault.app/r/<id>: fetches the shared run and opens it over the app. */
+async function openSharedRun() {
+  const $modal = document.getElementById("run-detail-modal");
+  const $body = document.getElementById("run-detail-body");
+  if (!$modal || !$body) return;
+  document.getElementById("run-detail-title").textContent = "A run someone shared";
+  $body.innerHTML = '<div class="rp rp-gone" aria-busy="true"><p>Opening the run…</p></div>';
+  $modal.classList.add("is-shared");
+  $modal.hidden = false;
+  document.body.style.overflow = "hidden";
+  const [loaded] = await Promise.all([RunLinks.loadSharedRun(RunLinks.sharedRunId(window.location.pathname)), assetsReady, uiReady]);
+  if ($modal.hidden || !RunLinks.isSharedRunPath(window.location.pathname)) return;
+  vaultGtagEvent("run_link_open", { result: loaded.ok ? "ok" : loaded.reason });
+  if (!loaded.ok) {
+    $body.innerHTML = RunPageView.sharedTroubleHtml(loaded.reason);
+    return;
+  }
+  const game = gameOfRun(loaded.run);
+  if (game !== GAME && canSwitchGame() && !new URLSearchParams(window.location.search).has("game")) {
+    // The other game's run: the same address again, on that game's side.
+    window.location.replace(`${window.location.pathname}?game=${game}`);
+    return;
+  }
+  openRunDetailModal(loaded.run, { shared: true });
+  document.title = `${prettifyCharacterName(loaded.run.character)}, floor ${loaded.run.floorReached} · SpireVault`;
+}
+
+/** The shared run is closed: the visitor is in the app now, on its own address and on their own side of it. */
+async function leaveSharedRun() {
+  history.replaceState(null, "", "/");
+  const home = await visitorsGame();
+  if (home !== GAME && canSwitchGame()) { showGame(home); return; }
+  rememberGame(GAME);
+  switchTab(activeTab);
+  renderActiveTab();
+}
+
+/** The side they chose before; else the one that holds their runs; else the one they are on. */
+async function visitorsGame() {
+  const chosen = chosenGame();
+  if (chosen !== null) return chosen;
+  if (parsedRuns.length > 0 && !isDemoMode) return GAME;
+  const there = await HistoryStore.peekHistory(otherGame()).catch(() => null);
+  return (there?.runs?.length ?? 0) > 0 ? otherGame() : GAME;
 }
 
 function closeRunDetailModal(opts = {}) {
@@ -15715,6 +16147,13 @@ function closeRunDetailModal(opts = {}) {
   if (!$modal) return;
   $modal.hidden = true;
   document.body.style.overflow = "";
+  runPageUi?.hide();
+  runSharing.close();
+  openRun = null;
+  if (RunLinks.isSharedRunPath(window.location.pathname)) {
+    void leaveSharedRun();
+    return;
+  }
   if (!opts.skipUrl) syncRunUrl(null);
 }
 
@@ -15867,7 +16306,7 @@ function renderCompare(runs) {
       return !otherUnion.has(base);
     }).slice(0, 8);
 
-    const portraitSrc = characterImageSrc(r.character);
+    const portraitSrc = characterFaceSrc(r.character);
     const portrait = portraitSrc
       ? `<img src="${esc(portraitSrc)}" alt="${esc(charName)}" loading="lazy">`
       : `<span class="run-compare-portrait-fallback">${esc(charName.slice(0, 2))}</span>`;
@@ -16052,59 +16491,122 @@ function syncRunUrl(runId) {
   } catch {}
 }
 
-/** Build a sharable absolute URL pointing at `?run=<id>` and copy it
- *  to clipboard. Falls back to a small toast with the URL if
- *  clipboard access is denied (browser without permission, http://
- *  on a non-localhost origin, etc). */
-async function copyRunDeepLink(run, originBtn) {
-  const u = new URL(window.location.href);
-  u.searchParams.set("tab", "runs");
-  u.searchParams.set("run", run.id);
-  u.hash = "";
-  const url = u.toString();
-  try {
-    await navigator.clipboard.writeText(url);
-    toast("Run link copied. Paste it anywhere.");
-  } catch {
-    toast(url);
+/** A button says "Copied" for a moment, then goes back to what it was. */
+function flashCopied(button) {
+  if (!(button instanceof HTMLElement) || button.classList.contains("is-flashed")) return;
+  const before = [...button.childNodes];
+  const isIconOnly = !button.textContent.trim();
+  button.classList.add("is-flashed");
+  if (!isIconOnly) {
+    button.style.minWidth = `${button.offsetWidth}px`;
+    button.replaceChildren("Copied");
   }
-  // Visual confirmation on the button itself.
-  if (originBtn) {
-    const prev = originBtn.textContent;
-    originBtn.textContent = "Copied!";
-    originBtn.classList.add("is-flashed");
-    setTimeout(() => {
-      originBtn.textContent = prev;
-      originBtn.classList.remove("is-flashed");
-    }, 1400);
-  }
+  setTimeout(() => {
+    button.classList.remove("is-flashed");
+    if (isIconOnly) return;
+    button.replaceChildren(...before);
+    button.style.minWidth = "";
+  }, 1600);
 }
 
-/** Boot-time / post-ingest deep-link opener.
- *
- *  If the current URL has `?run=<id>` and that id is known to the
- *  in-memory `parsedRuns` set, open its detail modal automatically.
- *  Two callers feed this:
- *    1) end of `boot()` — handles a cold load with a deep link.
- *    2) end of `commitParsedRuns()` — handles the case where boot
- *       saw the deep link before disk-ingest had populated the run.
- *  Idempotent — the second call is a no-op if the modal is already
- *  open for that id, which is exactly what we want. */
+/**
+ * Copy a link to this run that opens for anyone (lib/run-share.js). On the
+ * run page the strip above the buttons says how it went; from a row in Recent
+ * Runs the page is opened when there is something to say.
+ */
+async function copyRunLink(run, button) {
+  const isOnRunPage = openRun === run;
+  if (openRun === null && button instanceof HTMLElement) button.setAttribute("aria-busy", "true");
+  if (RunLinks.isSharedRunPath(window.location.pathname)) {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      flashCopied(button);
+    } catch { toast(window.location.href, { duration: 12_000 }); }
+    return;
+  }
+  const outcome = await runSharing.copy(run);
+  button?.removeAttribute("aria-busy");
+  if (outcome === "copied") {
+    flashCopied(button);
+    if (openRun !== run) toast("Link copied. Anyone with it can see this run.");
+    return;
+  }
+  // Said on the run's page. Someone who pressed it there and moved on, or
+  // who opened another run meanwhile, is not pulled back.
+  if (!isOnRunPage && openRun === null) openRunDetailModal(run);
+}
+
+/**
+ * The 1200×630 picture chat apps show for a run's link: the new look's share
+ * card on both looks, as a JPEG small enough to send.
+ * @returns {Promise<Blob|null>}
+ */
+async function drawRunPicture(run) {
+  await Promise.all([assetsReady, uiReady]);
+  const ShareCard = UI ? UI.ShareCard : await import("/lib/ui/share-card.js?v=16");
+  const model = shareCardModel(run, ShareCard.SHARE_CARD_LIMITS);
+  const palette = ShareCard.readSharePalette();
+  const large = document.createElement("canvas");
+  ShareCard.drawShareCard(large, model, await loadShareCardImages(ShareCard, model), palette);
+  const { width, height } = ShareCard.SHARE_CARD_SIZE;
+  const picture = document.createElement("canvas");
+  picture.width = width;
+  picture.height = height;
+  const ctx = picture.getContext("2d");
+  if (!ctx) return null;
+  ctx.fillStyle = palette.ink;
+  ctx.fillRect(0, 0, width, height);
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(large, 0, 0, width, height);
+  const encode = (quality) => new Promise((resolve) => { picture.toBlob(resolve, "image/jpeg", quality); });
+  for (const quality of [0.88, 0.76, 0.6]) {
+    const jpeg = await encode(quality);
+    if (jpeg && jpeg.type === "image/jpeg" && jpeg.size <= RUN_PICTURE_MAX_BYTES) return jpeg;
+  }
+  return null;
+}
+/** The server takes 400,000 (Backend/src/run-links.ts). */
+const RUN_PICTURE_MAX_BYTES = 380_000;
+
+/** Opens the run the address names (`?run=<id>`), or the one a Steam sign-in
+ *  was started from, once this browser has it. Called wherever runs arrive:
+ *  from this browser's own copy, from the Steam copy and from the save
+ *  folder. Does nothing when that run is already open. */
+function reopenRunFromAddress() {
+  try { openDeepLinkedRunIfPresent(); } catch (e) { console.warn("could not reopen the run", e); }
+}
+
 function openDeepLinkedRunIfPresent() {
   let runId = "";
   try { runId = new URL(window.location.href).searchParams.get("run") || ""; } catch {}
+  let afterSignIn = "";
+  try { afterSignIn = session ? sessionStorage.getItem(RUN_AFTER_SIGNIN_KEY) || "" : ""; } catch {}
+  runId = runId || afterSignIn;
   if (!runId) return;
-  const $modal = document.getElementById("run-detail-modal");
-  // If a modal is already open with the same run, leave it alone.
-  if ($modal && !$modal.hidden && $modal.dataset.runId === runId) return;
+  // Someone reading a run, theirs or a shared one, is left alone.
+  if (openRun || RunLinks.isSharedRunPath(window.location.pathname)) return;
   const run = parsedRuns.find((r) => r.id === runId);
   if (!run) return;
-  openRunDetailModal(run, { skipUrl: true });
-  if ($modal) $modal.dataset.runId = runId;
+  if (afterSignIn) {
+    try { sessionStorage.removeItem(RUN_AFTER_SIGNIN_KEY); } catch {}
+    openRunDetailModal(run);
+    toast("You're signed in. Copy link works for this run now.", { duration: 6000 });
+  } else {
+    openRunDetailModal(run, { skipUrl: true });
+  }
 }
 
-function renderRunDetail(r) {
-  if (UI) return renderRunDetailNext(r);
+/** The save file a run was read from, or "" when it is not known: "drop.run"
+ *  is what lib/stats-engine.js calls every file. @param {any} r */
+const runFileName = (r) => (r.sourceFile && r.sourceFile !== "drop.run" ? String(r.sourceFile) : "");
+
+/**
+ * @param {any} r
+ * @param {import("/lib/run-page-model.js?v=14").RunPage} page
+ * @param {{ isShared: boolean }} options someone else's run, opened from its link
+ */
+function renderRunDetail(r, page, options) {
+  if (UI) return renderRunDetailNext(r, page, options);
   const theme = charTheme(r.character);
   const charName = r.character ? prettifyCharacterName(r.character) : "Unknown";
   const outcomeText = r.won ? "VICTORY" : "DEFEAT";
@@ -16113,12 +16615,11 @@ function renderRunDetail(r) {
     ? formatRunDate(r.endedAt)
     : (r.startedAt ? formatRunDate(r.startedAt) : "—");
   const durStr = formatPlayTime(r.playTimeSeconds);
-  const cardCount = Array.isArray(r.deckAtEnd) ? r.deckAtEnd.length : 0;
   const relicCount = Array.isArray(r.relics) ? r.relics.length : 0;
   const pickCount = Array.isArray(r.cardPicks) ? r.cardPicks.length : 0;
 
   const portrait = (() => {
-    const src = characterImageSrc(r.character);
+    const src = characterFaceSrc(r.character);
     if (src) return `<img src="${esc(src)}" alt="${esc(charName)}">`;
     return charIcon(theme.icon || "shield");
   })();
@@ -16134,7 +16635,7 @@ function renderRunDetail(r) {
         <div class="run-detail-meta">
           <span>${esc(dateStr)}</span>
           ${r.seed ? `<span>Seed <strong>${esc(r.seed)}</strong></span>` : ""}
-          ${r.sourceFile ? `<span>From <strong>${esc(r.sourceFile)}</strong></span>` : ""}
+          ${runFileName(r) ? `<span>From <strong>${esc(runFileName(r))}</strong></span>` : ""}
         </div>
       </div>
       <span class="run-detail-outcome ${outcomeClass}">${outcomeText}</span>
@@ -16142,26 +16643,11 @@ function renderRunDetail(r) {
 
   const statsHTML = `
     <div class="run-detail-stats">
+      ${runVitals(r, page).map((stat) => `
       <div class="run-detail-stat">
-        <span class="run-detail-stat-label">Floor reached</span>
-        <span class="run-detail-stat-value">${Number.isFinite(r.floorReached) ? `Floor ${r.floorReached}` : "—"}</span>
-      </div>
-      <div class="run-detail-stat">
-        <span class="run-detail-stat-label">Duration</span>
-        <span class="run-detail-stat-value">${esc(durStr)}</span>
-      </div>
-      <div class="run-detail-stat">
-        <span class="run-detail-stat-label">Final deck</span>
-        <span class="run-detail-stat-value">${cardCount} card${cardCount === 1 ? "" : "s"}</span>
-      </div>
-      <div class="run-detail-stat">
-        <span class="run-detail-stat-label">Relics</span>
-        <span class="run-detail-stat-value">${relicCount}</span>
-      </div>
-      <div class="run-detail-stat">
-        <span class="run-detail-stat-label">Choices made</span>
-        <span class="run-detail-stat-value">${pickCount}</span>
-      </div>
+        <span class="run-detail-stat-label">${esc(stat.label)}</span>
+        <span class="run-detail-stat-value">${esc(stat.value)}</span>
+      </div>`).join("")}
     </div>`;
 
   // ── Act Timeline ────────────────────────────────────────────────
@@ -16194,28 +16680,16 @@ function renderRunDetail(r) {
       </div>`
     : "";
 
-  const deckHTML = cardCount > 0
-    ? `
+  const section = (title, count, html) => (html ? `
       <div class="run-detail-section">
         <div class="run-detail-section-head">
-          <h3 class="run-detail-section-title">Final deck</h3>
-          <span class="run-detail-section-count">${cardCount} cards</span>
+          <h3 class="run-detail-section-title">${title}</h3>
+          <span class="run-detail-section-count">${esc(count)}</span>
         </div>
-        <div class="run-detail-grid">
-          ${r.deckAtEnd.map((id) => {
-            const upgraded = id.includes("+");
-            const baseId = upgraded ? id.split("+")[0] : id;
-            const src = cardImageSrc(baseId);
-            const label = cardLabel(baseId);
-            return `
-              <div class="run-detail-card${upgraded ? " is-upgraded" : ""}" title="${esc(label)}${upgraded ? " (upgraded)" : ""}">
-                ${src ? `<img src="${esc(src)}" alt="${esc(label)}" loading="lazy" decoding="async">` : `<svg viewBox="0 0 16 16" width="48" height="48" fill="${theme.color}"><rect x="3" y="2" width="10" height="12" rx="1.5"/></svg>`}
-                <span class="run-detail-card-name">${esc(label)}</span>
-              </div>`;
-          }).join("")}
-        </div>
-      </div>`
-    : "";
+        ${html}
+      </div>` : "");
+  const deckHTML = section("Final deck", RunPageView.deckCount(page), RunPageView.deckHtml(page, savedDeckView()))
+    + section("Lost along the way", RunPageView.lostCount(page), RunPageView.lostHtml(page));
 
   const picksHTML = pickCount > 0
     ? `
@@ -16242,6 +16716,8 @@ function renderRunDetail(r) {
 
   const actionsHTML = `
     <div class="run-detail-actions">
+      <div class="rp rp-share" data-run-share aria-live="polite"${options.isShared ? "" : " hidden"}>${options.isShared ? RunPageView.sharedPitchHtml(THIS_GAME.title) : ""}</div>
+      ${options.isShared ? '<button class="btn-primary" type="button" data-rp-shared="own">See your own runs</button>' : `
       <button class="btn-primary btn-icon-text" type="button" data-action="share-from-detail">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/>
@@ -16249,8 +16725,8 @@ function renderRunDetail(r) {
           <line x1="12" y1="2" x2="12" y2="15"/>
         </svg>
         <span>Share this run</span>
-      </button>
-      <button class="btn-ghost btn-icon-text" type="button" data-action="copy-run-link" title="Copy a direct link to this run">
+      </button>`}
+      <button class="btn-ghost btn-icon-text" type="button" data-action="copy-run-link" title="Copy a link to this run that anyone can open">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 1 0-7.07-7.07l-1.72 1.71"/>
           <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 1 0 7.07 7.07l1.71-1.71"/>
@@ -16266,7 +16742,9 @@ function renderRunDetail(r) {
 }
 
 // ---- Run detail, new UI (lib/ui/views-runs.js) -----------------------------
-const NEXT_ACT_NAMES = { 1: "The Crawl", 2: "The Climb", 3: "The Final Push" };
+const NEXT_ACT_NAMES = IS_FIRST_GAME
+  ? { 1: "Exordium", 2: "The City", 3: "The Beyond", 4: "The Ending" }
+  : { 1: "The Crawl", 2: "The Climb", 3: "The Final Push" };
 const NEXT_ACT_NUMERALS = ["I", "II", "III", "IV", "V", "VI"];
 const NEXT_NODE_NAMES = {
   combat: ["Enemy", "enemies"], elite: ["Elite", "elites"], shop: ["Merchant", "merchants"],
@@ -16332,7 +16810,14 @@ function buildActPathNext(r) {
   });
 }
 
-/** Final deck grouped by card (Strike ×4), interesting cards before the basics. */
+/** A climber's own Strike or Defend. @param {string} raw "strike_ironclad+1" */
+function isBasicCard(raw) {
+  if (IS_FIRST_GAME) return cardFacts[cardSlug(String(raw).split("+")[0])]?.isBasic === true;
+  const core = String(raw).split("+")[0].toLowerCase().split("_").filter((p) => !CLASS_PREFIXES.has(p));
+  return core.length === 1 && NEXT_BASIC_CARDS.has(core[0]);
+}
+
+/** Deck grouped by card (Strike ×4), interesting cards before the basics: the run in progress on Overview. */
 function buildDeckNext(deckAtEnd) {
   const groups = new Map();
   (Array.isArray(deckAtEnd) ? deckAtEnd : []).forEach((id) => {
@@ -16340,12 +16825,8 @@ function buildDeckNext(deckAtEnd) {
     const prev = groups.get(raw);
     groups.set(raw, prev ? { ...prev, count: prev.count + 1 } : { raw, count: 1 });
   });
-  const isBasic = (raw) => {
-    const core = raw.split("+")[0].toLowerCase().split("_").filter((p) => !CLASS_PREFIXES.has(p));
-    return core.length === 1 && NEXT_BASIC_CARDS.has(core[0]);
-  };
   return [...groups.values()]
-    .map((g, order) => ({ ...g, order, basic: isBasic(g.raw) }))
+    .map((g, order) => ({ ...g, order, basic: isBasicCard(g.raw) }))
     .sort((a, b) => Number(a.basic) - Number(b.basic) || a.order - b.order)
     .map((g) => {
       const base = g.raw.split("+")[0];
@@ -16369,8 +16850,18 @@ function runFateNext(r) {
   return r.killedBy ? `Slain by ${bossLabel(r.killedBy)}${floor}` : `Fell${floor}`;
 }
 
-function renderRunDetailNext(r) {
-  const deck = Array.isArray(r.deckAtEnd) ? r.deckAtEnd : [];
+/** The numbers along the top, in the order of the game's own Run History: HP and gold where the save tells them. */
+function runVitals(r, page) {
+  const floor = { label: "Floor", value: Number.isFinite(r.floorReached) ? String(r.floorReached) : "—" };
+  const time = { label: "Time", value: formatPlayTime(r.playTimeSeconds) };
+  const relics = { label: "Relics", value: String(Array.isArray(r.relics) ? r.relics.length : 0) };
+  if (!page.end) {
+    return [floor, time, { label: "Deck", value: String(page.deck.length) }, relics, { label: "Choices", value: String(Array.isArray(r.cardPicks) ? r.cardPicks.length : 0) }];
+  }
+  return [{ label: "HP", value: `${page.end.hp}/${page.end.maxHp}` }, { label: "Gold", value: String(page.end.gold) }, floor, time, relics];
+}
+
+function renderRunDetailNext(r, page, { isShared }) {
   const relics = Array.isArray(r.relics) ? r.relics : [];
   const picks = Array.isArray(r.cardPicks) ? r.cardPicks : [];
   const date = r.endedAt || r.startedAt;
@@ -16382,21 +16873,19 @@ function renderRunDetailNext(r) {
     ascLabel: runAscText(r),
     date: date ? formatRunDate(date) : "Date unknown",
     seed: r.seed ? String(r.seed) : "",
-    sourceFile: r.sourceFile ? String(r.sourceFile) : "",
+    sourceFile: runFileName(r),
     fate: runFateNext(r),
-    stats: [
-      { label: "Floor", value: Number.isFinite(r.floorReached) ? String(r.floorReached) : "—" },
-      { label: "Time", value: formatPlayTime(r.playTimeSeconds) },
-      { label: "Deck", value: String(deck.length) },
-      { label: "Relics", value: String(relics.length) },
-      { label: "Choices", value: String(picks.length) },
-    ],
+    isShared,
+    noteHtml: isShared ? RunPageView.sharedPitchHtml(THIS_GAME.title) : "",
+    stats: runVitals(r, page),
     acts,
     roomCount: acts.reduce((n, a) => n + a.nodes.length, 0),
     legend: roomLegend(Array.isArray(r.pathByAct) ? r.pathByAct : []),
     relics: relics.map((id) => ({ label: relicLabel(id), src: relicImageSrc(id) })),
-    deck: buildDeckNext(deck),
-    deckCount: deck.length,
+    deckHtml: RunPageView.deckHtml(page, savedDeckView()),
+    deckCount: RunPageView.deckCount(page),
+    lostHtml: RunPageView.lostHtml(page),
+    lostCount: RunPageView.lostCount(page),
     picks: picks.slice(0, NEXT_PICKS_MAX).map((p) => {
       const picked = p.picked ? cardLabel(p.picked) : null;
       return {
@@ -16468,24 +16957,22 @@ function renderActTimeline(r) {
   return `
     <div class="run-detail-section run-detail-path-section">
       <div class="run-detail-section-head">
-        <h3 class="run-detail-section-title">Act timeline — the path you took</h3>
+        <h3 class="run-detail-section-title">The path, act by act</h3>
         <span class="run-detail-section-count">${path.reduce((n, a) => n + (a.nodes?.length || 0), 0)}&nbsp;nodes</span>
       </div>
       <p class="run-detail-section-sub muted small">
-        The actual sequence of rooms you walked through, taken from your <code>.run</code> file. We don't show
-        the unvisited branches because the save data only records nodes you&nbsp;visited.
+        Every room on the way up. Pick one to see what happened&nbsp;there.
       </p>
       ${path.map((act, idx) => {
         if (!act.nodes || !act.nodes.length) return "";
         const summary = summarize(act.nodes);
-        // EVERY act starts collapsed. Users open whatever they want.
-        // The DIED HERE / VICTORY flag chip on the relevant act
-        // header tells them where to look without auto-opening it.
+        // Every act starts open: each room is a button now, and a closed
+        // act hid that. The DIED HERE / VICTORY flag marks the last one.
         const isFinalAct = idx === path.length - 1;
         const hasDeath = !r.won && isFinalAct;
         const hasVictory = r.won && isFinalAct;
         return `
-          <details class="path-act">
+          <details class="path-act" open>
             <summary class="path-act-summary">
               <span class="path-act-chevron" aria-hidden="true">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
@@ -16502,10 +16989,10 @@ function renderActTimeline(r) {
                 const cls = `path-node path-node--${esc(n.type)}${isDeath ? " path-node--death" : ""}${isWin ? " path-node--win" : ""}`;
                 const art = RoomIcons.roomArt(n);
                 return `
-                  <div class="${cls}" title="Floor ${n.floor} · ${esc(art.label)}${isDeath ? " · DIED HERE" : ""}${isWin ? " · VICTORY" : ""}">
+                  <button type="button" class="${cls}" data-peek="floor:${n.floor}" aria-label="Floor ${n.floor}, ${esc(art.label)}${isDeath ? ", died here" : ""}${isWin ? ", victory" : ""}">
                     <img class="path-node-icon" data-node-type="${esc(n.type)}" src="${esc(art.src)}" alt="" width="32" height="32" decoding="async" aria-hidden="true">
                     <span class="path-node-floor">${n.floor}</span>
-                  </div>
+                  </button>
                   ${i < act.nodes.length - 1 ? '<span class="path-connector" aria-hidden="true"></span>' : ""}`;
               }).join("")}
             </div>
@@ -16542,7 +17029,7 @@ function renderActTimeline(r) {
 // switch to main-branch saves) is never applied unseen. Both looks read
 // the same state.
 // =========================================================================
-const STORAGE_STAT_FILTERS = "vault.web.statfilters.v1";
+const STORAGE_STAT_FILTERS = gameKey("vault.web.statfilters.v1");
 let statFilters = (() => {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_STAT_FILTERS) || "null");
@@ -16677,7 +17164,7 @@ function spireFilterOptions(filter) {
   const blitzRuns = Filters.modeCounts(parsedRuns).blitz;
   const ladders = blitzRuns > 0
     ? [
-        { value: "standard", label: "Standard", pressed: filter.ladder === "standard", title: "A0–A10" },
+        { value: "standard", label: "Standard", pressed: filter.ladder === "standard", title: `A0–A${THIS_GAME.maxAscension}` },
         { value: "blitz", label: "Blitz", pressed: filter.ladder === "blitz", title: pluralRuns(blitzRuns, "Blitz run") },
       ]
     : null;
@@ -16918,6 +17405,7 @@ function wireShareModal() {
   const $dl     = document.getElementById("share-download");
   const $copy   = document.getElementById("share-copy-image");
   const $copyMd = document.getElementById("share-copy-md");
+  document.getElementById("share-copy-link")?.addEventListener("click", () => { void copyLinkFromShareDialog(); });
 
   if (!$modal || !$close || !$dl || !$copy || !$copyMd) {
     console.warn("[Vault] share modal elements missing — share UI disabled");
@@ -17014,6 +17502,22 @@ function wireShareModal() {
   });
 }
 
+/** What the share dialog's hint line says after its Copy link button. */
+async function copyLinkFromShareDialog() {
+  const run = currentShareRun;
+  if (!run) return;
+  setShareHint("Making the link…", "");
+  const outcome = await runSharing.copy(run);
+  if (currentShareRun !== run) return;
+  if (outcome === "copied") {
+    setShareHint("Link copied. Paste it in Discord and this picture comes with it.", "success");
+    return;
+  }
+  // Anything else is said on the run's page, which has room for the next step.
+  closeShareModal();
+  openRunDetailModal(run);
+}
+
 function openShareModal(run) {
   currentShareRun = run;
   forceHideRunRowPreview();
@@ -17055,7 +17559,7 @@ function paintShareCard(run) {
  *  `.run` file names the basics per character (STRIKE_FOOL, DEFEND_R…), so
  *  this goes by the card's name rather than a list of ids. */
 function showcaseCards(run) {
-  const isBasic = (id) => /^(strike|defend)\b/i.test(cardLabel(id));
+  const isBasic = (id) => (IS_FIRST_GAME ? isBasicCard(id) : /^(strike|defend)\b/i.test(cardLabel(id)));
   const cards = highlightCards(run);
   return [...cards.filter((id) => !isBasic(id)), ...cards.filter(isBasic)];
 }
@@ -17066,8 +17570,8 @@ function shareCardModel(run, limits) {
   const facts = [];
   if (isLadderRun(run)) {
     if (Number.isFinite(run.ascension)) {
-      // Clamped to the STS2 ceiling, as on the classic card.
-      facts.push({ label: "Ascension", value: String(Math.max(0, Math.min(STS2_MAX_ASCENSION, run.ascension))) });
+      // Clamped to the game's ceiling, as on the classic card.
+      facts.push({ label: "Ascension", value: String(Math.max(0, Math.min(MAX_ASCENSION, run.ascension))) });
     }
   } else if (runAscText(run)) {
     facts.push({ label: "", value: runAscText(run) });
@@ -17083,6 +17587,8 @@ function shareCardModel(run, limits) {
   const cardIds = showcaseCards(run);
   return {
     characterKey: String(run.character || "").trim().toLowerCase(),
+    gameTitle: THIS_GAME.title,
+    figureSrc: IS_FIRST_GAME ? characterImageSrc(run.character) : null,
     characterName: run.character ? prettifyCharacterName(run.character) : "Unknown",
     characterColor: charTheme(run.character).color,
     outcome: run.won === true ? "win" : run.won === false ? "loss" : "unknown",
@@ -17120,6 +17626,14 @@ async function paintInkedShareCard(run) {
   const model = shareCardModel(run, ShareCard.SHARE_CARD_LIMITS);
   const palette = ShareCard.readSharePalette();
   ShareCard.drawShareCard(canvas, model, null, palette);
+  const images = await loadShareCardImages(ShareCard, model);
+  // Bail if the user closed the modal, or opened another run, mid-load.
+  if (currentShareRun !== run) return;
+  ShareCard.drawShareCard(canvas, model, images, palette);
+}
+
+/** Every picture the new share card draws, with its fonts ready. */
+async function loadShareCardImages(ShareCard, model) {
   const art = ShareCard.shareCardArt(model);
   const [climber, planes, relicImgs, cardImgs] = await Promise.all([
     loadImageCached(art.climber),
@@ -17128,13 +17642,11 @@ async function paintInkedShareCard(run) {
     Promise.all(model.cards.map((card) => loadImageCached(card.src))),
     ShareCard.loadShareFonts(),
   ]);
-  // Bail if the user closed the modal, or opened another run, mid-load.
-  if (currentShareRun !== run) return;
   const relics = new Map();
   model.relics.forEach((relic, i) => { if (relicImgs[i]) relics.set(relic.id, relicImgs[i]); });
   const cards = new Map();
   model.cards.forEach((card, i) => { if (cardImgs[i]) cards.set(card.id, cardImgs[i]); });
-  ShareCard.drawShareCard(canvas, model, { climber, planes, relics, cards }, palette);
+  return { climber, planes, relics, cards };
 }
 
 /** Module-scoped image cache so a second share within the same session
@@ -17361,7 +17873,7 @@ function drawShareCard(run, opts = {}) {
     // Clamp to the STS2 ascension ceiling so any rogue legacy save
     // imported with an STS1 value (A11–A20) never renders on a card
     // that gets shared to Discord/Reddit/X.
-    const ascDisplay = Math.max(0, Math.min(STS2_MAX_ASCENSION, run.ascension));
+    const ascDisplay = Math.max(0, Math.min(MAX_ASCENSION, run.ascension));
     pillX += drawPill(ctx, pillX, pillY, isLadderRun(run) ? `ASCENSION ${ascDisplay}` : runAscText(run).toUpperCase(), "#d4af37", true) + 8;
   }
   if (Number.isFinite(run.floorReached)) {
@@ -17467,7 +17979,7 @@ function drawShareCard(run, opts = {}) {
   // takes down the whole module.)
   const brandMarkPadX = 14;
   const brandMarkText = "SPIREVAULT";
-  const brandTagText  = "Run tracker for Slay the Spire 2";
+  const brandTagText  = `Run tracker for ${THIS_GAME.title}`;
   ctx.font = "900 13px 'Inter', 'Helvetica Neue', Arial, sans-serif";
   const brandMarkW = ctx.measureText(brandMarkText).width;
   const brandPillH = 26;

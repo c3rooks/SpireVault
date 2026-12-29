@@ -52,9 +52,11 @@ import { steamIDForRequest } from "./auth";
 import { checkAndConsume, clientIP, hashID } from "./ratelimit";
 import { handleNotifySignup } from "./notify";
 import { deleteAccount } from "./account";
+import { handleRunLinkRoute } from "./run-link-routes";
 import { handleCoopRoute } from "./coop-routes";
 import { handleCoopPlayRoute } from "./coop-play-routes";
 export { CoopPlayDO } from "./coop-play-do";
+export { RunLinksDO } from "./run-links-do";
 import { handleCoopSandboxRoute } from "./coop-sandbox";
 import { handleDiscordInteractions } from "./discord-interactions";
 import {
@@ -656,6 +658,12 @@ async function handle(
         if (auth instanceof Response) return auth;
         await deleteRuns(env, auth.steamID);
         return json({ ok: true });
+      }
+
+      // Links to one run that open for anyone (run-links.ts).
+      if (pathname === "/run-links" || pathname.startsWith("/run-links/")) {
+        const linked = await handleRunLinkRoute(req, env, pathname);
+        if (linked) return linked;
       }
 
       // ----- Community highlights -----

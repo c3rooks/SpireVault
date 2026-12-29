@@ -18,9 +18,9 @@ import {
   FROM_PAGE, FROM_EXTENSION, PROTOCOL,
   mergeWithLoaded, updateKnown, parseKnown, readableFiles, isRecordStale,
   isSupportedBrowser, storeFor, statusLine, nextPullAt,
-} from "/lib/sync-bridge-core.js?v=2";
+} from "/lib/sync-bridge-core.js?v=13";
 import { createView } from "/lib/sync-bridge-view.js?v=4";
-import { platformFor, browserName, cardModel, render as renderSettingsCard } from "/lib/sync-settings.js?v=5";
+import { platformFor, browserName, cardModel, render as renderSettingsCard } from "/lib/sync-settings.js?v=15";
 
 export { mergeWithLoaded };
 

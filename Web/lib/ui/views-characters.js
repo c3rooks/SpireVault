@@ -30,6 +30,7 @@ import { esc, fixed, clamp } from "./html.js?v=1";
 /**
  * @typedef {Object} CharactersModel
  * @property {ReadonlyArray<CharacterBanner>} characters
+ * @property {string} [streaksHtml]  trusted table from lib/win-streaks.js, "" when no run counts
  */
 
 /**
@@ -199,6 +200,12 @@ export function charactersHtml(model) {
         ${rows.map(banner).join("")}
       </ul>
       <div id="char-detail-slot" class="v-cx-slot"></div>
+      ${model.streaksHtml
+        ? `<section aria-labelledby="v-chx-streaks">
+        <div class="v-section-title"><h3 id="v-chx-streaks">Best win streaks</h3></div>
+        <div class="v-panel">${model.streaksHtml}</div>
+      </section>`
+        : ""}
     </div>`;
 }
 

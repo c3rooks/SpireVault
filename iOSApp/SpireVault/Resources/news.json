@@ -1,7 +1,160 @@
 {
  "version": 1,
- "latest": "017",
+ "latest": "018",
  "posts": [
+  {
+   "id": "018",
+   "eyebrow": "Update · December 29, 2026",
+   "title": "Slay the Spire joins SpireVault, and run links open for anyone",
+   "readTime": "~4 min read",
+   "tags": [
+    "Update",
+    "Slay the Spire",
+    "Run links",
+    "Overview"
+   ],
+   "banner": {
+    "src": "assets/news/post-018-phone-1440-v1.webp",
+    "width": 0,
+    "height": 0,
+    "alt": "SpireVault showing Slay the Spire. The logos of both games sit at the top of the sidebar, with the first one lit. The Watcher's painting fills the header, and below it the Characters tab has a card for each climber: Ironclad, Silent, Defect and Watcher."
+   },
+   "blocks": [
+    {
+     "type": "lede",
+     "text": "The first game is here. Tap its logo, point SpireVault at your Slay the Spire folder, and your old climbs get the same stats as your new ones. A link to a run now opens for anyone you send it to. Run pages know the floor each card came from, and your last run has a place on Overview. A lot of this started as a list from a player on Reddit, and it all ships today."
+    },
+    {
+     "type": "h",
+     "text": "Slay the Spire, next to Slay the Spire 2"
+    },
+    {
+     "type": "p",
+     "text": "**Two logos.** They sit at the top of the sidebar, or across the top of the page on a phone. Tap one and SpireVault turns to that game. On the Slay the Spire side, the header shows the climber you pick: Ironclad, Silent, Defect or Watcher."
+    },
+    {
+     "type": "p",
+     "text": "**Bring in your climbs.** Press **Find my runs** and choose the game’s folder, or drag it onto the page. To find it, right-click Slay the Spire in Steam, then Manage, then Browse local files. The game keeps one file per climb in there, so your old runs come along too."
+    },
+    {
+     "type": "p",
+     "text": "**The same tabs.** Win rates by climber, ascensions up to A20, top relics, cards, and every run with its path, deck and relics, all drawn with that game’s own art. It works in both looks."
+    },
+    {
+     "type": "p",
+     "text": "**Then and now.** Once a browser holds runs from both games, the Slay the Spire Overview sets one climber’s record in the first game beside their record in the second."
+    },
+    {
+     "type": "h",
+     "text": "Run links open for anyone"
+    },
+    {
+     "type": "p",
+     "text": "**Copy link** on a run used to make a link that only worked for you. Now it opens for anyone, without a sign-in, for runs from either game. Paste it in Discord and the run’s picture comes with it: the climber, how it ended, the relics and the deck."
+    },
+    {
+     "type": "p",
+     "text": "You sign in with Steam to make a link, so that only you can stop it. Open the run and press **Stop sharing**, and the link no longer opens."
+    },
+    {
+     "type": "p",
+     "text": "What a link keeps:"
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "roadmap": false,
+     "items": [
+      "The run and its floor by floor history, until you stop sharing it. The page never says whose run it is.",
+      "The run’s picture, for 180 days.",
+      "Your Steam ID, so the link is yours to stop. It’s never shown to anyone."
+     ]
+    },
+    {
+     "type": "h",
+     "text": "Every card, and the floor it came from"
+    },
+    {
+     "type": "p",
+     "text": "**Your deck in pickup order.** A run page lays out every card in the order you picked it up, with the floor under it. **Stacked** puts the copies back together. Point at a card, or tap it on a phone, to see it large, with the floors where you picked it up, upgraded it or enchanted it."
+    },
+    {
+     "type": "p",
+     "text": "**Lost along the way.** The cards you removed or transformed have their own row, with the floor each one left on."
+    },
+    {
+     "type": "p",
+     "text": "**Every room opens.** Pick a room on your path to see the fight and how many turns it took, your HP and gold, what you took and what you passed on."
+    },
+    {
+     "type": "p",
+     "text": "The arrows at the top of the page, or the left and right keys, take you to the next run. Runs you’ve already loaded pick all of this up the next time SpireVault reads your folder."
+    },
+    {
+     "type": "h",
+     "text": "Your last run, on Overview"
+    },
+    {
+     "type": "p",
+     "text": "**Last run** is a new widget with your newest climb: how it ended, its relics and its cards. Step back through older runs with the arrows, or tap a climber’s face to see only theirs. Point at a card or a relic to read it. If you’ve arranged your own Overview, you’ll find it under **Add widget**."
+    },
+    {
+     "type": "h",
+     "text": "Best win streaks"
+    },
+    {
+     "type": "p",
+     "text": "Characters has a new table: your best win streak with each climber in every mode you’ve played, and the streak you’re on now. Daily and custom runs don’t count, as in the game. There’s a **Win streaks** widget for Overview too."
+    },
+    {
+     "type": "h",
+     "text": "Smaller things"
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "roadmap": false,
+     "items": [
+      "The cards in **Picks that win** are sharper, and they open large when you point at one.",
+      "The sample runs now end at Slay the Spire 2’s own bosses. They used to name bosses from the first game."
+     ]
+    },
+    {
+     "type": "h",
+     "text": "What isn’t done yet"
+    },
+    {
+     "type": "p",
+     "text": "**Slay the Spire runs stay in the browser you load them in.** They don’t go to your Steam copy, so your phone won’t have them. SpireVault Sync only reads Slay the Spire 2, so press **Refresh** after a climb in the first game."
+    },
+    {
+     "type": "p",
+     "text": "**Some floor details need the computer you play on.** Your Steam copy doesn’t hold when a card was upgraded, enchanted or removed, so your phone can’t show it. A run link can, if you copy it on that computer."
+    },
+    {
+     "type": "p",
+     "text": "The Mac and Windows apps show Slay the Spire 2 only, and so does Co-op. The Overview widgets are in the new look only."
+    },
+    {
+     "type": "p",
+     "text": "If something looks wrong, the report link below comes straight to me. A screenshot and which look you were on is all I need. Keep climbing."
+    },
+    {
+     "type": "signoff",
+     "text": "Corey"
+    }
+   ],
+   "links": [
+    {
+     "text": "Open Slay the Spire",
+     "href": "https://app.spirevault.app/?game=1&tab=overview"
+    },
+    {
+     "text": "Report an issue",
+     "href": "https://github.com/c3rooks/SpireVault/issues/new"
+    }
+   ]
+  },
   {
    "id": "017",
    "eyebrow": "Update · November 29, 2026",
