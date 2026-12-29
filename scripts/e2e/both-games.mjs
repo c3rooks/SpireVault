@@ -38,6 +38,46 @@ function firstGameFolder() {
   return { pick: join(root, "SlayTheSpire"), remove: () => rmSync(root, { recursive: true, force: true }) };
 }
 
+/** Any address that is not this computer's: a local one hides the connection line's real states. */
+const PUBLIC_ORIGIN = "https://spirevault.test";
+/** The page calls a line still on "Connecting…" trouble after three seconds. */
+const LINE_SETTLES_MS = 4_500;
+const PLAYER = Object.freeze({ steamID: "76561198000000001", personaName: "TestClimber" });
+
+/**
+ * What the line under the account card says for a signed-in player on the
+ * real site: this computer's files, served under a public address.
+ * @param {import("playwright").Browser} browser @param {string} base @param {string} look @param {1 | 2} game
+ * @returns {Promise<{ game: string | undefined, state: string | undefined, label: string | undefined }>}
+ */
+async function connectionLine(browser, base, look, game) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: "block" });
+  try {
+    await context.addInitScript((session) => localStorage.setItem("vault.web.session", session),
+      JSON.stringify({ ...PLAYER, sessionToken: "test-token", signedInAt: "2026-11-01T00:00:00.000Z" }));
+    await context.route(() => true, async (route) => {
+      const url = new URL(route.request().url());
+      if (url.origin !== PUBLIC_ORIGIN) return route.abort();
+      if (url.pathname === "/api/_session") return route.fulfill({ json: PLAYER });
+      if (url.pathname === "/api/presence") return route.fulfill({ json: {} });
+      if (url.pathname.startsWith("/api/")) return route.fulfill({ status: 404, json: {} });
+      return route.fulfill({ response: await route.fetch({ url: `${base}${url.pathname}${url.search}` }) });
+    });
+    const page = await context.newPage();
+    await page.goto(`${PUBLIC_ORIGIN}/?ui=${look}&game=${game}`, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => window.SpireVault && !window.SpireVault.__isStub, null, { timeout: 20_000 });
+    await page.waitForTimeout(LINE_SETTLES_MS);
+    return await page.evaluate(() => ({
+      game: document.documentElement.dataset.game,
+      state: document.getElementById("status-dot")?.dataset.state,
+      label: document.getElementById("status-label")?.textContent.trim(),
+    }));
+  } finally {
+    await context.unrouteAll({ behavior: "ignoreErrors" });
+    await context.close();
+  }
+}
+
 /** @param {import("playwright").Page} page */
 const whereItIs = (page) => page.evaluate(() => ({
   game: document.documentElement.dataset.game,
@@ -52,7 +92,17 @@ async function tapLogo(page, game) {
 }
 
 /** Runs one engine's checks. @param {string} name @param {import("playwright").Browser} browser @param {any} tools */
-async function inEngine(name, browser, { open, check }) {
+async function inEngine(name, browser, { open, check, base }) {
+  await check(`both games (${name}): signed in on the real site, the connection line is green in both looks`, async () => {
+    for (const look of ["next", "classic"]) {
+      const lines = await Promise.all([connectionLine(browser, base, look, 1), connectionLine(browser, base, look, 2)]);
+      assert.deepEqual(lines, [
+        { game: "1", state: "online", label: "Signed in" },
+        { game: "2", state: "online", label: "Live on the feed" },
+      ], look);
+    }
+  });
+
   for (const look of ["next", "classic"]) {
     await check(`both games (${name}, ${look}): signed in on Co-op, the first logo opens Slay the Spire and it stays open`, async () => {
       const { context, page } = await open(browser, `/?ui=${look}`, { signedIn: true });
@@ -184,7 +234,7 @@ async function lastRunPanel(name, browser, { open, check }) {
 }
 
 /**
- * @param {{ open: (browser: import("playwright").Browser, path: string, options?: object) => Promise<any>, check: (name: string, fn: () => Promise<void>) => Promise<void> }} tools
+ * @param {{ open: (browser: import("playwright").Browser, path: string, options?: object) => Promise<any>, check: (name: string, fn: () => Promise<void>) => Promise<void>, base: string }} tools
  */
 export async function runBothGames(tools) {
   for (const [name, engine] of [["Safari", webkit], ["Chromium", chromium]]) {

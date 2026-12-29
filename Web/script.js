@@ -98,6 +98,11 @@ const STATUS_TROUBLE_REACHING = Object.freeze([
   "Trouble reaching server",
   "Retrying on its own. Stats from your saves keep working; co-op needs the server.",
 ]);
+/** The line on the first game's side: it has no feed to be live on. */
+const STATUS_SIGNED_IN = Object.freeze([
+  "Signed in",
+  "Slay the Spire runs stay in this browser. Sharing a run uses your sign-in.",
+]);
 const RETURN_URL  = `${window.location.origin}/auth.html`;
 const STS2_APP_ID = "2868840";
 
@@ -115,7 +120,7 @@ const STS2_APP_ID = "2868840";
  * on an old client — instruct hard refresh. If it DOES match, the
  * bug is real and we can stop chasing cache ghosts.
  */
-const VAULT_BUILD = "v286-news-018";
+const VAULT_BUILD = "v287-first-game-line";
 
 /** True on wrangler pages dev / local loopback — not production hostnames. */
 function isLocalDevHost() {
@@ -4718,8 +4723,13 @@ function showSessionExpiredBanner() {
 
 async function pushNow(silent) {
   if (!session?.steamID) return;
-  // The feed says who is playing Slay the Spire 2.
-  if (IS_FIRST_GAME) return;
+  // The feed says who is playing Slay the Spire 2, so the first game sends
+  // nothing. Without an answer here the connection line would stay on
+  // "Connecting…" and then report trouble that is not there.
+  if (IS_FIRST_GAME) {
+    if (sessionCookieVerified) setStatus("online", ...STATUS_SIGNED_IN);
+    return;
+  }
   const body = readMyForm();
   // Reflect the new status in the bottom profile dock immediately so
   // the user gets visible feedback that their status switch landed,

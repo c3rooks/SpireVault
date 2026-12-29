@@ -4059,7 +4059,7 @@ const GROUPS = Object.freeze({
   widths: runWidths,
   arrange: runArrange,
   filters: runStatFilters,
-  games: () => runBothGames({ open, check }),
+  games: () => runBothGames({ open, check, base: BASE }),
 });
 
 /** @returns {string[]} the group names to run */
