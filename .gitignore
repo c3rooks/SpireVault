@@ -145,3 +145,17 @@ SafariExtension/SpireVaultSync.xcodeproj/
 SafariExtension/App/Info.plist
 SafariExtension/Extension/Info.plist
 SafariExtension/Config/Local.xcconfig
+
+# ───────────────────────────────────────────────────────────────────
+# Signing and push keys never belong in the repo (Apple .p8 / .p12,
+# PEM private keys, any .env or .dev.vars anywhere).
+# ───────────────────────────────────────────────────────────────────
+*.p8
+*.p12
+*.pem
+AuthKey_*
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
