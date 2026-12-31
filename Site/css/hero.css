@@ -70,6 +70,16 @@
   justify-items: start;
   gap: clamp(10px, 1.2vw, 20px);
 }
+/* Both games' logos, with the small print beside them. */
+.hero-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+}
+.hero-top .hero-chips {
+  flex: 1 1 280px;
+}
 .hero-chips {
   display: flex;
   flex-wrap: wrap;
@@ -323,7 +333,7 @@
     grid-template-rows: auto 1fr auto auto;
     column-gap: clamp(24px, 4vw, 56px);
   }
-  .hero-chips {
+  .hero-top {
     grid-column: 1 / -1;
   }
   .hero-title {

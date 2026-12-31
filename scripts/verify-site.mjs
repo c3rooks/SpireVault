@@ -43,7 +43,8 @@ import { FEATURED, checkFold, checkHand, checkSharp } from "./verify-site-hero.m
 import { RELEASE, RELEASES_PAGE, SCENARIOS, SITE_ROOT, existsExactly, loadLazy, openPage } from "./verify-site-harness.mjs";
 import { collectFindings } from "./mobile-audit/page-checks.mjs";
 
-const OWN_PORT = 8797;
+/** Parts run side by side each take their own (VERIFY_SITE_PORT). */
+const OWN_PORT = Number(process.env.VERIFY_SITE_PORT) || 8797;
 const ENGINES = Object.freeze({ chromium, firefox, webkit });
 const GROUPS = Object.freeze(["layout", "fold", "hand", "sharp", "health", "content", "links", "wiring", "motion", "perf", "contrast", "resilience"]);
 const HEIGHTS = Object.freeze({ 320: 568, 375: 812, 390: 844, 768: 1024, 1024: 768, 1100: 720, 1280: 720, 1366: 768, 1440: 900, 1728: 1000, 1920: 1080, 2560: 1300 });
@@ -59,6 +60,7 @@ const SHARP_SCREENS = Object.freeze([
 ]);
 /** Every screen button's picture must exist in these sizes. */
 const SHOT_FILES = Object.freeze(["960", "1440", "1920", "2880", "phone-780", "phone-1170"]);
+const GAME_LINKS = Object.freeze([["Slay the Spire", "https://app.spirevault.app/?game=1"], ["Slay the Spire 2", "https://app.spirevault.app/?game=2"]]);
 const PHONE_MAX_W = 480;
 /** Widths where the viewer's buttons sit beside the picture, and how far the picture may be cropped. */
 const VIEWER_WIDTHS = Object.freeze([1100, 1280, 1440, 1728]);
@@ -202,6 +204,13 @@ async function checkContent(browser, baseUrl) {
         refs: [...refs],
         ids: Array.from(document.querySelectorAll("[id]"), (el) => el.id),
         h1: document.querySelectorAll("h1").length,
+        says: {
+          title: document.title,
+          ...Object.fromEntries(["description", "og:title", "twitter:title"].map((name) => [name, document.querySelector(`meta[name="${name}"], meta[property="${name}"]`)?.getAttribute("content") || ""])),
+          "the first screen": (document.querySelector(".hero-copy")?.textContent || "").replace(/\s+/g, " ").trim(),
+        },
+        gameLinks: Array.from(document.querySelectorAll(".hero .game"), (a) => [a.querySelector("img")?.alt, a.getAttribute("href")]),
+        folders: document.querySelector(".paths")?.textContent || "",
       };
     });
     const everything = [found.title, found.text, ...found.attrs].join("\n");
@@ -210,6 +219,10 @@ async function checkContent(browser, baseUrl) {
     if (!/Not affiliated with Mega Crit/i.test(found.text)) failures.push("Mega Crit notice missing");
     if (!/SpireVault/.test(found.title)) failures.push("title does not say SpireVault");
     if (found.h1 !== 1) failures.push(`expected one h1, found ${found.h1}`);
+    // Both games, by name, wherever the page says what it is for; both logos open that game's side.
+    for (const [where, words] of Object.entries(found.says)) if (!/Slay the Spire(?!\s*2)/.test(words)) failures.push(`${where} leaves out the first Slay the Spire: "${words}"`);
+    if (JSON.stringify(found.gameLinks) !== JSON.stringify(GAME_LINKS)) failures.push(`hero logos: ${JSON.stringify(found.gameLinks)}, expected ${JSON.stringify(GAME_LINKS)}`);
+    if (!/SlayTheSpire(?!2)/.test(found.folders) || !/SlayTheSpire2/.test(found.folders)) failures.push(`the save folders shown are not both games': ${found.folders}`);
     for (const id of REQUIRED_IDS) if (!found.ids.includes(id)) failures.push(`anchor #${id} missing`);
     const dupes = found.ids.filter((id, i) => found.ids.indexOf(id) !== i);
     if (dupes.length) failures.push(`duplicate ids: ${[...new Set(dupes)].join(", ")}`);
@@ -292,7 +305,7 @@ async function checkWiring(browser, baseUrl) {
   };
   const cases = [
     ["busy", SCENARIOS.busy, (s) => {
-      expect("busy", "hero line", s.presence, "7 signed up · 2 currently in Slay the Spire 2");
+      expect("busy", "hero line", s.presence, "7 signed up · 2 playing now");
       expect("busy", "count", [s.count, s.label, s.ingame, s.empty], ["7", "players signed up", "2", false]);
       expect("busy", "version pills", s.pills, ["v9.9.9-test", "v9.9.9-test", "v9.9.9-test", "v9.9.9-test"]);
       expect("busy", "macOS download", s.dmg, { href: RELEASE.dmg, target: "_blank", rel: "noopener" });
@@ -358,7 +371,7 @@ async function checkWiring(browser, baseUrl) {
           }, shot, { timeout: 20_000 })
           .catch(() => failures.push(`viewer: the ${shot} picture did not load`));
         for (const size of SHOT_FILES) {
-          for (const shotFile of [`${shot}-${size}-v3.webp`, `${shot}-classic-${size}-v3.webp`]) {
+          for (const shotFile of ["", "sts1-"].flatMap((game) => [`${game}${shot}-${size}-v4.webp`, `${game}${shot}-classic-${size}-v4.webp`])) {
             if (!existsSync(join(SITE_ROOT, "assets", "shots", shotFile))) failures.push(`viewer: missing file assets/shots/${shotFile}`);
           }
         }
@@ -371,6 +384,41 @@ async function checkWiring(browser, baseUrl) {
       await page.keyboard.press("ArrowDown");
       const moved = await page.evaluate(() => document.activeElement?.dataset?.shot || "");
       if (moved !== tabs[1]) failures.push(`viewer: ArrowDown from the first button lands on "${moved}"`);
+
+      // The two logos turn the pictures to that game's side, in either look, and back.
+      const pictureIs = (id, start, what) => page
+        .waitForFunction(([el, want]) => {
+          const img = document.getElementById(el);
+          return img && img.complete && img.naturalWidth > 0 && img.currentSrc.includes(`/assets/shots/${want}`);
+        }, [id, start], { timeout: 8_000 })
+        .catch(() => failures.push(`viewer: ${what}`));
+      const pressed = () => page.evaluate(() => Array.from(document.querySelectorAll(".viewer-games .game"), (b) => `${b.dataset.game}:${b.getAttribute("aria-pressed")}`).join(" "));
+      if (!(await page.locator('.viewer-games .game[data-game="1"]').isVisible().catch(() => false))) failures.push("viewer: no way to see the first game's side");
+      else {
+        if ((await pressed()) !== "1:false 2:true") failures.push(`viewer: starts with ${await pressed()}`);
+        await page.click('.viewer-games .game[data-game="1"]');
+        await pictureIs("viewer-shot", `sts1-${tabs[1]}-`, "the first game's logo did not turn the picture");
+        if ((await pressed()) !== "1:true 2:false") failures.push(`viewer: after the first logo, ${await pressed()}`);
+        const alt = await page.getAttribute("#viewer-shot", "alt");
+        if (!/first Slay the Spire/.test(alt || "")) failures.push(`viewer: the first game's picture is described as "${alt}"`);
+        await page.click(`.viewer-tab[data-shot="${tabs[2]}"]`);
+        await pictureIs("viewer-shot", `sts1-${tabs[2]}-`, "a screen button left the first game's side");
+        await page.click("#viewer-try");
+        await pictureIs("viewer-shot-classic", `sts1-${tabs[2]}-classic-`, "Try me does not show the first game's classic look");
+        await page.click('.viewer-games .game[data-game="2"]');
+        await pictureIs("viewer-shot-classic", `${tabs[2]}-classic-`, "the second logo did not turn the classic picture back");
+        await page.click("#viewer-try");
+        // A logo tapped while the classic picture is still on its way: that game's picture comes in.
+        await page.evaluate(() => {
+          document.getElementById("viewer-try").click();
+          document.querySelector('.viewer-games .game[data-game="1"]').click();
+        });
+        await page.waitForFunction(() => document.getElementById("viewer-screen")?.dataset.look === "classic", null, { timeout: 10_000 }).catch(() => failures.push("viewer: Try me, then a logo, never swapped"));
+        await pictureIs("viewer-shot-classic", `sts1-${tabs[2]}-classic-`, "a logo tapped during the swap left the other game's picture up");
+        await page.click('.viewer-games .game[data-game="2"]');
+        await page.click("#viewer-try");
+        await page.click(`.viewer-tab[data-shot="${tabs[1]}"]`);
+      }
 
       // "Try me" lays the classic look of the same screen over the picture, keeps it
       // across screens, and takes it away again, all without leaving the page.

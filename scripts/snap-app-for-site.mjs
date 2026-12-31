@@ -7,7 +7,7 @@
  *
  *   Site/assets/shots/<tab>-<960|1440|1920|2880>-v<N>.webp   one screen per tab
  *   Site/assets/shots/<tab>-phone-<780|1170>-v<N>.webp   the same tab on a phone
- *   Site/assets/share/share-sample-<1200|2400>-v<N>.webp  a real share card
+ *   Site/assets/share/share-sample-<1200|2400>-v<N>.webp  a real share card (--share)
  *   docs/screenshots/site/app-src/*.png                  the PNG sources
  *   docs/screenshots/site/app-src/hand.json              the "Your hand" values
  *                                                        the app shows, so the
@@ -19,8 +19,10 @@
  * reads Web/; it never writes there.
  *
  *   node scripts/snap-app-for-site.mjs
- *   node scripts/snap-app-for-site.mjs --tabs overview,runs --no-share
- *   node scripts/snap-app-for-site.mjs --no-desktop --no-share   # phone pictures only
+ *   node scripts/snap-app-for-site.mjs --game 1       # the first Slay the Spire's side
+ *   node scripts/snap-app-for-site.mjs --tabs overview,runs
+ *   node scripts/snap-app-for-site.mjs --share        # the share card as well
+ *   node scripts/snap-app-for-site.mjs --no-desktop   # phone pictures only
  *   node scripts/snap-app-for-site.mjs --base-url http://127.0.0.1:8788
  *   node scripts/snap-app-for-site.mjs --look classic   # the classic look, for the
  *                                                       # viewer's "Try me" swap
@@ -28,13 +30,18 @@
  * With --look classic the same tabs are written as <tab>-classic-<width> and
  * <tab>-classic-phone-<width>, in the app's classic look and default theme;
  * the hand values and the share card are new-look only, so they are skipped.
+ *
+ * With --game 1 they are written as sts1-<tab>-..., on the first game's side,
+ * from the sample climbs scripts/sts1-sample-climbs.mjs deals.
  */
 
 import { chromium } from "playwright";
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { writeSampleClimbs } from "./sts1-sample-climbs.mjs";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SRC_DIR = join(REPO_ROOT, "docs", "screenshots", "site", "app-src");
@@ -50,9 +57,11 @@ const SHOT_WIDTHS = Object.freeze([960, 1440, 1920, 2880]);
 const PHONE = Object.freeze({ width: 390, height: 844, scale: 3, crop: 844, outWidths: Object.freeze([780, 1170]) });
 const SHARE_WIDTHS = Object.freeze([1200, 2400]);
 const SHARE_PIXELS = Object.freeze({ width: 2400, height: 1260 });
-const ART_VERSION = 3;
+const ART_VERSION = 4;
 const SETTLE_MS = 2600;
 const TIMEOUT_MS = 180_000;
+/** Pictures are in by then; the live-count poll can keep the network from ever going quiet. */
+const IDLE_MS = 5_000;
 const DEFAULT_TABS = "overview,characters,ascensions,relics,cards,runs";
 /** How each look is asked for, what says it has drawn, and its file-name suffix. */
 const LOOKS = Object.freeze({
@@ -103,7 +112,7 @@ function toWebp(source, dir, name, widths, quality) {
 }
 
 /** The app as a guest on sample data in the given look (new look: Inked, fixed climber, room and rolls). */
-async function openApp(browser, baseUrl, { companion, room, seed, look, phone = false }) {
+async function openApp(browser, baseUrl, { companion, room, seed, look, climbs, phone = false }) {
   const context = await browser.newContext(
     phone
       ? { viewport: { width: PHONE.width, height: PHONE.height }, deviceScaleFactor: PHONE.scale, isMobile: true, hasTouch: true }
@@ -114,6 +123,10 @@ async function openApp(browser, baseUrl, { companion, room, seed, look, phone = 
       try {
         window.localStorage.setItem("vault.web.companion.v2", who);
         window.localStorage.setItem("vault.web.stage-scene", scene);
+        window.localStorage.setItem("vault.web.banner.climber.sts1", who); // the first game's banner
+        // Someone who has been here before: no first-visit notice, no tour.
+        window.localStorage.setItem("vault.web.overview.tour.v1", "done");
+        window.localStorage.setItem("vault.web.ui.notice", "keep");
       } catch {
         /* storage unavailable: the header is rolled randomly */
       }
@@ -132,8 +145,14 @@ async function openApp(browser, baseUrl, { companion, room, seed, look, phone = 
   await context.route((url) => url.hostname !== "127.0.0.1" && url.hostname !== "localhost", (route) => route.abort());
   const page = await context.newPage();
   page.setDefaultTimeout(TIMEOUT_MS);
-  await page.goto(`${baseUrl}/${LOOKS[look].query}`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${baseUrl}/${LOOKS[look].query}&game=${climbs ? 1 : 2}`, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.SpireVault && !window.SpireVault.__isStub);
+  // The first game's side has no sample runs of its own: it is handed a folder of sample climbs.
+  if (climbs) {
+    await page.waitForTimeout(SETTLE_MS);
+    await page.setInputFiles("#history-folder-input", climbs);
+    await page.waitForTimeout(SETTLE_MS);
+  }
   await page.waitForSelector(LOOKS[look].ready, { timeout: TIMEOUT_MS });
   return { context, page };
 }
@@ -144,7 +163,7 @@ async function showTab(page, tab) {
   await page.evaluate((name) => window.SpireVault.switchTab(name), tab);
   await page.waitForSelector(`.tab-panel[data-tab="${tab}"]:not([hidden])`);
   await page.evaluate(() => document.fonts.ready);
-  await page.waitForLoadState("networkidle", { timeout: 60_000 }).catch(() => {});
+  await page.waitForLoadState("networkidle", { timeout: IDLE_MS }).catch(() => {});
   await page.waitForTimeout(SETTLE_MS);
 }
 
@@ -171,7 +190,7 @@ async function exportShareCard(page) {
   if (!clicked) throw new Error("no run row with a share button was found");
   await page.waitForSelector("#share-modal:not([hidden])");
   await page.evaluate(() => document.fonts.ready);
-  await page.waitForLoadState("networkidle", { timeout: 60_000 }).catch(() => {});
+  await page.waitForLoadState("networkidle", { timeout: IDLE_MS }).catch(() => {});
   // The card is drawn once at once, then again when its art has loaded.
   await page.waitForTimeout(3500);
   const card = await page.evaluate(() => {
@@ -198,7 +217,10 @@ async function main() {
   if (!Object.prototype.hasOwnProperty.call(LOOKS, look)) throw new Error(`--look must be one of ${Object.keys(LOOKS).join(", ")}, not "${look}"`);
   const isNext = look === "next";
   const suffix = LOOKS[look].suffix;
-  const who = { companion: arg("companion", "ironclad"), room: arg("room", "glory"), seed: Number(arg("seed", "3")), look };
+  const isFirstGame = String(arg("game", "2")) === "1";
+  const prefix = isFirstGame ? "sts1-" : "";
+  const climbs = isFirstGame ? writeSampleClimbs(mkdtempSync(join(tmpdir(), "climbs-"))) : null;
+  const who = { companion: arg("companion", "ironclad"), room: arg("room", "glory"), seed: Number(arg("seed", "3")), look, climbs };
   let browser = null;
   try {
     browser = await chromium.launch();
@@ -207,9 +229,9 @@ async function main() {
       for (const tab of tabs) {
         await showTab(page, tab);
         await page.evaluate(() => window.scrollTo(0, 0));
-        const source = join(SRC_DIR, `${tab}${suffix}-phone@3x.png`);
+        const source = join(SRC_DIR, `${prefix}${tab}${suffix}-phone@3x.png`);
         await page.screenshot({ path: source, clip: { x: 0, y: 0, width: PHONE.width, height: PHONE.crop } });
-        written.push(source, ...toWebp(source, SHOTS_DIR, `${tab}${suffix}-phone`, PHONE.outWidths, 82));
+        written.push(source, ...toWebp(source, SHOTS_DIR, `${prefix}${tab}${suffix}-phone`, PHONE.outWidths, 82));
       }
       await context.close();
     }
@@ -218,10 +240,10 @@ async function main() {
     for (const tab of tabs) {
       await showTab(page, tab);
       await page.evaluate(() => window.scrollTo(0, 0));
-      const source = join(SRC_DIR, `${tab}${suffix}-1440@2x.png`);
+      const source = join(SRC_DIR, `${prefix}${tab}${suffix}-1440@2x.png`);
       await page.screenshot({ path: source });
-      written.push(source, ...toWebp(source, SHOTS_DIR, `${tab}${suffix}`, SHOT_WIDTHS, 82));
-      if (isNext && tab === "overview") {
+      written.push(source, ...toWebp(source, SHOTS_DIR, `${prefix}${tab}${suffix}`, SHOT_WIDTHS, 82));
+      if (isNext && !isFirstGame && tab === "overview") {
         const hand = await page.evaluate(readHand);
         const handFile = join(SRC_DIR, "hand.json");
         writeFileSync(handFile, `${JSON.stringify(hand, null, 2)}\n`);
@@ -229,7 +251,7 @@ async function main() {
         process.stdout.write(`hand: ${JSON.stringify(hand)}\n`);
       }
     }
-    if (isNext && !flag("no-share")) {
+    if (isNext && !isFirstGame && flag("share")) {
       const share = await exportShareCard(page);
       process.stdout.write(`share card: ${share.character}, ${share.result}\n`);
       written.push(share.source, ...toWebp(share.source, SHARE_DIR, "share-sample", SHARE_WIDTHS, 86));

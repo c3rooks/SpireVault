@@ -46,7 +46,7 @@ const SLICE_SETTLE_MS = 150;
 const LIVE_WAIT_MS = 8000;
 const NAV_TIMEOUT_MS = 180_000;
 /** The link-preview picture: size every platform accepts, and its file. */
-const OG = Object.freeze({ width: 1200, height: 630, file: join(REPO_ROOT, "Site", "assets", "og-v3.jpg"), quality: 88 });
+const OG = Object.freeze({ width: 1200, height: 630, file: join(REPO_ROOT, "Site", "assets", "og-v4.jpg"), quality: 88 });
 
 /** @param {string} name @param {string} [fallback] */
 function arg(name, fallback) {

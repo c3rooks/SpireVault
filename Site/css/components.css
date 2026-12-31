@@ -380,3 +380,58 @@
 .section--paper .section-head p {
   color: var(--v-on-paper-2);
 }
+
+/* ---- The two games: their own logos, as in the app's switch ------------------- */
+/* In the hero they are links into each side of the app; over the pictures
+   they are the switch itself, with the game on show ringed in gold. */
+.games {
+  display: flex;
+  gap: 12px;
+}
+.game {
+  display: grid;
+  place-items: center;
+  width: 118px;
+  height: 68px;
+  padding: 0;
+  border: var(--v-outline);
+  border-radius: var(--v-radius-md);
+  background: color-mix(in srgb, var(--v-surface-1) 82%, transparent);
+  box-shadow: var(--v-shadow);
+  cursor: pointer;
+  transition: transform var(--dur-1) ease;
+}
+.game img {
+  display: block;
+  width: auto;
+  height: 48px;
+}
+.game img[src*="one-"] {
+  height: 54px;
+}
+.game:hover {
+  background: var(--v-surface-2);
+  box-shadow: var(--v-shadow-pressed);
+  transform: translate(var(--v-press), var(--v-press));
+}
+.game[aria-pressed="false"] img {
+  filter: saturate(0.7) brightness(0.82);
+}
+.game[aria-pressed="false"]:hover img {
+  filter: none;
+}
+.game[aria-pressed="false"] {
+  background: var(--v-bg-deep);
+  box-shadow:
+    0 0 0 1px var(--v-line),
+    var(--v-shadow);
+}
+.game[aria-pressed="true"] {
+  background: var(--v-surface-1);
+  box-shadow:
+    0 0 0 2px var(--v-ink),
+    0 0 0 5px var(--v-title),
+    var(--v-shadow-lg);
+  cursor: default;
+  transform: none;
+}

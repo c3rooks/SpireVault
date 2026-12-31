@@ -3,24 +3,24 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>SpireVault · Slay the Spire 2 run stats and co-op partner finder</title>
-  <meta name="description" content="See your Slay the Spire 2 win rate, streaks and every run from your save folder, then find a co-op partner. Free, open source, fan-made." />
+  <title>SpireVault · Slay the Spire and Slay the Spire 2 run stats</title>
+  <meta name="description" content="See your win rate, streaks and every run in Slay the Spire and Slay the Spire 2, read from your save folder. Find a Slay the Spire 2 co-op partner too. Free, open source, fan-made." />
   <meta name="theme-color" content="#0f0a22" />
 
-  <meta property="og:title" content="SpireVault: your Slay the Spire 2 stats, and someone to climb with" />
-  <meta property="og:description" content="Point it at your save folder once. Win rate, streaks, best floor, every run. Sign in with Steam to find a co-op partner. Free and open source." />
-  <meta property="og:image" content="https://spirevault.app/assets/og-v3.jpg" />
-  <meta property="og:image:alt" content="SpireVault: a painted Slay the Spire 2 climber card showing a win rate, above a fanned hand of five more climbers." />
+  <meta property="og:title" content="SpireVault: your stats for Slay the Spire and Slay the Spire 2" />
+  <meta property="og:description" content="Point it at your save folder once. Win rate, streaks, best floor, every run, for either game. Sign in with Steam to find a Slay the Spire 2 co-op partner. Free and open source." />
+  <meta property="og:image" content="https://spirevault.app/assets/og-v4.jpg" />
+  <meta property="og:image:alt" content="SpireVault: the Slay the Spire and Slay the Spire 2 logos over a fanned hand of six climber cards, each with a win rate." />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://spirevault.app" />
   <meta property="og:site_name" content="SpireVault" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="SpireVault: your Slay the Spire 2 stats, and someone to climb with" />
-  <meta name="twitter:description" content="Point it at your save folder once. Win rate, streaks, best floor, every run. Sign in with Steam to find a co-op partner. Free and open source." />
-  <meta name="twitter:image" content="https://spirevault.app/assets/og-v3.jpg" />
-  <meta name="twitter:image:alt" content="SpireVault: a painted Slay the Spire 2 climber card showing a win rate, above a fanned hand of five more climbers." />
+  <meta name="twitter:title" content="SpireVault: your stats for Slay the Spire and Slay the Spire 2" />
+  <meta name="twitter:description" content="Point it at your save folder once. Win rate, streaks, best floor, every run, for either game. Sign in with Steam to find a Slay the Spire 2 co-op partner. Free and open source." />
+  <meta name="twitter:image" content="https://spirevault.app/assets/og-v4.jpg" />
+  <meta name="twitter:image:alt" content="SpireVault: the Slay the Spire and Slay the Spire 2 logos over a fanned hand of six climber cards, each with a win rate." />
 
   <link rel="icon" type="image/png" sizes="16x16" href="/assets/art/crest-favicon-16-v1.png" />
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/art/crest-favicon-32-v1.png" />
@@ -28,15 +28,15 @@
   <link rel="preload" href="/assets/fonts/grenze-gotisch-latin-var-v1.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="/assets/fonts/figtree-latin-var-v1.woff2" as="font" type="font/woff2" crossorigin />
 
-  <link rel="stylesheet" href="/css/tokens.css?v=29" />
-  <link rel="stylesheet" href="/css/base.css?v=29" />
-  <link rel="stylesheet" href="/css/components.css?v=29" />
-  <link rel="stylesheet" href="/css/hero.css?v=29" />
-  <link rel="stylesheet" href="/css/sections.css?v=29" />
-  <link rel="stylesheet" href="/css/sections-lower.css?v=29" />
-  <link rel="stylesheet" href="/css/world-data.css?v=29" />
-  <link rel="stylesheet" href="/css/world.css?v=29" />
-  <script src="/boot.js?v=29"></script>
+  <link rel="stylesheet" href="/css/tokens.css?v=31" />
+  <link rel="stylesheet" href="/css/base.css?v=31" />
+  <link rel="stylesheet" href="/css/components.css?v=31" />
+  <link rel="stylesheet" href="/css/hero.css?v=31" />
+  <link rel="stylesheet" href="/css/sections.css?v=31" />
+  <link rel="stylesheet" href="/css/sections-lower.css?v=31" />
+  <link rel="stylesheet" href="/css/world-data.css?v=31" />
+  <link rel="stylesheet" href="/css/world.css?v=31" />
+  <script src="/boot.js?v=31"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -89,20 +89,27 @@
       </div>
       <div class="wrap hero-inner">
         <div class="hero-copy">
+          <!-- Both games: each logo opens the app on that game's side. -->
+          <div class="hero-top">
+          <ul class="games" role="list" aria-label="Open SpireVault for your game">
+            <li><a class="game" href="https://app.spirevault.app/?game=1"><img src="/assets/art/logos/one-v1.webp" alt="Slay the Spire" width="340" height="275" decoding="async" /></a></li>
+            <li><a class="game" href="https://app.spirevault.app/?game=2"><img src="/assets/art/logos/two-v1.webp" alt="Slay the Spire 2" width="320" height="180" decoding="async" /></a></li>
+          </ul>
           <ul class="hero-chips" role="list" aria-label="At a glance">
             <li class="chip">Free</li>
             <li class="chip">Open source</li>
             <li class="chip">Fan-made</li>
             <li class="chip chip--plain hero-presence"><span class="dot dot--pulse" aria-hidden="true"></span><span id="presence-text">Checking who's around…</span></li>
           </ul>
+          </div>
           <h1 class="hero-title" id="hero-title">
             <span class="is-gold">Your Slay the</span>
-            <span class="is-gold">Spire&nbsp;2 stats.</span>
+            <span class="is-gold">Spire stats.</span>
             <span class="is-paper">And someone</span>
             <span class="is-paper">to climb with.</span>
           </h1>
           <p class="hero-lede">
-            Point SpireVault at your save folder once and get your win rate, streaks, best floor and every run, in under a minute. Want a co&#8209;op partner? Sign in with Steam and tap Play.
+            Point SpireVault at your save folder once, for either game, and get your win rate, streaks and every run in under a minute. Want a co&#8209;op partner? Sign in with Steam and tap Play.
           </p>
           <div class="hero-cta">
             <a class="btn btn--primary btn--lg" href="https://app.spirevault.app" id="web-cta">
@@ -172,15 +179,22 @@
           <header class="section-head" data-reveal>
             <span class="chip chip--gold">One-time setup · no sign-in needed</span>
             <h2 id="import-title">Find your save folder once. That's the whole setup.</h2>
-            <p>SpireVault reads the <code>.run</code> files the game already writes after every run. It opens on sample data, so you can look around before you link anything.</p>
+            <p>SpireVault reads the <code>.run</code> files both games already write after every run. It opens on sample data, so you can look around before you link anything.</p>
           </header>
           <div class="paths" data-reveal>
             <h3 class="paths-title">Where your saves live</h3>
-            <dl class="paths-list">
+            <div class="paths-game">
+              <img src="/assets/art/logos/one-v1.webp" alt="Slay the Spire" width="340" height="275" loading="lazy" decoding="async" />
+              <p><code>SlayTheSpire</code>, where the game is installed. In Steam, right&#8209;click the game, then Manage, then Browse local files.</p>
+            </div>
+            <div class="paths-game">
+              <img src="/assets/art/logos/two-v1.webp" alt="Slay the Spire 2" width="320" height="180" loading="lazy" decoding="async" />
+              <dl class="paths-list">
               <div><dt>Windows</dt><dd><code>%APPDATA%\<wbr />SlayTheSpire2</code></dd></div>
               <div><dt>macOS</dt><dd><code>~/Library/<wbr />Application Support/<wbr />SlayTheSpire2</code></dd></div>
               <div><dt>Linux</dt><dd><code>~/.local/<wbr />share/<wbr />SlayTheSpire2</code></dd></div>
-            </dl>
+              </dl>
+            </div>
           </div>
         </div>
 
@@ -194,14 +208,14 @@
           <li class="route-stop">
             <span class="route-badge"><img class="route-icon" src="/assets/art/map/chest-128-v1.webp" alt="" width="64" height="64" loading="lazy" decoding="async" /></span>
             <span class="route-num" aria-hidden="true">2</span>
-            <h3>Click “Find my STS2 saves”.</h3>
-            <p>Pick your <code>SlayTheSpire2</code> folder, or drag it onto the page.</p>
+            <h3>Tap your game's logo.</h3>
+            <p>Press the Find button there and choose the game's folder, or drag it onto the page.</p>
           </li>
           <li class="route-stop">
             <span class="route-badge"><img class="route-icon" src="/assets/art/map/rest-128-v1.webp" alt="" width="64" height="64" loading="lazy" decoding="async" /></span>
             <span class="route-num" aria-hidden="true">3</span>
             <h3>Done.</h3>
-            <p>Your runs stay saved on this device. Next visit, your dashboard is already there.</p>
+            <p>Your runs stay saved on this device, each game on its own side. Next visit, your dashboard is already there.</p>
           </li>
           <li class="route-end">
             <div>
@@ -223,11 +237,18 @@
           <p>Everything here comes from your own save files. The pictures are the real app on sample data.</p>
         </header>
 
+        <!-- The app's own switch. script.js shows it, since the pictures turn only with it. -->
+        <div class="viewer-games" id="viewer-games" role="group" aria-label="Which game the pictures show" data-reveal hidden>
+          <button class="game" type="button" data-game="1" aria-pressed="false" aria-controls="viewer-panel"><img src="/assets/art/logos/one-v1.webp" alt="Slay the Spire" width="340" height="275" loading="lazy" decoding="async" /></button>
+          <button class="game" type="button" data-game="2" aria-pressed="true" aria-controls="viewer-panel"><img src="/assets/art/logos/two-v1.webp" alt="Slay the Spire 2" width="320" height="180" loading="lazy" decoding="async" /></button>
+          <p>Tap a logo to see that game's side. It's the same switch the app has, and each game keeps its own runs, stats and art.</p>
+        </div>
+
         <div class="viewer" id="showcase" data-reveal>
           <div class="viewer-tabs" role="tablist" aria-label="Screens of the app">
             <button class="viewer-tab is-on" type="button" role="tab" id="tab-overview" aria-selected="true" aria-controls="viewer-panel" data-shot="overview">
               <strong>Overview</strong>
-              <span>Win rate in one ring. Six headline stats dealt as a hand.</span>
+              <span>Six headline stats dealt as a hand, then your last run with its relics and cards.</span>
             </button>
             <button class="viewer-tab" type="button" role="tab" id="tab-characters" aria-selected="false" aria-controls="viewer-panel" tabindex="-1" data-shot="characters">
               <strong>Characters</strong>
@@ -255,14 +276,14 @@
             <!-- "Try me" lays the classic look over this picture (script.js adds it on first use). -->
             <div class="viewer-screen" id="viewer-screen" data-look="next">
               <picture class="viewer-picture">
-                <source id="viewer-shot-phone" media="(max-width: 699px)" srcset="/assets/shots/overview-phone-780-v3.webp 780w, /assets/shots/overview-phone-1170-v3.webp 1170w" sizes="calc(100vw - 36px)" width="780" height="1688" />
+                <source id="viewer-shot-phone" media="(max-width: 699px)" srcset="/assets/shots/overview-phone-780-v4.webp 780w, /assets/shots/overview-phone-1170-v4.webp 1170w" sizes="calc(100vw - 36px)" width="780" height="1688" />
                 <img
                   class="viewer-shot"
                   id="viewer-shot"
-                  src="/assets/shots/overview-1440-v3.webp"
-                  srcset="/assets/shots/overview-960-v3.webp 960w, /assets/shots/overview-1440-v3.webp 1440w, /assets/shots/overview-1920-v3.webp 1920w, /assets/shots/overview-2880-v3.webp 2880w"
+                  src="/assets/shots/overview-1440-v4.webp"
+                  srcset="/assets/shots/overview-960-v4.webp 960w, /assets/shots/overview-1440-v4.webp 1440w, /assets/shots/overview-1920-v4.webp 1920w, /assets/shots/overview-2880-v4.webp 2880w"
                   sizes="(max-width: 1099px) 100vw, 65vw"
-                  alt="SpireVault Overview on sample data: a win-rate ring, run totals, and six stat cards fanned like a hand."
+                  alt="SpireVault Overview on sample data: six stat cards fanned like a hand, and below them the last run with its relics and cards."
                   width="1440" height="900" loading="lazy" decoding="async" />
               </picture>
               <span class="viewer-seam" aria-hidden="true"></span>
@@ -283,7 +304,7 @@
         <div class="share" data-reveal>
           <div class="share-copy">
             <h3>Share it.</h3>
-            <p>One click makes a PNG of any run with the real relic icons and card art baked in. Markdown too, and CSV export for the lot.</p>
+            <p>One click makes a PNG of any run, from either game, with the real relic icons and card art baked in. Or sign in with Steam and copy the run's link: it opens for anyone, no account needed. Markdown too, and CSV export for the lot.</p>
           </div>
           <a class="share-link" href="/assets/share/share-sample-2400-v3.webp" aria-label="Open the sample share card at full size">
             <span class="tag share-tag">Sample run</span>
@@ -376,7 +397,8 @@
             <ul role="list">
               <li>Your Steam ID, name and avatar, when you were last active, and whether Steam shows you in Slay the Spire&nbsp;2. Other signed-in players can see these.</li>
               <li>Your co&#8209;op pick (climber and game version), a log of when you played, and, if you turn pings on, your browser's notification address.</li>
-              <li>A copy of your run history, so your other devices have it.</li>
+              <li>A copy of your Slay the Spire&nbsp;2 run history, so your other devices have it. Runs from the first game aren't copied.</li>
+              <li>A run you make a link for, from either game, until you stop sharing it, and its picture for up to 180 days. The page never says whose run it is.</li>
               <li>A session that ends within 30 days of your last visit. Signing out ends it at once and removes your ping address. Your run copy stays.</li>
             </ul>
           </article>
@@ -392,7 +414,7 @@
         <header class="section-head section-head--split" data-reveal>
           <span class="chip chip--gold">Download</span>
           <h2 id="install-title">Three ways in. All free.</h2>
-          <p>The browser version is the whole app. The desktop apps open that same app in their own window.</p>
+          <p>The browser version is the whole app, with both games. The desktop apps open it in their own window, for Slay the Spire&nbsp;2.</p>
         </header>
 
         <div class="ways" data-reveal>
@@ -450,13 +472,17 @@
         </header>
 
         <div class="faq-list" data-reveal>
+          <details id="both-games">
+            <summary>Does it work with the first Slay the Spire?</summary>
+            <p>Yes, in the browser. The two logos at the top of the app switch between the games, and each keeps its own runs. The first game gets the same stats, run pages, share cards and run links, for Ironclad, Silent, Defect and Watcher, up to A20. Co&#8209;op matching, Highlights, SpireVault Sync and the copy of your runs that follows your Steam sign-in are for Slay the Spire&nbsp;2. The Mac and Windows apps show only Slay the Spire&nbsp;2.</p>
+          </details>
           <details>
             <summary>Is SpireVault affiliated with Mega Crit?</summary>
             <p>No. It's an unofficial, fan-made companion. Mega Crit owns Slay the Spire. SpireVault doesn't host games, route invites or replace anything they built.</p>
           </details>
           <details>
             <summary>Is it a mod? Could it get me banned?</summary>
-            <p>No, it's not a mod. It doesn't change the game, inject into the game process, load DLLs or read game memory. It only reads the files Slay the Spire 2 writes to your save folder: a <code>.run</code> file after each run and, with SpireVault Sync, the save of the run you're on. They're the same files you could open in a text editor.</p>
+            <p>No, it's not a mod. It doesn't change the game, inject into the game process, load DLLs or read game memory. It only reads the files the games write themselves: a <code>.run</code> file after each run and, with SpireVault Sync, the save of the Slay the Spire&nbsp;2 run you're on. They're the same files you could open in a text editor.</p>
           </details>
           <details>
             <summary>Do I need an account?</summary>
@@ -468,11 +494,11 @@
           </details>
           <details>
             <summary>Do new runs show up on their own?</summary>
-            <p>Yes, with SpireVault Sync, which reads your save folder: <a href="https://chromewebstore.google.com/detail/bddnnhbbkhjchdnnknfndjfmojabgnfh" target="_blank" rel="noopener">an extension for Chrome and Edge</a>, and <a href="/safari">a small free Mac app for Safari</a>. A finished run shows up within about a minute, and the run you're on shows at the top of Overview while you play. In Firefox, click Refresh and choose the folder again. On a phone, sign in with Steam and your runs come from your Steam copy.</p>
+            <p>For Slay the Spire&nbsp;2, yes, with SpireVault Sync, which reads your save folder: <a href="https://chromewebstore.google.com/detail/bddnnhbbkhjchdnnknfndjfmojabgnfh" target="_blank" rel="noopener">an extension for Chrome and Edge</a>, and <a href="/safari">a small free Mac app for Safari</a>. A finished run shows up within about a minute, and the run you're on shows at the top of Overview while you play. In Firefox, click Refresh and choose the folder again. On a phone, sign in with Steam and your runs come from your Steam copy. For the first game, press Refresh after a run.</p>
           </details>
           <details>
             <summary>Do my runs sync between devices?</summary>
-            <p>Only if you sign in with Steam. Then a copy of your run history is kept under your Steam ID, so a new device or a clean install gets it back. Without signing in, your runs stay on this device.</p>
+            <p>Slay the Spire&nbsp;2 runs do, if you sign in with Steam. Then a copy of your run history is kept under your Steam ID, so a new device or a clean install gets it back. Without signing in, your runs stay on this device. Runs from the first game always stay in the browser you opened them in.</p>
           </details>
           <details>
             <summary>Does SpireVault track me?</summary>
@@ -555,6 +581,6 @@
     </div>
   </footer>
 
-  <script src="/script.js?v=29" defer></script>
+  <script src="/script.js?v=31" defer></script>
 </body>
 </html>

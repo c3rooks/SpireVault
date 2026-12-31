@@ -73,8 +73,8 @@
 
   // ---- 2. Live count -----------------------------------------------------------
   // The count is everyone who has signed in, not everyone online right now,
-  // so the wording says "signed up". Web/script.js communityCountLine() uses
-  // the same words and sources, so the page and the app never disagree.
+  // so the wording says "signed up". Web/script.js communityCountLine() reads
+  // the same sources, so the page and the app never disagree on a number.
   /** @param {number} count @param {number} inGame */
   function presenceCopy(count, inGame) {
     if (count === 0) {
@@ -82,7 +82,7 @@
     }
     const plural = count === 1 ? "player signed up" : "players signed up";
     return {
-      line: inGame > 0 ? `${count} signed up · ${inGame} currently in Slay the Spire 2` : `${count} ${plural}`,
+      line: inGame > 0 ? `${count} signed up · ${inGame} playing now` : `${count} ${plural}`,
       count: String(count),
       label: plural,
       inGame: String(inGame),
@@ -139,7 +139,7 @@
     try {
       const signal = typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(PRESENCE_TIMEOUT_MS) : undefined;
       // "Signed up" is every account that has signed in (the server's user
-      // records, the same total the app shows); "currently in" is how many of
+      // records, the same total the app shows); "playing now" is how many of
       // the co-op roster Steam shows in STS2 right now. Either answer alone
       // is enough for a line, so one slow or failed request never hides both.
       const [rosterAnswer, statsAnswer] = await Promise.allSettled([
@@ -224,7 +224,7 @@
 
   // ---- 4. The screenshot buttons -----------------------------------------------
   const SHOT_ALT = Object.freeze({
-    overview: "SpireVault Overview on sample data: a win-rate ring, run totals, and six stat cards fanned like a hand.",
+    overview: "SpireVault Overview on sample data: six stat cards fanned like a hand, and below them the last run with its relics and cards.",
     characters: "Characters tab on sample data: one banner per character with win rate and run count.",
     ascensions: "Ascensions tab on sample data: a spire with one floor per ascension level, each with its win rate and run count, the highest one reached marked as your peak.",
     relics: "Top Relics tab on sample data: the three best relics on a podium with their in-game art, and a ranked list below.",
@@ -233,7 +233,11 @@
   });
   const SHOT_LABEL = Object.freeze({ overview: "Overview", characters: "Characters", ascensions: "Ascensions", relics: "Top Relics", cards: "Cards", runs: "Recent Runs" });
   /** Built by scripts/snap-app-for-site.mjs; /assets is cached immutable, so new pictures get a new number. */
-  const SHOT_VERSION = 3;
+  const SHOT_VERSION = 4;
+  /** Which game a picture shows, as the logos name them. The first game's pictures are named for it. */
+  const SECOND_GAME = "2";
+  /** @param {string} game @param {string} words */
+  const describeFor = (game, words) => (game === SECOND_GAME ? words : `The first Slay the Spire. ${words}`);
   /** What the caption under the picture says for each look. */
   const LOOK_CAPTION = Object.freeze({
     next: {
@@ -252,9 +256,9 @@
   /** On a slow line the wipe still happens; it just stops waiting for the picture. */
   const LOOK_LOAD_WAIT_MS = 4000;
 
-  /** @param {string} name a screen, e.g. "overview" @param {"next"|"classic"} look */
-  const shotFiles = (name, look) => {
-    const base = look === "classic" ? `${name}-classic` : name;
+  /** @param {string} name a screen, e.g. "overview" @param {"next"|"classic"} look @param {string} game */
+  const shotFiles = (name, look, game) => {
+    const base = `${game === SECOND_GAME ? "" : "sts1-"}${name}${look === "classic" ? "-classic" : ""}`;
     const file = (kind, width) => `/assets/shots/${base}${kind}-${width}-v${SHOT_VERSION}.webp`;
     return {
       src: file("", SHOT_DEFAULT_WIDTH),
@@ -269,7 +273,7 @@
    * page. The classic pictures load only once someone reaches for the button,
    * and the chosen look stays while they switch screens.
    * @param {HTMLImageElement} shot the new look's picture
-   * @returns {{ showScreen: (name: string) => void } | null}
+   * @returns {{ showScreen: (name: string, game: string) => void } | null}
    */
   function wireLookSwap(shot) {
     const screen = byId("viewer-screen");
@@ -280,6 +284,7 @@
     if (!screen || !button || !chip || !text || !newPicture) return null;
 
     let screenName = "overview";
+    let screenGame = SECOND_GAME;
     /** @type {"next"|"classic"} */
     let look = "next";
     /** @type {{ picture: HTMLElement, source: HTMLSourceElement, img: HTMLImageElement } | null} */
@@ -311,13 +316,14 @@
     /** Points the classic layer at the screen on show, which starts its download. */
     const loadClassic = () => {
       if (!layer) layer = buildLayer();
-      if (layer.img.dataset.screen === screenName) return layer;
-      const files = shotFiles(screenName, "classic");
+      const wanted = `${screenGame}-${screenName}`;
+      if (layer.img.dataset.screen === wanted) return layer;
+      const files = shotFiles(screenName, "classic", screenGame);
       layer.source.setAttribute("srcset", files.phoneSrcset);
       layer.img.setAttribute("srcset", files.srcset);
       layer.img.setAttribute("src", files.src);
-      layer.img.alt = `The same ${SHOT_LABEL[screenName]} screen in SpireVault's classic look, on sample data.`;
-      layer.img.dataset.screen = screenName;
+      layer.img.alt = describeFor(screenGame, `The same ${SHOT_LABEL[screenName]} screen in SpireVault's classic look, on sample data.`);
+      layer.img.dataset.screen = wanted;
       return layer;
     };
 
@@ -345,6 +351,8 @@
           const { img, picture } = loadClassic();
           button.setAttribute("aria-busy", "true");
           await whenDrawable(img);
+          // Another screen or game may have been picked meanwhile.
+          await whenDrawable(loadClassic().img);
           // The layer must be drawn cut away before it is uncut, or it jumps in.
           void picture.offsetWidth;
         }
@@ -378,8 +386,9 @@
     button.hidden = false;
 
     return {
-      showScreen(name) {
+      showScreen(name, game) {
         screenName = name;
+        screenGame = game;
         if (look === "classic") loadClassic();
       },
     };
@@ -392,6 +401,18 @@
     const panel = byId("viewer-panel");
     if (tabs.length === 0 || !shot || !panel) return;
     const lookSwap = wireLookSwap(shot);
+    let game = SECOND_GAME;
+
+    /** @param {string} name a screen: shows its picture, on the chosen game's side */
+    const showShot = (name) => {
+      // Phones get the same tab as the app draws it on a phone.
+      const files = shotFiles(name, "next", game);
+      if (phoneShot) phoneShot.setAttribute("srcset", files.phoneSrcset);
+      shot.setAttribute("srcset", files.srcset);
+      shot.setAttribute("src", files.src);
+      shot.setAttribute("alt", describeFor(game, SHOT_ALT[name]));
+      if (lookSwap) lookSwap.showScreen(name, game);
+    };
 
     /** @param {HTMLElement} tab @param {boolean} moveFocus */
     const select = (tab, moveFocus) => {
@@ -403,16 +424,23 @@
         other.setAttribute("aria-selected", String(isOn));
         other.tabIndex = isOn ? 0 : -1;
       });
-      // Phones get the same tab as the app draws it on a phone.
-      const files = shotFiles(name, "next");
-      if (phoneShot) phoneShot.setAttribute("srcset", files.phoneSrcset);
-      shot.setAttribute("srcset", files.srcset);
-      shot.setAttribute("src", files.src);
-      shot.setAttribute("alt", SHOT_ALT[name]);
-      if (lookSwap) lookSwap.showScreen(name);
+      showShot(name);
       panel.setAttribute("aria-labelledby", tab.id);
       if (moveFocus) tab.focus();
     };
+
+    // The two logos: the same screen, on that game's side.
+    const games = byId("viewer-games");
+    const logos = games ? Array.from(games.querySelectorAll(".game")) : [];
+    logos.forEach((logo) => {
+      logo.addEventListener("click", () => {
+        if (logo.dataset.game === game) return;
+        game = logo.dataset.game || SECOND_GAME;
+        logos.forEach((other) => other.setAttribute("aria-pressed", String(other === logo)));
+        showShot(tabs.find((tab) => tab.getAttribute("aria-selected") === "true")?.dataset.shot || "overview");
+      });
+    });
+    if (games) games.hidden = false;
 
     const STEP = Object.freeze({ ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 });
     tabs.forEach((tab, index) => {
