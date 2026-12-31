@@ -706,6 +706,7 @@ const INGEST_LOSS_LABELS: Record<string, string> = {
   "ingest-files-empty": "chose files, list came through empty",
   "ingest-no-plausible": "files chosen, none looked like saves",
   "ingest-runs-zero": "parsed the files, found zero runs",
+  "ingest-other-game": "held only the first game's runs, kept on its own side",
   "ingest-partial-failure": "some files failed to parse",
   "ingest-unknown-schema": "unrecognized save schema version",
   "ingest-drop-null-entries": "drop produced null entries",

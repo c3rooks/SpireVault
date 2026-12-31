@@ -1,3 +1,4 @@
+import { copyText, endOfLine, idOfLine, linesThatFit, runLines } from "./runs-text";
 import type { Env } from "./types";
 
 /**
@@ -60,10 +61,9 @@ export interface RunSummary {
   // the tabs show. All optional: older clients neither send nor read them.
   /** Every card reward of the run as one string: screens joined by ";",
    *  each `floor:picked|skipped,skipped` (nothing before "|" when the reward
-   *  was skipped). One string, not `cardChoices` objects, because every
-   *  upload parses and re-writes the player's whole copy inside the Worker's
-   *  processor budget: 8,000 reward screens as objects more than doubled that
-   *  work for a 726-run library, and a string adds almost none. */
+   *  was skipped). One string, not `cardChoices` objects: 8,000
+   *  reward screens as objects more than doubled what a 726-run library costs
+   *  to read, and a string adds almost none. */
   picks?: string;
   /** The player quit the run: shown as Abandoned, not as a defeat. */
   wasAbandoned?: boolean;
@@ -82,6 +82,11 @@ export interface RunSummary {
    *  6:unknown_monster;17:vantom_boss`). Web builds since 2026-11-27 send it;
    *  the run sheet shows those rooms' own icons on every device. */
   rooms?: string;
+  /** The run's history in one line: where each card came from, the belt, and
+   *  every floor's HP, gold, enemies, relics and potions
+   *  (Web/lib/run-log-line.js). Web builds since 2026-12-31 send it, so the
+   *  run sheet says the same on every device. One player's side, like `picks`. */
+  history?: string;
   /** Players in the run's save file; 1 for a solo run. */
   partySize?: number;
   /** A co-op party's characters, in the save's order; "" for one that could
@@ -96,7 +101,9 @@ export interface RunSummary {
 /** The fields one record of a run may lack because the client that sent it
  *  predates them. When two records of a run meet, values for these survive
  *  from whichever has them (see withDetailFrom). */
-const DETAIL_FIELDS = ["picks", "gameMode", "wasAbandoned", "isCustom", "modifiers", "path", "rooms", "partySize", "party"] as const;
+const DETAIL_FIELDS = ["picks", "gameMode", "wasAbandoned", "isCustom", "modifiers", "path", "rooms", "history", "partySize", "party"] as const;
+/** Of those, the ones that are one player's side of a co-op run. */
+const ONE_SIDE_FIELDS: ReadonlySet<string> = new Set(["picks", "history"]);
 
 interface RunsBlob {
   runs: RunSummary[];
@@ -132,6 +139,8 @@ const PICKS_PATTERN = /^[A-Za-z0-9_+.%:|,;-]*$/;
  *  value over 25 MiB and a character is at most 3 bytes, so this always
  *  fits. A real 2,000-run library with card picks is about 3 million. */
 const MAX_BLOB_CHARS = 8_000_000;
+/** Room in it for what the copy says besides its runs. */
+const ABOUT_CHARS = 200;
 const MAX_MODIFIERS = 16;
 const MAX_ACTS = 12;
 const MAX_ROOMS_PER_ACT = 80;
@@ -140,6 +149,10 @@ const MAX_PARTY = 8;
 const MAX_ROOMS_CHARS = 2_000;
 /** `rooms`: `floor:key` pairs joined by ";". */
 const ROOMS_PATTERN = /^\d{1,3}:[a-z0-9_]{1,48}(;\d{1,3}:[a-z0-9_]{1,48})*$/;
+/** Length of one run's `history`, as in Web/lib/run-log-line.js. A 50-floor run is about 2,000. */
+const MAX_HISTORY_CHARS = 8_000;
+/** `history`: ids, numbers and its own separators, nothing else. */
+const HISTORY_PATTERN = /^[A-Za-z0-9_:.' +>,;/|-]+$/;
 /** One act of `path`: lower-case room letters only. */
 const ACT_PATH_PATTERN = /^[a-z]*$/;
 
@@ -200,6 +213,11 @@ function sanitizeRooms(v: unknown): string | undefined {
   return ROOMS_PATTERN.test(rooms) ? rooms : undefined;
 }
 
+/** One run's history, or undefined: the client cuts a long one itself. */
+function sanitizeHistory(v: unknown): string | undefined {
+  return typeof v === "string" && v.length <= MAX_HISTORY_CHARS && HISTORY_PATTERN.test(v) ? v : undefined;
+}
+
 function sanitizePartySize(v: unknown): number | undefined {
   if (typeof v !== "number" || !Number.isFinite(v) || v < 1) return undefined;
   return Math.min(MAX_PARTY, Math.floor(v));
@@ -218,6 +236,13 @@ function sanitizeSeat(v: unknown, partySize: number | undefined): number | undef
 function sanitizeParty(v: unknown): string[] | undefined {
   if (!Array.isArray(v) || v.length < 2) return undefined;
   return v.slice(0, MAX_PARTY).map((climber) => clampString(climber, 32));
+}
+
+/** Whether a run is from the first Slay the Spire: its id says so
+ *  (Web/lib/sts1-run-parser.js). What players share with each other and keep
+ *  on Steam is Slay the Spire 2's; only a run link may show either game. */
+export function isFirstGameRun(run: { id?: unknown }): boolean {
+  return typeof run.id === "string" && run.id.startsWith("s1-");
 }
 
 /** Trust nothing the client sends — coerce every field to its expected
@@ -262,6 +287,7 @@ export function sanitizeRun(raw: unknown): RunSummary | null {
     modifiers: optionalStringArr(r.modifiers, MAX_MODIFIERS),
     path: sanitizePath(r.path),
     rooms: sanitizeRooms(r.rooms),
+    history: sanitizeHistory(r.history),
     partySize,
     party: sanitizeParty(r.party),
     seat: sanitizeSeat(r.seat, partySize),
@@ -279,11 +305,12 @@ export function sanitizeRun(raw: unknown): RunSummary | null {
 function withDetailFrom(kept: RunSummary, other: RunSummary): RunSummary {
   // Card picks (`picks`, `cardChoices`) are one player's. A record that does
   // not say whose side it tells is the first player's (who every reader takes
-  // when it cannot tell), so picks only cross between records of the same side.
+  // when it cannot tell), so picks only cross between records of the same side,
+  // and so does `history`.
   const sameSide = (kept.seat ?? 0) === (other.seat ?? 0);
   const filled: Partial<RunSummary> = {};
   for (const field of DETAIL_FIELDS) {
-    if (field === "picks" && !sameSide) continue;
+    if (ONE_SIDE_FIELDS.has(field) && !sameSide) continue;
     if (kept[field] === undefined && other[field] !== undefined) {
       Object.assign(filled, { [field]: other[field] });
     }
@@ -314,20 +341,20 @@ export async function getRunsText(env: Env, steamID: string): Promise<string> {
   }
 }
 
-export async function getRuns(env: Env, steamID: string): Promise<RunsBlob> {
-  const raw = await env.LOBBIES.get(RUNS_KEY_PREFIX + steamID);
-  if (!raw) {
-    return { runs: [], updatedAt: new Date(0).toISOString(), count: 0 };
-  }
+/** A stored copy read whole; an empty one when there is none, or it is damaged. */
+function parseBlob(stored: string | null): RunsBlob {
+  const empty: RunsBlob = { runs: [], updatedAt: new Date(0).toISOString(), count: 0 };
+  if (!stored) return empty;
   try {
-    const parsed = JSON.parse(raw) as RunsBlob;
-    if (!parsed || !Array.isArray(parsed.runs)) {
-      return { runs: [], updatedAt: new Date(0).toISOString(), count: 0 };
-    }
-    return parsed;
+    const parsed = JSON.parse(stored) as RunsBlob;
+    return parsed && Array.isArray(parsed.runs) ? parsed : empty;
   } catch {
-    return { runs: [], updatedAt: new Date(0).toISOString(), count: 0 };
+    return empty;
   }
+}
+
+export async function getRuns(env: Env, steamID: string): Promise<RunsBlob> {
+  return parseBlob(await env.LOBBIES.get(RUNS_KEY_PREFIX + steamID));
 }
 
 export interface UploadResult {
@@ -373,69 +400,57 @@ export async function uploadRuns(
   const sanitized: RunSummary[] = [];
   for (const r of incoming) {
     const s = sanitizeRun(r);
-    if (s) sanitized.push(s);
+    if (s && !isFirstGameRun(s)) sanitized.push(s);
   }
 
-  const existing = await getRuns(env, steamID);
-  const byId = new Map<string, RunSummary>();
-  for (const r of existing.runs) byId.set(r.id, r);
+  const stored = await env.LOBBIES.get(RUNS_KEY_PREFIX + steamID);
+  // A copy from before 2026-12-31 is not on lines: it is read whole, once.
+  const lines = runLines(stored) ?? parseBlob(stored).runs.map((run) => JSON.stringify(run));
+  const byId = new Map(lines.map((line) => [idOfLine(line), line]));
 
   let added = 0;
-  for (const r of sanitized) {
-    const prev = byId.get(r.id);
-    if (!prev) {
-      added++;
-      byId.set(r.id, r);
-    } else {
-      // A co-op record that knows whose side it tells (`seat`) stays over
-      // one that does not, which may be telling a teammate's: web builds
-      // before 2026-11-22, and the desktop apps' reader. End times do not
-      // decide between those two: readers do not stamp a run's end alike,
-      // and a run sent with none is stamped with the upload time.
-      // Otherwise last-write-wins by endedAt: the later ending is the record
-      // that stays (the upload on a tie). Detail it lacks is kept from the other.
-      const a = Date.parse(prev.endedAt);
-      const b = Date.parse(r.endedAt);
-      const gainsSide = r.seat !== undefined && prev.seat === undefined;
-      const losesSide = prev.seat !== undefined && r.seat === undefined;
-      const isLater = !Number.isFinite(a) || b >= a;
-      const takeUpload = Number.isFinite(b) && !losesSide && (gainsSide || isLater);
-      byId.set(r.id, takeUpload ? withDetailFrom(r, prev) : withDetailFrom(prev, r));
-    }
+  for (const run of sanitized) {
+    const held = byId.get(run.id);
+    if (held === undefined) added++;
+    byId.set(run.id, JSON.stringify(held === undefined ? run : mergedRun(JSON.parse(held) as RunSummary, run)));
   }
 
-  // Sort newest-first so truncation drops the oldest runs. Each end time is
-  // read once, not on every comparison.
-  const endedAtMs = new Map<string, number>();
-  for (const r of byId.values()) endedAtMs.set(r.id, Date.parse(r.endedAt) || 0);
-  const merged = Array.from(byId.values()).sort(
-    (a, b) => (endedAtMs.get(b.id) ?? 0) - (endedAtMs.get(a.id) ?? 0),
-  );
-  const withinCount = merged.length > MAX_RUNS_PER_USER ? merged.slice(0, MAX_RUNS_PER_USER) : merged;
+  // Newest first, so a copy that is too large loses its oldest runs. Each end
+  // time is read once, not on every comparison.
+  const merged = [...byId.values()]
+    .map((line) => ({ line, end: endOfLine(line) }))
+    .sort((a, b) => b.end - a.end)
+    .map(({ line }) => line);
+  const kept = linesThatFit(merged.slice(0, MAX_RUNS_PER_USER), MAX_BLOB_CHARS - ABOUT_CHARS);
 
   const updatedAt = new Date().toISOString();
-  const blobFor = (runs: RunSummary[]): RunsBlob => ({
-    runs,
-    updatedAt,
-    count: runs.length,
-    source: source && typeof source === "string" ? source.slice(0, 16) : undefined,
-  });
-  // A copy too large for KV would fail every upload from then on. Real
-  // libraries are nowhere near; this only bounds a pathological one, by
-  // dropping its oldest runs a fifth at a time.
-  let kept = withinCount;
-  let text = JSON.stringify(blobFor(kept));
-  while (text.length > MAX_BLOB_CHARS && kept.length > 1) {
-    kept = kept.slice(0, Math.max(1, Math.floor(kept.length * 0.8)));
-    text = JSON.stringify(blobFor(kept));
-  }
-  await env.LOBBIES.put(RUNS_KEY_PREFIX + steamID, text, {
+  const about = { updatedAt, count: kept.length, source: source && typeof source === "string" ? source.slice(0, 16) : undefined };
+  await env.LOBBIES.put(RUNS_KEY_PREFIX + steamID, copyText(kept, about), {
     expirationTtl: RUNS_TTL_SECONDS,
   });
   return {
     ok: true,
     result: { count: kept.length, updatedAt, added, truncated: kept.length < merged.length },
   };
+}
+
+/** One run from the record the copy holds and the one an upload brings.
+ *
+ *  A co-op record that knows whose side it tells (`seat`) stays over one that
+ *  does not, which may be telling a teammate's: web builds before 2026-11-22,
+ *  and the desktop apps' reader. End times do not decide between those two:
+ *  readers do not stamp a run's end alike, and a run sent with none is stamped
+ *  with the upload time. Otherwise last-write-wins by endedAt: the later
+ *  ending is the record that stays (the upload on a tie). Detail it lacks is
+ *  kept from the other. */
+function mergedRun(held: RunSummary, upload: RunSummary): RunSummary {
+  const a = Date.parse(held.endedAt);
+  const b = Date.parse(upload.endedAt);
+  const gainsSide = upload.seat !== undefined && held.seat === undefined;
+  const losesSide = held.seat !== undefined && upload.seat === undefined;
+  const isLater = !Number.isFinite(a) || b >= a;
+  const takeUpload = Number.isFinite(b) && !losesSide && (gainsSide || isLater);
+  return takeUpload ? withDetailFrom(upload, held) : withDetailFrom(held, upload);
 }
 
 export async function deleteRuns(env: Env, steamID: string): Promise<void> {

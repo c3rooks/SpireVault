@@ -51,6 +51,8 @@ const GAME_ID = /^[a-z0-9_+]{1,72}$/i;
 /** `picks` percent-escapes whatever is not plain. Of that only "+" is the
  *  game's own ("bash%2B1", an upgraded card); the rest is not a card id. */
 const FOREIGN_PICK = /%(?!2B)|\./;
+/** What `history` may hold beyond the game's own ids is a mod's: a colon, a dot, a quote, a space. */
+const FOREIGN_HISTORY = /[:.' ]|-(?!1\b)/;
 /** The app's own id for a run: "sts2-1766224800", "s1-3a9f48fe-35e3-…". */
 const RUN_ID = /^[a-z0-9_-]{1,96}$/i;
 const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
@@ -95,6 +97,7 @@ export function plainRun(raw: unknown): RunSummary | null {
     deckAtEnd: ids(run.deckAtEnd),
     cardChoices: run.cardChoices?.map((choice) => ({ ...choice, picked: id(choice.picked), skipped: ids(choice.skipped ?? []) })),
     picks: run.picks && FOREIGN_PICK.test(run.picks) ? undefined : run.picks,
+    history: run.history && FOREIGN_HISTORY.test(run.history) ? undefined : run.history,
     modifiers: run.modifiers && ids(run.modifiers),
     party: run.party?.map((climber) => id(climber) ?? ""),
   };

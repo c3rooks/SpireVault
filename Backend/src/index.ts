@@ -626,10 +626,11 @@ async function handle(
       if (pathname === "/runs" && method === "POST") {
         const auth = await requireSession(req, env);
         if (auth instanceof Response) return auth;
-        // Tighter throttle than presence — uploads are larger and rarer
-        // by design. 6/min covers "imported from web, then mobile, then
-        // web again on a refresh" without enabling abuse.
-        const ipLimit = await ipWriteLimit(env, req, "runs-upload", 6, 60);
+        // The web app sends a library 100 runs at a time (UPLOAD_CHUNK_RUNS
+        // in Web/lib/cloud-run-wire.js), so 2,000 runs, the most a copy
+        // holds, are 20 requests in half a minute. 24 lets that through
+        // with room for a refresh.
+        const ipLimit = await ipWriteLimit(env, req, "runs-upload", 24, 60);
         if (!ipLimit.ok) return ipLimit.resp;
         const body = await req.json().catch(() => null);
         const source = req.headers.get("x-vault-source") ?? undefined;

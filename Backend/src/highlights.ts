@@ -1,5 +1,6 @@
 import type { Env } from "./types";
 import { getSessionProfile } from "./presence";
+import { isFirstGameRun } from "./runs";
 
 /**
  * Community highlights — share-a-run feed.
@@ -174,6 +175,8 @@ function clampStringArr(v: unknown, max: number, perItem = 64): string[] {
 function sanitizeRun(raw: unknown): HighlightRun | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
+  // The feed is Slay the Spire 2's, and drawn with its art.
+  if (isFirstGameRun(r)) return null;
   const character = clampString(r.character, 24);
   if (!character) return null;
   const endedAt = clampString(r.endedAt, 64);

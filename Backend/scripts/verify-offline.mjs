@@ -35,7 +35,8 @@ writeFileSync(
   entry,
   `export { computeRetention, computeIngestFunnel } from ${JSON.stringify(join(SRC, "admin"))};\n` +
     `export * as intents from ${JSON.stringify(join(SRC, "coop-intents"))};\n` +
-    `export { listPresence } from ${JSON.stringify(join(SRC, "presence"))};\n`
+    `export { listPresence } from ${JSON.stringify(join(SRC, "presence"))};\n` +
+    `export { shareHighlight, listHighlights } from ${JSON.stringify(join(SRC, "highlights"))};\n`
 );
 
 const bundle = join(workDir, "bundle.mjs");
@@ -45,7 +46,7 @@ execFileSync(
   { stdio: "inherit" }
 );
 
-const { computeRetention, computeIngestFunnel, intents, listPresence } = await import(pathToFileURL(bundle).href);
+const { computeRetention, computeIngestFunnel, intents, listPresence, shareHighlight, listHighlights } = await import(pathToFileURL(bundle).href);
 
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
@@ -446,6 +447,17 @@ await check("an empty funnel reports no data instead of zeros", () => {
     });
   })();
 }
+
+await check("Highlights takes Slay the Spire 2 runs only", async () => {
+  const kept = new Map();
+  const env = { LOBBIES: { get: async (key) => kept.get(key) ?? null, put: async (key, value) => { kept.set(key, value); }, delete: async (key) => { kept.delete(key); } } };
+  const share = (id) => shareHighlight(env, "76561197960287930", { run: { id, character: "silent", ascension: 10, won: true, endedAt: "2026-12-29T10:00:00.000Z" } });
+  const refused = await share("s1-3a9f48fe-35e3");
+  assert.deepEqual([refused.ok, refused.status], [false, 400]);
+  assert.equal((await share("sts2-1766224800")).ok, true);
+  assert.equal((await share(undefined)).ok, true, "a tab from before today names no run");
+  assert.equal((await listHighlights(env, null)).length, 2);
+});
 
 if (process.exitCode) {
   console.error("offline verification FAILED");

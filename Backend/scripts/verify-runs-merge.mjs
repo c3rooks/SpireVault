@@ -67,6 +67,8 @@ function fakeEnv() {
 const ENDED = "2026-11-18T16:36:19.000Z";
 /** The rooms `path` cannot tell: an Ancient, the boss, a "?" that held a chest. */
 const ROOMS = "2:neow;6:vantom_boss;9:unknown_treasure";
+/** Where each card came from, the belt, and every floor (Web/lib/run-log-line.js). */
+const HISTORY = "1|strike/;inflame/1/2/sharp/3|bash/0/2/r|fire_potion,0|overgrowth|h80,80/g99;h62/g112/d24/ninklet,inklet/fdowsing>abundance";
 
 /** A run as web builds since 2026-11-18 send it. */
 const fullRun = (extra = {}) => ({
@@ -84,6 +86,7 @@ const fullRun = (extra = {}) => ({
   wasAbandoned: true,
   modifiers: ["double_time", "flight"],
   path: ["cvcsrb", "cet"],
+  history: HISTORY,
   rooms: ROOMS,
   partySize: 2,
   party: ["ironclad", "silent"],
@@ -92,7 +95,7 @@ const fullRun = (extra = {}) => ({
 
 /** The same run as older web builds send it: totals only. */
 const thinRun = (extra = {}) => {
-  const { picks, gameMode, wasAbandoned, modifiers, path, rooms, partySize, party, ...basics } = fullRun();
+  const { picks, gameMode, wasAbandoned, modifiers, path, rooms, history, partySize, party, ...basics } = fullRun();
   return { ...basics, ...extra };
 };
 
@@ -114,6 +117,7 @@ await check("a stored run keeps what the tabs show", async () => {
   assert.deepEqual(run.modifiers, ["double_time", "flight"]);
   assert.deepEqual(run.path, ["cvcsrb", "cet"]);
   assert.equal(run.rooms, ROOMS);
+  assert.equal(run.history, HISTORY);
   assert.equal(run.partySize, 2);
   assert.deepEqual(run.party, ["ironclad", "silent"]);
 });
@@ -129,6 +133,7 @@ await check("an older build's upload does not erase card picks", async () => {
   assert.deepEqual(run.modifiers, ["double_time", "flight"]);
   assert.deepEqual(run.path, ["cvcsrb", "cet"]);
   assert.equal(run.rooms, ROOMS, "named rooms are still there");
+  assert.equal(run.history, HISTORY, "and so is its history");
   assert.deepEqual(run.party, ["ironclad", "silent"]);
 });
 
@@ -270,6 +275,14 @@ await check("named rooms in any other shape are dropped; too many are cut at a w
   assert.ok(long.length <= 2000 && long.endsWith(":unknown_monster") && many.startsWith(long));
 });
 
+await check("a history in any other shape is dropped, and so is one too long", async () => {
+  const env = fakeEnv();
+  for (const [index, history] of ["1|bash/|<b>", "1|b\u00e4sh/", "1|bash/\n", `1|${"bash/;".repeat(2_000)}`, 42, ["1|bash/"], "", null].entries()) {
+    await Runs.uploadRuns(env, STEAM_ID, { runs: [thinRun({ id: `history-${index}`, history })] }, "web");
+  }
+  assert.ok((await stored(env)).every((run) => run.history === undefined));
+});
+
 await check("a thin run stores no empty extras", async () => {
   const env = fakeEnv();
   await Runs.uploadRuns(env, STEAM_ID, { runs: [thinRun()] }, "web");
@@ -380,6 +393,51 @@ await check("a damaged stored value reads as an empty copy", async () => {
   }
 });
 
+await check("the Steam copy is Slay the Spire 2's: a run of the first game is never added", async () => {
+  const env = fakeEnv();
+  const res = await Runs.uploadRuns(env, STEAM_ID, { runs: [fullRun({ id: "s1-3a9f48fe-35e3", character: "silent" }), fullRun({ id: "sts2-1766224800" })] }, "web");
+  assert.equal(res.ok, true);
+  assert.deepEqual((await Runs.getRuns(env, STEAM_ID)).runs.map((run) => run.id), ["sts2-1766224800"]);
+  assert.equal(res.result.count, 1);
+});
+
+await check("the copy is one JSON document with a run on each line, and an upload leaves the other lines as they are", async () => {
+  const env = fakeEnv();
+  const at = (day) => new Date(Date.UTC(2026, 0, day)).toISOString();
+  const key = `runs:${STEAM_ID}`;
+  await Runs.uploadRuns(env, STEAM_ID, { runs: [1, 2, 3].map((day) => fullRun({ id: `r-${day}`, endedAt: at(day), seed: 'a "quoted",\n seed' })) }, "web");
+  const before = await env.LOBBIES.get(key);
+  assert.deepEqual(JSON.parse(before).runs.map((run) => run.id), ["r-3", "r-2", "r-1"]);
+  assert.equal(before.split("\n").length, 5, "three runs, and a line around them at each end");
+  // Marked where only a line carried over untouched would keep it.
+  await env.LOBBIES.put(key, before.replace('{"id":"r-1",', '{"id":"r-1","kept":1,'));
+  const res = await Runs.uploadRuns(env, STEAM_ID, { runs: [fullRun({ id: "r-2", endedAt: at(2), floorReached: 7 }), fullRun({ id: "r-4", endedAt: at(4) })] }, "web");
+  const after = JSON.parse(await env.LOBBIES.get(key));
+  assert.deepEqual([res.result.added, res.result.count, after.count, after.source], [1, 4, 4, "web"]);
+  assert.deepEqual(after.runs.map((run) => run.id), ["r-4", "r-3", "r-2", "r-1"]);
+  assert.deepEqual([after.runs[2].floorReached, after.runs[3].kept], [7, 1]);
+});
+
+await check("a copy written before it was on lines is read, and written on lines from then on", async () => {
+  const env = fakeEnv();
+  const key = `runs:${STEAM_ID}`;
+  const old = [2, 1].map((day) => fullRun({ id: `old-${day}`, endedAt: new Date(Date.UTC(2026, 0, day)).toISOString() }));
+  await env.LOBBIES.put(key, JSON.stringify({ runs: old, updatedAt: "2026-11-18T00:00:00.000Z", count: 2, source: "web" }));
+  await Runs.uploadRuns(env, STEAM_ID, { runs: [fullRun({ id: "new", endedAt: "2026-02-01T00:00:00.000Z" })] }, "web");
+  const text = await env.LOBBIES.get(key);
+  assert.deepEqual(JSON.parse(text).runs.map((run) => run.id), ["new", "old-2", "old-1"]);
+  assert.equal(text.split("\n").length, 5);
+  assert.equal(await Runs.getRunsText(env, STEAM_ID), text);
+});
+
+await check("an upload with no runs leaves an empty copy that still reads", async () => {
+  const env = fakeEnv();
+  await Runs.uploadRuns(env, STEAM_ID, { runs: [] }, "web");
+  assert.deepEqual((await Runs.getRuns(env, STEAM_ID)).runs, []);
+  await Runs.uploadRuns(env, STEAM_ID, { runs: [fullRun({ id: "first" })] }, "web");
+  assert.deepEqual((await Runs.getRuns(env, STEAM_ID)).runs.map((run) => run.id), ["first"]);
+});
+
 await check("one player's copy cannot outgrow what KV stores", async () => {
   const env = fakeEnv();
   // 1,500 runs, each as large as the limits allow a deck and picks to be.
@@ -395,6 +453,24 @@ await check("one player's copy cannot outgrow what KV stores", async () => {
   assert.equal(body.count, body.runs.length);
   assert.equal(body.runs[0].id, "big-1499", "the newest runs are the ones kept");
   assert.ok(body.runs.length > 100, `kept ${body.runs.length} runs`);
+});
+
+await check("a library too large for its histories loses the oldest of those, never a run", async () => {
+  const env = fakeEnv();
+  const deck = Array.from({ length: 60 }, (_, i) => `card_name_${i}`.padEnd(48, "x"));
+  const history = `1|${"strike/1/2;".repeat(180)}|||h80,80`;
+  const runs = Array.from({ length: 1900 }, (_, i) => fullRun({ id: `long-${i}`, endedAt: new Date(Date.UTC(2026, 0, 1) + i * 3_600_000).toISOString(), deckAtEnd: deck, picks: "", history }));
+  const without = JSON.stringify(runs.map(({ history: _, ...run }) => run)).length;
+  assert.ok(without < 8_000_000 && without + 1900 * history.length > 8_000_000, "only the histories are too much");
+  const res = await Runs.uploadRuns(env, STEAM_ID, { runs }, "web");
+  const text = await env.LOBBIES.get(`runs:${STEAM_ID}`);
+  assert.ok(text.length <= 8_000_000, `stored copy is ${text.length} characters`);
+  const kept = JSON.parse(text).runs;
+  assert.equal(kept.length, 1900);
+  assert.equal(res.result.truncated, false);
+  const last = kept.findLastIndex((run) => run.history);
+  assert.ok(last > 0 && last < 1899, `${last + 1} runs keep theirs`);
+  assert.ok(kept.slice(0, last + 1).every((run) => run.history === history), "the newest keep theirs, whole");
 });
 
 if (process.exitCode) {

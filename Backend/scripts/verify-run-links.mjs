@@ -238,6 +238,15 @@ await check("a bad run or a body that is not a form is refused", async () => {
   assert.equal(res.status, 415);
 });
 
+await check("a link made from the Steam copy keeps the history's line, unless it could carry an address", () => {
+  const good = "1|strike_fool/;bash+1//3;fear/4/-1/steady|bash/0/2/t/neutralize|fire_potion,0|hive|h62,80/g112/ninklet,inklet/fbash>poke";
+  assert.equal(L.plainRun({ ...RUN, history: good }).history, good);
+  for (const history of ["1|visit evil.example/", "1|mymod:card/", "1|it's/", "1|well-known/", "<b>"]) {
+    const run = L.plainRun({ ...RUN, history });
+    assert.deepEqual([run.history, run.character], [undefined, "ironclad"], history);
+  }
+});
+
 await check("a history with anything but slugs and numbers is left out, the run is kept", async () => {
   for (const log of ['{"v":1,"d":[["<img src=x>",0]],"l":[],"f":[]}', "{", "[]", '{"__proto__":{"a":1}}', '{"v":[[[[[[1]]]]]]}', "x".repeat(30_000)]) {
     assert.equal(L.sanitizeLog(log), undefined, log.slice(0, 40));
