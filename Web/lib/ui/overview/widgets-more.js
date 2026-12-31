@@ -2,14 +2,14 @@
 // default layout). Each reads only what the parser already keeps. Rules for
 // every stat: say how many climbs a number stands on, rank by the Wilson
 // bound rather than raw rate, and below the minimum say what is missing
-// instead of showing a misleading number.
+// instead of showing a misleading number. The stat tile is listed here and
+// lives in stat-tile.js (its numbers in stat-model.js).
 // Styles: styles/src/surfaces/overview-widgets.css.
 
 import { THIS_GAME } from "../../game.js?v=27";
 import { esc, fixed } from "../html.js?v=1";
+import { STAT_WIDGET } from "./stat-tile.js?v=5";
 
-const DAY_MS = 86_400_000;
-const WEEK_MS = 7 * DAY_MS;
 const MAX_ASCENSION = THIS_GAME.maxAscension;
 const RELIC_MIN_RUNS = 6;
 const RELIC_MIN_TOTAL = 20;
@@ -21,54 +21,6 @@ function plural(count, noun) {
   return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }
 
-/** @param {any} run @returns {number} ms since the run ended (or started); Infinity when undated */
-function ageMs(run, now) {
-  const when = run.endedAt || run.startedAt;
-  const t = when ? new Date(when).getTime() : NaN;
-  return Number.isFinite(t) ? Math.max(0, now - t) : Infinity;
-}
-
-/**
- * A save's run time counts the whole time the climb was open, so a game left
- * paused overnight shows a 20-hour climb (one player's 729 saves: median 35 minutes,
- * 109 over 6 hours). Past this, a run counts as a typical climb.
- */
-const IDLE_CAP_SECONDS = 4 * 3600;
-
-/** @param {ReadonlyArray<number>} values @returns {number} NaN when empty */
-function median(values) {
-  if (values.length === 0) return NaN;
-  const sorted = values.slice().sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-}
-
-/** Seconds each run was really played: idle-inflated runs count as a typical one. */
-function playedSeconds(runs) {
-  const timed = runs.filter((r) => Number.isFinite(r.playTimeSeconds) && r.playTimeSeconds > 0);
-  const typical = median(timed.filter((r) => r.playTimeSeconds <= IDLE_CAP_SECONDS).map((r) => r.playTimeSeconds)) || 0;
-  return (run) => {
-    const t = run.playTimeSeconds;
-    if (!Number.isFinite(t) || t <= 0) return 0;
-    return t > IDLE_CAP_SECONDS ? typical : t;
-  };
-}
-
-/** "41m", "1h 05m" */
-function durationText(seconds) {
-  if (!Number.isFinite(seconds) || seconds <= 0) return "—";
-  const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `${minutes}m`;
-  return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
-}
-
-/** "1:05" */
-function clockText(seconds) {
-  if (!Number.isFinite(seconds) || seconds <= 0) return "—";
-  const s = Math.round(seconds);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-}
-
 /** Wilson score interval at 95%. @returns {{ lo: number, hi: number }} */
 function wilson(wins, runs) {
   if (runs <= 0) return { lo: 0, hi: 1 };
@@ -78,88 +30,6 @@ function wilson(wins, runs) {
   const center = p + z2 / (2 * runs);
   const margin = Z_95 * Math.sqrt((p * (1 - p) + z2 / (4 * runs)) / runs);
   return { lo: Math.max(0, (center - margin) / denom), hi: Math.min(1, (center + margin) / denom) };
-}
-
-// ---- Stat tile (S only: one number needs no more room) -------------------------
-
-/** What a stat tile can show. Order = the gear's list. */
-export const STAT_CHOICES = Object.freeze({
-  climbs: "Climbs",
-  hours: "Hours played",
-  avgClimb: "Typical climb",
-  bestWin: "Highest win",
-  winsMonth: "Wins this month",
-  avgFloor: "Average floor",
-});
-
-/**
- * @param {any} ctx  OverviewContext
- * @param {string} stat  a STAT_CHOICES key
- */
-function statModel(ctx, stat) {
-  const runs = ctx.runs;
-  const now = ctx.now;
-  const week = runs.filter((r) => ageMs(r, now) < WEEK_MS);
-  const label = STAT_CHOICES[stat] || STAT_CHOICES.climbs;
-  if (stat === "hours") {
-    const played = playedSeconds(runs);
-    const total = runs.reduce((sum, r) => sum + played(r), 0);
-    const weekly = week.reduce((sum, r) => sum + played(r), 0);
-    const hours = total / 3600;
-    return { label, tone: "info", value: hours >= 10 ? String(Math.round(hours)) : fixed(hours), unit: "h", note: `${fixed(weekly / 3600)}h this week` };
-  }
-  if (stat === "avgClimb") {
-    // The median, so a few climbs left open overnight cannot drag it up.
-    const timed = runs.filter((r) => Number.isFinite(r.playTimeSeconds) && r.playTimeSeconds > 0);
-    const perFloor = median(
-      timed.filter((r) => r.playTimeSeconds <= IDLE_CAP_SECONDS && r.floorReached > 0).map((r) => r.playTimeSeconds / r.floorReached)
-    );
-    return {
-      label,
-      tone: "violet",
-      value: durationText(median(timed.map((r) => r.playTimeSeconds))),
-      unit: "",
-      note: Number.isFinite(perFloor) ? `${clockText(perFloor)} per floor` : "Needs timed climbs",
-    };
-  }
-  if (stat === "bestWin") {
-    const wins = runs.filter((r) => r.won && ctx.h.isLadderRun(r) && Number.isFinite(r.ascension));
-    const best = wins.reduce((top, r) => (!top || r.ascension > top.ascension ? r : top), null);
-    return {
-      label,
-      tone: "gold",
-      value: best ? `A${best.ascension}` : "—",
-      unit: "",
-      note: best ? `${ctx.h.characterName(best.character || "Unknown")}` : "No victories yet",
-    };
-  }
-  if (stat === "winsMonth") {
-    const start = new Date(now);
-    start.setDate(1);
-    start.setHours(0, 0, 0, 0);
-    const month = runs.filter((r) => ageMs(r, now) <= now - start.getTime());
-    const wins = month.filter((r) => r.won).length;
-    return { label, tone: "win", value: String(wins), unit: "", note: `of ${plural(month.length, "climb")} this month` };
-  }
-  if (stat === "avgFloor") {
-    const ended = runs.filter((r) => Number.isFinite(r.floorReached) && r.floorReached > 0);
-    const avg = ended.length ? ended.reduce((sum, r) => sum + r.floorReached, 0) / ended.length : NaN;
-    const best = ended.reduce((top, r) => Math.max(top, r.floorReached), 0);
-    return { label, tone: "violet", value: Number.isFinite(avg) ? String(Math.round(avg)) : "—", unit: "", note: best ? `best ${best}` : "" };
-  }
-  return { label: STAT_CHOICES.climbs, tone: "accent", value: String(runs.length), unit: "", note: `${week.length} this week` };
-}
-
-/** @param {ReturnType<typeof statModel>} model @param {number} order */
-function statHtml(model, order) {
-  return `
-    <section class="v-panel v-stat" data-tone="${esc(model.tone)}" data-reveal style="--r:${order}">
-      <p class="v-eyebrow">${esc(model.label)}</p>
-      <p class="v-stat-row">
-        <span class="v-stat-value">${esc(model.value)}${model.unit ? `<small>${esc(model.unit)}</small>` : ""}</span>
-        <span class="v-stat-note">${esc(model.note)}</span>
-      </p>
-    </section>`;
 }
 
 // ---- Ascension ladder (M) ------------------------------------------------------
@@ -389,22 +259,7 @@ export const VISIT_WIDGET = Object.freeze({
 
 /** Widget definitions, in the shape registry.js expects. */
 export const MORE_WIDGETS = Object.freeze([
-  {
-    id: "stat",
-    title: "Stat tile",
-    blurb: "One number at a glance: climbs, hours, typical climb, highest win, wins this month or average floor.",
-    category: "progress",
-    sizes: ["S"],
-    defaultSize: "S",
-    repeatable: true,
-    reveals: true,
-    needs: "One climb",
-    settings: { stat: { type: "choice", options: Object.keys(STAT_CHOICES), default: "climbs" } },
-    settingLabels: { stat: { label: "Shows", options: STAT_CHOICES } },
-    nameSetting: "stat",
-    model: (ctx, settings) => statModel(ctx, settings.stat),
-    html: (model, { order }) => statHtml(model, order),
-  },
+  STAT_WIDGET,
   {
     id: "ladder",
     title: "Ascension ladder",

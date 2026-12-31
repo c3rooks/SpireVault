@@ -300,3 +300,45 @@ describe("columnSpans (12-column rows)", () => {
     assert.deepEqual(columnSpans(layout.items, CATALOG), [3, 3, 6, 6, 6]);
   });
 });
+
+describe("number settings", () => {
+  const NUMBERED = Object.freeze({
+    goal: {
+      sizes: ["M"],
+      defaultSize: "M",
+      repeatable: true,
+      settings: { target: { type: "number", min: 1, max: 1000, default: 10 } },
+    },
+  });
+
+  test("a missing number takes the default, kept as text like every setting", () => {
+    const layout = createLayout([{ id: "goal" }], NUMBERED, T0);
+    assert.equal(layout.items[0].settings.target, "10");
+  });
+
+  test("a number is kept whole and clamped to what the widget allows", () => {
+    const of = (target) => createLayout([{ id: "goal", settings: { target } }], NUMBERED, T0).items[0].settings.target;
+    assert.equal(of("25"), "25");
+    assert.equal(of(25), "25");
+    assert.equal(of("7.9"), "7");
+    assert.equal(of("0"), "1");
+    assert.equal(of("-4"), "1");
+    assert.equal(of("5000"), "1000");
+  });
+
+  test("anything that is not a number takes the default", () => {
+    const of = (target) => createLayout([{ id: "goal", settings: { target } }], NUMBERED, T0).items[0].settings.target;
+    assert.equal(of("ten"), "10");
+    assert.equal(of(""), "10");
+    assert.equal(of(null), "10");
+    assert.equal(of({}), "10");
+    assert.equal(of(Number.NaN), "10");
+  });
+
+  test("configure changes a number and reports no change for the same value", () => {
+    const layout = createLayout([{ id: "goal" }], NUMBERED, T0);
+    const changed = configure(layout, NUMBERED, "goal", { target: "50" }, T1);
+    assert.equal(changed.items[0].settings.target, "50");
+    assert.equal(configure(changed, NUMBERED, "goal", { target: 50 }, T1), changed);
+  });
+});

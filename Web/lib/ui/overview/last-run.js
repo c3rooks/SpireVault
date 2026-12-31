@@ -6,10 +6,10 @@
 // Styles: styles/src/surfaces/overview-last-run.css.
 
 import { gameKey } from "../../game.js?v=27";
-import { beltHtml, relicsHtml, vitalsHtml, walkHtml } from "../../run-board.js?v=11";
-import { floorHtml } from "../../run-floor.js?v=8";
+import { beltHtml, relicsHtml, vitalsHtml, walkHtml } from "../../run-board.js?v=14";
+import { floorHtml } from "../../run-floor.js?v=11";
 import { floorOf, pageEntry } from "../../run-page-model.js?v=24";
-import { cardFace, deckListHtml } from "../../run-page-view.js?v=24";
+import { cardFace, deckListHtml } from "../../run-page-view.js?v=27";
 import { esc } from "../html.js?v=1";
 
 const CLIMBER_KEY = gameKey("vault.web.overview.lastrun.v1");
@@ -115,7 +115,7 @@ export function lastRunPeek(key) {
   return (kind === "high" ? glance.cards[Number(at)] : pageEntry(glance.page, own)) ?? null;
 }
 
-/** @param {import("./registry.js?v=30").OverviewContext} ctx */
+/** @param {import("./registry.js?v=34").OverviewContext} ctx */
 function model(ctx) {
   const at = currentView();
   const { climber, pool, index } = placeOf(ctx.byDateDesc, at);
@@ -169,12 +169,11 @@ function relicRow(relics, hasAll) {
   return `<div class="v-lr-relics"${hasAll ? " data-all" : ""}>${relicsHtml(relics, PEEK)}${more}</div>`;
 }
 
-/** @param {import("../../run-highlights.js?v=11").Highlight} item @param {number} i */
+/** The card alone: what there is to say about it is in its panel. @param {import("../../run-highlights.js?v=14").Highlight} item @param {number} i */
 function card(item, i) {
   const copies = item.count > 1 ? `<span class="rp-card-count" aria-hidden="true">×${item.count}</span>` : "";
   const says = [item.label, item.enchant ? `enchanted with ${item.enchant.label}` : "", item.sub, item.count > 1 && !/copies/.test(item.sub) ? `${item.count} copies` : ""].filter(Boolean).join(", ");
-  const why = item.why ? `<span class="v-lr-why" aria-hidden="true">${esc(item.why)}</span>` : "";
-  return `<li data-rank="${item.rank}"><button type="button" data-peek="${PEEK}high:${i}" aria-label="${esc(says)}"><span class="rp-card-face">${cardFace(item)}</span>${copies}${why}</button></li>`;
+  return `<li data-rank="${item.rank}"><button type="button" data-peek="${PEEK}high:${i}" aria-label="${esc(says)}"><span class="rp-card-face">${cardFace(item)}</span>${copies}</button></li>`;
 }
 
 /** What opens in place: "Path and cards", or the one of them this run has. @param {any} run */

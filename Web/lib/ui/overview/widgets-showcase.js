@@ -11,6 +11,7 @@
 import { cardFaces, cardImg } from "../../card-faces.js?v=20";
 import { esc, fixed } from "../html.js?v=1";
 import { IS_FIRST_GAME } from "../../game.js?v=27";
+import { hasFinePointer } from "./pointer.js?v=5";
 import { dayKey, addDays, countByDay, weekStartFor } from "../../run-dates.js?v=1";
 
 const WEEKS_BY_SIZE = Object.freeze({ M: 18, L: 30, W: 53 });
@@ -121,6 +122,9 @@ function calendarGrid(model, size) {
   const start = addDays(model.today, -(lead + (weeks - 1) * 7));
   const cols = [];
   const months = [];
+  const canPress = hasFinePointer();
+  // The newest day with climbs on show is where the keyboard enters.
+  const lastDay = [...model.days.keys()].filter((key) => key >= start && key <= model.today).sort().pop() ?? "";
   for (let w = 0; w < weeks; w += 1) {
     const cells = [];
     for (let d = 0; d < 7; d += 1) {
@@ -132,7 +136,13 @@ function calendarGrid(model, size) {
       const day = model.days.get(key);
       const level = day ? Math.max(1, Math.ceil((day.runs / Math.max(1, model.max)) * CAL_LEVELS)) : 0;
       const tip = day ? `${dayLabel(key)} · ${plural(day.runs, "climb")}${day.wins ? `, ${plural(day.wins, "win")}` : ""}` : `${dayLabel(key)} · no climbs`;
-      cells.push(`<i class="v-cal-day${day && day.wins ? " is-won" : ""}${key === model.today ? " is-today" : ""}" data-level="${level}" title="${esc(tip)}"></i>`);
+      // A day with climbs opens them (runs-peek.js): one stop for the Tab key,
+      // the arrow keys from there. Not on a touch screen, where a day is far
+      // smaller than a fingertip.
+      const opens = day && canPress
+        ? ` data-runs="day:${key}:${model.mode}" role="button" tabindex="${key === lastDay ? 0 : -1}" aria-label="${esc(`${tip.replace(" · ", ", ")}. Show these climbs.`)}"`
+        : "";
+      cells.push(`<i class="v-cal-day${day && day.wins ? " is-won" : ""}${key === model.today ? " is-today" : ""}" data-level="${level}" title="${esc(tip)}"${opens}></i>`);
       if (key.endsWith("-01") || (w === 0 && d === 0)) months.push({ w, label: new Date(`${key}T00:00:00`).toLocaleDateString("en-US", { month: "short" }) });
     }
     cols.push(`<span class="v-cal-week">${cells.join("")}</span>`);
@@ -141,7 +151,7 @@ function calendarGrid(model, size) {
     .filter((m, i) => i === 0 || m.w - months[i - 1].w >= 3)
     .map((m) => `<span style="--w:${m.w}">${esc(m.label)}</span>`)
     .join("");
-  return { html: cols.join(""), labels, weeks };
+  return { html: cols.join(""), labels, weeks, canPress };
 }
 
 /** @param {ReturnType<typeof calendarModel>} model @param {{ order: number, size: string }} opts */
@@ -164,7 +174,7 @@ function calendarHtml(model, { order, size }) {
       </header>
       <div class="v-cal-frame">
         <div class="v-cal-months" aria-hidden="true" style="--weeks:${grid.weeks}">${grid.labels}</div>
-        <div class="v-cal-grid" role="img" style="--weeks:${grid.weeks}"
+        <div class="v-cal-grid" role="${grid.canPress ? "group" : "img"}" style="--weeks:${grid.weeks}"
              aria-label="${esc(`${MODE_LABELS[model.mode]} climbs: ${model.daysPlayed} days played, ${model.winDays} with a win, longest streak ${model.longest} days.`)}">${grid.html}</div>
         ${empty}
       </div>

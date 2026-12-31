@@ -26,6 +26,7 @@
 
 import { chromium } from "playwright";
 import { runBothGames } from "./e2e/both-games.mjs";
+import { runSampleRuns } from "./e2e/sample-runs.mjs";
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -1524,7 +1525,7 @@ const SEEDED_RUNS = 12;
  */
 async function seedSavedRuns(page, key) {
   await page.evaluate(async ({ key, count }) => {
-    const { getDemoRuns } = await import("/lib/demo-runs.js?v=2");
+    const { getDemoRuns } = await import("/lib/demo-runs.js");
     const runs = getDemoRuns().slice(0, count).map((r) => ({
       ...r,
       startedAt: r.startedAt ? r.startedAt.toISOString() : null,
@@ -1607,7 +1608,7 @@ async function runCards(browser) {
   await check("the large card faces are on disk at twice the size", async () => {
     const { context, page: p } = await open(browser, "/?ui=next");
     const result = await p.evaluate(async () => {
-      const { CARD_ART_HD, hdCardSrc } = await import("/lib/card-art-hd.js?v=12");
+      const { CARD_ART_HD, hdCardSrc } = await import("/lib/card-art-hd.js?v=26");
       const manifest = await (await fetch("/assets/sts2/manifest.json")).json();
       const withLarge = manifest.cards.filter((slug) => !CARD_ART_HD.missing.has(slug));
       const bad = [];
@@ -3067,7 +3068,10 @@ async function runArrange(browser) {
     assert.ok(tiles.includes("Solo vs co-op") && tiles.includes("Stat tile"), "new widgets are offered");
     assert.equal(await p.locator('dialog.v-gal .v-gal-tile:has(h3:text-is("Your hand")) .v-gal-placed').count(), 1, "placed widgets say so");
     await p.fill("dialog.v-gal [data-gal-search]", "solo vs");
-    assert.equal(await p.locator("dialog.v-gal .v-gal-tile:not([hidden])").count(), 1, "search filters the gallery");
+    assert.equal(await p.locator("dialog.v-gal #v-gal-panel-widgets .v-gal-tile:not([hidden])").count(), 1, "search filters the gallery");
+    await p.click('dialog.v-gal [data-gal-tab="templates"]');
+    assert.ok(await p.locator("dialog.v-gal #v-gal-panel-templates .v-tpl:visible").count() >= 5, "a search on the Widgets tab hides no template");
+    await p.click('dialog.v-gal [data-gal-tab="widgets"]');
     await p.click('dialog.v-gal [data-gal-add="coopSplit"]');
     await p.waitForSelector('#overview-body .v-w[data-w="coopSplit"] .v-split');
     assert.equal(await p.locator("dialog.v-gal[open]").count(), 0, "the sheet closes");
@@ -3102,6 +3106,149 @@ async function runArrange(browser) {
     assert.deepEqual(errors, []);
     await context.close();
   });
+
+  /** Text that lost its end: a label narrower than its words (in fractions of a pixel) that hides the rest. */
+  const cutLabels = (p) => p.$$eval("#overview-body .v-w *", (els) => els
+    .filter((el) => el.children.length === 0 && el.textContent.trim() && !el.closest(".v-sr, .rb-sr") && el.getBoundingClientRect().width > 2 && getComputedStyle(el).overflow !== "visible")
+    .filter((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getBoundingClientRect().width - el.getBoundingClientRect().width > 0.05;
+    })
+    .map((el) => `${el.className}: ${el.textContent.trim().slice(0, 30)}`));
+
+  await check("the newer widgets are in the gallery, draw on the board and cut no label", async () => {
+    const { context, page: p, errors } = await open(browser, "/?ui=next");
+    await enterArrange(p);
+    const added = ["nemesis", "bosses", "trophies", "goal", "signature", "decks", "skips", "campfires"];
+    for (const id of added) {
+      await p.click('[data-arr="add"]');
+      await p.waitForSelector("dialog.v-gal[open] .v-gal-tile");
+      await p.click(`dialog.v-gal [data-gal-add="${id}"]`);
+      await p.waitForSelector(`#overview-body .v-w[data-w="${id}"]`);
+      await p.waitForFunction(() => !document.querySelector("dialog.v-gal[open]"));
+    }
+    await p.click('[data-arr="done"]');
+    await p.waitForSelector("#overview-body .v-ov:not([data-arrange])");
+    const drawn = await p.$$eval("#overview-body .v-w[data-w]", (els) => Object.fromEntries(els.map((el) => [el.dataset.w, el.textContent.trim().length])));
+    for (const id of added) assert.ok(drawn[id] > 10, `${id} draws something`);
+    assert.match(await p.textContent('#overview-body .v-w[data-w="trophies"]'), /Your records|records land here/, "the trophy shelf says what it is");
+    assert.deepEqual(await cutLabels(p), [], "no label lost its end");
+    const wide = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    assert.equal(wide, 0, "nothing runs off the page");
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+
+  await check("a template replaces the board, Undo puts it back, and an empty board can start from one", async () => {
+    const { context, page: p, errors } = await open(browser, "/?ui=next");
+    const before = await widgetOrder(p);
+    await enterArrange(p);
+    await p.click('[data-arr="add"]');
+    await p.waitForSelector("dialog.v-gal[open] [data-gal-tab]");
+    assert.equal(await p.getAttribute('dialog.v-gal [data-gal-tab="widgets"]', "aria-selected"), "true", "the sheet opens on Widgets");
+    await p.click('dialog.v-gal [data-gal-tab="templates"]');
+    const names = await p.$$eval("dialog.v-gal .v-tpl h3", (els) => els.map((el) => el.textContent));
+    assert.ok(names.includes("The classic") && names.includes("Deep dive") && names.length >= 5, "the templates are listed");
+    assert.equal(await p.locator('dialog.v-gal .v-tpl:has(h3:text-is("The classic")) .v-gal-placed').count(), 1, "the board you have says so");
+    await p.click('dialog.v-gal [data-gal-template="deep"]');
+    await p.waitForSelector('#overview-body .v-w[data-w="nemesis"]');
+    assert.equal(await p.locator("dialog.v-gal[open]").count(), 0, "the sheet closes");
+    assert.deepEqual(await widgetOrder(p), ["nemesis", "gauntlet", "bosses", "cards", "relicImpact", "floors", "trend"], "the board is the template's");
+    assert.match(await p.textContent('[data-arr="toast"]'), /Switched to Deep dive/);
+    await p.click('[data-arr="undo"]');
+    await p.waitForSelector('#overview-body .v-w[data-w="hand"]');
+    assert.deepEqual((await widgetOrder(p)).filter((key) => key !== "notices"), before.filter((key) => key !== "notices"), "Undo brings the old board back");
+    await p.click('[data-arr="clear"]');
+    await p.click('#overview-body .v-ov-empty [data-arr="templates"]');
+    await p.waitForSelector('dialog.v-gal[open] [data-gal-tab="templates"][aria-selected="true"]');
+    await p.click('dialog.v-gal [data-gal-template="decks"]');
+    await p.waitForSelector('#overview-body .v-w[data-w="signature"]');
+    await p.click('[data-arr="done"]');
+    await p.reload({ waitUntil: "domcontentloaded" });
+    await p.waitForSelector('#overview-body .v-w[data-w="signature"]', { timeout: BOOT_TIMEOUT_MS });
+    assert.deepEqual(await widgetOrder(p), ["signature", "cards", "relicImpact", "decks", "skips", "campfires"], "the template is saved");
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+
+  await check("a stat is built in its gear and a goal counts toward the number it was given", async () => {
+    const { context, page: p, errors } = await open(browser, "/?ui=next");
+    await enterArrange(p);
+    await p.click('[data-arr="add"]');
+    await p.waitForSelector("dialog.v-gal[open] .v-gal-tile");
+    await p.click('dialog.v-gal [data-gal-add="stat"]');
+    await p.waitForSelector('#overview-body .v-w[data-w="stat"] .v-w-settings select[data-setting="stat"]');
+    const cell = '#overview-body .v-w[data-w="stat"]';
+    const climbs = await p.textContent(`${cell} .v-stat-value`);
+    await p.selectOption(`${cell} select[data-setting="stat"]`, "wins");
+    await p.waitForFunction((sel) => /Wins/i.test(document.querySelector(`${sel} .v-eyebrow`)?.textContent || ""), cell);
+    const wins = await p.textContent(`${cell} .v-stat-value`);
+    assert.ok(Number(wins.replace(/\D/g, "")) < Number(climbs.replace(/\D/g, "")), "wins are fewer than climbs");
+    await p.selectOption(`${cell} select[data-setting="span"]`, "last50");
+    await p.waitForSelector(`${cell} .v-stat-scope`);
+    assert.match(await p.textContent(`${cell} .v-stat-scope`), /Last 50 climbs/, "the tile says what narrows it");
+    await p.click('[data-arr="add"]');
+    await p.waitForSelector("dialog.v-gal[open] .v-gal-tile");
+    await p.click('dialog.v-gal [data-gal-add="goal"]');
+    const goal = '#overview-body .v-w[data-w="goal"]';
+    await p.waitForSelector(`${goal} .v-w-settings input[type="number"]`);
+    await p.fill(`${goal} input[type="number"]`, "3");
+    await p.dispatchEvent(`${goal} input[type="number"]`, "change");
+    await p.waitForFunction((sel) => /Win 3 climbs/.test(document.querySelector(`${sel} .v-goal-text`)?.textContent || ""), goal);
+    await p.fill(`${goal} input[type="number"]`, "99999");
+    await p.dispatchEvent(`${goal} input[type="number"]`, "change");
+    await p.waitForFunction((sel) => /Win 1000 climbs/.test(document.querySelector(`${sel} .v-goal-text`)?.textContent || ""), goal);
+    await p.click('[data-arr="done"]');
+    const saved = await p.evaluate(() => JSON.parse(localStorage.getItem("vault.web.overview.layout.v1")).items.filter((item) => item.id === "stat" || item.id === "goal").map((item) => item.settings));
+    assert.equal(saved.find((settings) => settings.stat)?.span, "last50", "the stat's scope is saved");
+    assert.equal(saved.find((settings) => settings.goal)?.target, "1000", "the goal's number is saved inside its range");
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+
+  await check("pressing a bar of Where climbs end lists its runs, by mouse and by keyboard, and a run opens", async () => {
+    const { context, page: p, errors } = await open(browser, "/?ui=next");
+    const bars = p.locator('#overview-body .v-w[data-w="floors"] .v-bar[data-runs]');
+    await bars.first().waitFor();
+    await bars.first().locator(".v-bar-hit").click({ force: true });
+    await p.waitForSelector("#ov-runs-pop:not([hidden]) .v-runs-pop-run");
+    const listed = await p.locator("#ov-runs-pop .v-runs-pop-run").count();
+    const said = Number((await p.textContent("#ov-runs-pop .v-runs-pop-count")).match(/\d+/)[0]);
+    assert.ok(listed >= 1 && listed <= 6 && said >= listed, "it lists a few of the bar's runs and says how many there are");
+    await p.keyboard.press("Escape");
+    assert.equal(await p.locator("#ov-runs-pop:not([hidden])").count(), 0, "Escape closes it");
+    await bars.first().focus();
+    await p.keyboard.press("Enter");
+    await p.waitForSelector("#ov-runs-pop:not([hidden]) .v-runs-pop-run");
+    assert.equal(await p.evaluate(() => document.activeElement?.classList.contains("v-runs-pop-run")), true, "the keyboard lands on the first run");
+    await p.keyboard.press("Enter");
+    await p.waitForSelector("#run-detail-modal:not([hidden])");
+    assert.equal(await p.locator("#ov-runs-pop:not([hidden])").count(), 0, "opening a run puts the list away");
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+
+  await check("on a touch screen a tap shows a bar's tip, and a tap elsewhere puts it away", async () => {
+    const { context, page: p, errors } = await open(browser, "/?ui=next", { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    await p.waitForSelector('#overview-body .v-w[data-w="floors"] .v-bar[data-tip] .v-bar-hit', { state: "attached" });
+    // The touch and the look at the tip happen in one step in the page, so a
+    // scroll that is still settling cannot put the tip away in between.
+    const tapped = await p.evaluate(() => {
+      const touch = (el, x = 0, y = 0) => el.dispatchEvent(new PointerEvent("pointerdown", { pointerType: "touch", clientX: x, clientY: y, bubbles: true }));
+      const hit = document.querySelector('#overview-body .v-w[data-w="floors"] .v-bar[data-tip] .v-bar-hit');
+      const box = hit.getBoundingClientRect();
+      touch(hit, box.left + box.width / 2, box.top + box.height / 2);
+      const tip = document.getElementById("v-tip");
+      const opened = !!tip && !tip.hidden && /Floor/.test(tip.textContent);
+      touch(document.querySelector("#overview-body .v-ov"));
+      return { opened, closed: !!tip && tip.hidden };
+    });
+    assert.equal(tapped.opened, true, "the tip opens");
+    assert.equal(tapped.closed, true, "a tap off the plot closes it");
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
 }
 
 // ---- Section filters and win streaks ----------------------------------------
@@ -3120,7 +3267,7 @@ async function runArrange(browser) {
  */
 async function seedFilterRuns(page, newer = []) {
   const runs = await page.evaluate(async (newer) => {
-    const { getDemoRuns } = await import("/lib/demo-runs.js?v=2");
+    const { getDemoRuns } = await import("/lib/demo-runs.js");
     const demo = getDemoRuns();
     const newest = Math.max(...demo.map((r) => +r.endedAt));
     const extras = [];
@@ -4068,6 +4215,7 @@ const GROUPS = Object.freeze({
   arrange: runArrange,
   filters: runStatFilters,
   games: () => runBothGames({ open, check, base: BASE }),
+  samples: (browser) => runSampleRuns(browser, { open, check }),
 });
 
 /** @returns {string[]} the group names to run */

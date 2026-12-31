@@ -110,12 +110,17 @@ for (let lvl = 0; lvl <= 10; lvl++) {
 
 {
   const src = readFileSync(join(WEB, "lib/demo-runs.js"), "utf8");
-  const cardSlugs = [...src.matchAll(/"((?:ironclad|silent|defect|regent|necrobinder|colorless)_[a-z0-9_]+)"/g)]
-    .map((m) => m[1]);
-  for (const slug of new Set(cardSlugs)) {
-    if (!cardKeys.has(slug) && !cardKeys.has(slug.replace(/_plus$/, ""))) {
-      fail(`demo-runs.js card "${slug}" is not in labels.json — first-visit art would be a placeholder`);
+  // Written as a save writes them ("perfected_strike", "strike_ironclad"); labels.json has the climber first and no underscores.
+  const { CLIMBERS } = await import(pathToFileURL(join(WEB, "lib/demo-world.js")).href);
+  for (const [climber, { deck, relic }] of Object.entries(CLIMBERS)) {
+    const own = src.match(new RegExp(`\\n  ${climber}: \\{([^}]+)\\}`))?.[1] ?? "";
+    const slugs = [...own.matchAll(/"([a-z0-9_]+)"/g)].map((m) => m[1]);
+    if (slugs.length === 0) fail(`demo-runs.js: could not find the cards of ${climber}`);
+    for (const slug of new Set([...slugs, ...deck])) {
+      const key = `${climber}_${slug.replace(`_${climber}`, "").replace(/_/g, "")}`;
+      if (!cardKeys.has(key)) fail(`sample-run card "${slug}" (${climber}) is not in labels.json — first-visit art would be a placeholder`);
     }
+    if (!relicExists(relic)) fail(`demo-world.js relic "${relic}" is not in labels.json`);
   }
   // Relic vocab lives in two named arrays; parse their contents specifically.
   for (const arrName of ["RELICS_COMMON", "RELICS_RARE"]) {

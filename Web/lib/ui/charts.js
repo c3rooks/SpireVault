@@ -6,6 +6,7 @@
 // pointer + keyboard interaction. Colours are CSS variables, so charts follow
 // the theme with no re-render.
 
+import { hasFinePointer } from "./overview/pointer.js?v=5";
 import { esc, clamp } from "./html.js?v=1";
 
 const VIEW_W = 1000;
@@ -211,6 +212,7 @@ export function floorChartHtml(data, order = 0) {
     return emptyPanel(title, `Play at least ${MIN_POINTS} runs to see where your climbs end.`, order);
   }
   const { bins } = data;
+  const canPress = hasFinePointer();
   const maxWins = Math.max(...bins.map((bin) => bin.wins), 0);
   const maxLosses = Math.max(...bins.map((bin) => bin.losses), 0);
   const ratio = maxWins === 0 ? 0 : maxLosses === 0 ? 1 : FLOOR_BASELINE_RATIO;
@@ -232,8 +234,12 @@ export function floorChartHtml(data, order = 0) {
       const winH = bin.wins * winUnit;
       const lossH = bin.losses * lossUnit;
       const tip = `Floor ${bin.label}: ${bin.wins} won, ${bin.losses} lost`;
+      // A bar that knows its floors opens the runs that ended there (overview/runs-peek.js).
+      const opens = canPress && Number.isInteger(bin.from) && bin.wins + bin.losses > 0
+        ? ` data-runs="floor:${bin.from}:${bin.to}" tabindex="0" role="button" aria-label="${esc(`${tip}. Show these runs.`)}"`
+        : "";
       return `
-        <g class="v-bar" style="--i:${index}" data-tip="${esc(tip)}">
+        <g class="v-bar" style="--i:${index}" data-tip="${esc(tip)}"${opens}>
           <rect class="v-bar-hit" x="${(index * slot).toFixed(1)}" y="0" width="${slot.toFixed(1)}" height="${VIEW_H}"/>
           ${bin.wins > 0 ? `<rect class="v-bar-win" x="${x.toFixed(1)}" y="${(baseline - winH).toFixed(1)}" width="${barW.toFixed(1)}" height="${winH.toFixed(1)}"/>` : ""}
           ${bin.losses > 0 ? `<rect class="v-bar-loss" x="${x.toFixed(1)}" y="${baseline.toFixed(1)}" width="${barW.toFixed(1)}" height="${lossH.toFixed(1)}"/>` : ""}
@@ -264,7 +270,7 @@ export function floorChartHtml(data, order = 0) {
               aria-label="Floor where each run ended. Victories are drawn above the line, defeats below, each on its own scale.">
         <div class="v-chart-y" aria-hidden="true">${yLabels}</div>
         <div class="v-chart-plot v-chart-bars">
-          <svg viewBox="0 0 ${VIEW_W} ${VIEW_H}" preserveAspectRatio="none" aria-hidden="true">
+          <svg viewBox="0 0 ${VIEW_W} ${VIEW_H}" preserveAspectRatio="none"${canPress ? ' role="group" aria-label="One bar for each stretch of floors. Press a bar to list the runs that ended there."' : ' aria-hidden="true"'}>
             ${bars}
             <line class="v-chart-base" x1="0" x2="${VIEW_W}" y1="${baseline.toFixed(1)}" y2="${baseline.toFixed(1)}"/>
           </svg>
@@ -368,36 +374,62 @@ function resetTrend(figure) {
   hideChartTip();
 }
 
+/**
+ * What the pointer is over on a plot: the trend's crosshair follows it, a
+ * bar shows its tip.
+ * @param {PointerEvent} event
+ */
+function trackPointer(event) {
+  const target = event.target instanceof Element ? event.target : null;
+  const plot = target ? target.closest(".v-chart-plot") : null;
+  if (!plot) return;
+  const figure = /** @type {HTMLElement|null} */ (plot.closest(".v-chart"));
+  if (!figure) return;
+  if (figure.dataset.chart === "trend") {
+    const box = plot.getBoundingClientRect();
+    const ratio = clamp((event.clientX - box.left) / box.width, 0, 1);
+    focusTrendPoint(figure, ratio * (trendValues(figure).length - 1));
+    return;
+  }
+  const bar = target ? target.closest(".v-bar") : null;
+  const tip = bar ? /** @type {SVGElement} */ (bar).dataset.tip : "";
+  if (tip) showTip(esc(tip), event.clientX, event.clientY);
+  else hideChartTip();
+}
+
 /** Wires chart interaction once for the whole document. */
 export function initCharts() {
+  document.addEventListener("pointermove", trackPointer, { passive: true });
+  // A finger does not hover: a tap on a plot shows what a pointer over it
+  // would, and a tap anywhere else puts the tip away.
   document.addEventListener(
-    "pointermove",
+    "pointerdown",
     (event) => {
-      const target = event.target instanceof Element ? event.target : null;
-      const plot = target ? target.closest(".v-chart-plot") : null;
-      if (!plot) return;
-      const figure = /** @type {HTMLElement|null} */ (plot.closest(".v-chart"));
-      if (!figure) return;
-      if (figure.dataset.chart === "trend") {
-        const box = plot.getBoundingClientRect();
-        const ratio = clamp((event.clientX - box.left) / box.width, 0, 1);
-        focusTrendPoint(figure, ratio * (trendValues(figure).length - 1));
-        return;
-      }
-      const bar = target ? target.closest(".v-bar") : null;
-      const tip = bar ? /** @type {SVGElement} */ (bar).dataset.tip : "";
-      if (tip) showTip(esc(tip), event.clientX, event.clientY);
+      if (event.pointerType === "mouse") return;
+      const onPlot = event.target instanceof Element && event.target.closest(".v-chart-plot");
+      if (onPlot) trackPointer(event);
       else hideChartTip();
     },
     { passive: true }
   );
+  // The keyboard reaches a bar too: its tip shows while it has focus.
+  document.addEventListener("focusin", (event) => {
+    const bar = event.target instanceof Element && event.target.matches(".v-bar[data-tip]") ? /** @type {SVGElement} */ (event.target) : null;
+    if (!bar || !bar.matches(":focus-visible")) return;
+    const box = bar.getBoundingClientRect();
+    showTip(esc(bar.dataset.tip || ""), box.left + box.width / 2, box.top + box.height / 2);
+  });
+  document.addEventListener("focusout", (event) => {
+    if (event.target instanceof Element && event.target.matches(".v-bar[data-tip]")) hideChartTip();
+  });
 
   document.addEventListener(
     "pointerout",
     (event) => {
       const target = event.target instanceof Element ? event.target : null;
       const plot = target ? target.closest(".v-chart-plot") : null;
-      if (!plot) return;
+      // A finger lifting is not a pointer leaving: what a tap showed stays until a tap elsewhere.
+      if (!plot || event.pointerType !== "mouse") return;
       const next = event.relatedTarget instanceof Element ? event.relatedTarget : null;
       if (next && plot.contains(next)) return;
       const figure = /** @type {HTMLElement|null} */ (plot.closest(".v-chart"));

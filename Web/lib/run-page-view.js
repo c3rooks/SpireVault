@@ -88,7 +88,9 @@ export function peekHtml(entry) {
   const icon = entry.icon ? `<img class="rp-peek-icon" src="${esc(entry.icon)}" alt="" width="64" height="64" decoding="async">` : "";
   const say = entry.say ? `<p class="rp-peek-say">${esc(entry.say)}</p>` : "";
   const rows = entry.rows?.length ? `<dl>${entry.rows.map(rowHtml).join("")}</dl>` : "";
-  return `${art}${icon}<div class="rp-peek-text"><p class="rp-peek-title">${esc(title)}</p>${sub ? `<p class="rp-peek-sub">${esc(sub)}</p>` : ""}${say}${rows}</div>`;
+  // A card's face already has its name: with nothing else to say, the face is the panel.
+  const isJustArt = art !== "" && !sub && !say && !rows;
+  return `${art}${icon}<div class="rp-peek-text${isJustArt ? " is-on-art" : ""}"><p class="rp-peek-title">${esc(title)}</p>${sub ? `<p class="rp-peek-sub">${esc(sub)}</p>` : ""}${say}${rows}</div>`;
 }
 
 const ARROW = (d) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;

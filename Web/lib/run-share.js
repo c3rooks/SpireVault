@@ -6,7 +6,7 @@
 // =========================================================================
 
 import { createRunLink, myRunLinks, removeRunLink, runLinkUrl } from "./run-links.js?v=24";
-import { shareHtml } from "./run-page-view.js?v=24";
+import { shareHtml } from "./run-page-view.js?v=27";
 
 /** Drawing the picture waits on art; without it the link still works. */
 const PICTURE_TIMEOUT_MS = 6_000;

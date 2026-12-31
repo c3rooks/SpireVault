@@ -182,7 +182,7 @@
   <link id="vault-coop-play-css" rel="stylesheet" href="/lib/coop-play.css?v=11" />
   <!-- The run page's shared parts, written for both looks, so it stays out of
        the legacy layer (data-v-layered tells lib/ui/legacy-layer.js to leave it). -->
-  <link rel="stylesheet" href="/lib/run-page.css?v=23" data-v-layered="1" />
+  <link rel="stylesheet" href="/lib/run-page.css?v=26" data-v-layered="1" />
   <link rel="stylesheet" href="/lib/run-board.css?v=11" data-v-layered="1" />
   <link rel="stylesheet" href="/lib/run-floor.css?v=8" data-v-layered="1" />
   <!-- The two games' logos, for both looks too. -->
@@ -215,7 +215,7 @@
           '@import url("/styles.mobile.css?v=4") layer(legacy) (max-width: 880px);' +
           '@import url("/lib/coop-play.css?v=11") layer(legacy);' +
         '</style>' +
-        '<link rel="stylesheet" href="/styles.next.css?v=57">' +
+        '<link rel="stylesheet" href="/styles.next.css?v=61">' +
         // The header is drawn by lib/ui, which script.js only imports once it
         // has itself loaded and run, and whose stage code sits four imports
         // deep: on a phone network each level was another round trip before
@@ -223,10 +223,10 @@
         // flattens that to one. The tokens must match the imports exactly
         // (check-asset-versions fails the build when one file is referenced
         // at two tokens).
-        '<link rel="modulepreload" href="/script.js?v=300">' +
+        '<link rel="modulepreload" href="/script.js?v=304">' +
         '<link rel="modulepreload" href="/lib/stats-engine.js?v=36">' +
         '<link rel="modulepreload" href="/lib/history-store.js?v=35">' +
-        '<link rel="modulepreload" href="/lib/ui/index.js?v=51">' +
+        '<link rel="modulepreload" href="/lib/ui/index.js?v=55">' +
         '<link rel="modulepreload" href="/lib/ui/stage.js?v=34">' +
         '<link rel="modulepreload" href="/lib/ui/stage-scenes.js?v=2">' +
         '<link rel="modulepreload" href="/lib/ui/stage-life.js?v=2">' +
@@ -2910,6 +2910,6 @@
   })();
   </script>
   <script src="/run-coach.js?v=5" defer></script>
-  <script src="/script.js?v=300" type="module"></script>
+  <script src="/script.js?v=304" type="module"></script>
 </body>
 </html>

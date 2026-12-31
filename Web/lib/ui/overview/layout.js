@@ -24,7 +24,9 @@ const CONTROL_CHARS = /[\u0000-\u001f\u007f]/g;
 
 /**
  * @typedef {{ type: "choice", options: ReadonlyArray<string>, default: string }
- *         | { type: "text", maxLength: number, default: string }} SettingSpec
+ *         | { type: "text", maxLength: number, default: string }
+ *         | { type: "number", min: number, max: number, default: number }} SettingSpec
+ *   A number is kept as text, like every setting: whole, between min and max.
  * @typedef {{
  *   sizes: ReadonlyArray<string>,
  *   defaultSize: string,
@@ -53,11 +55,22 @@ function cleanSize(entry, size) {
   return typeof size === "string" && entry.sizes.includes(size) ? size : entry.defaultSize;
 }
 
+/**
+ * @param {{ min: number, max: number, default: number }} spec @param {unknown} value
+ * @returns {string} a whole number inside the widget's range; the default for anything else
+ */
+function cleanNumber(spec, value) {
+  const given = typeof value === "number" ? value : typeof value === "string" && value.trim() !== "" ? Number(value) : Number.NaN;
+  if (!Number.isFinite(given)) return String(spec.default);
+  return String(Math.min(spec.max, Math.max(spec.min, Math.trunc(given))));
+}
+
 /** @param {SettingSpec} spec @param {unknown} value @returns {string} */
 function cleanSetting(spec, value) {
   if (spec.type === "choice") {
     return typeof value === "string" && spec.options.includes(value) ? value : spec.default;
   }
+  if (spec.type === "number") return cleanNumber(spec, value);
   if (typeof value !== "string") return spec.default;
   return value.replace(CONTROL_CHARS, "").replace(/\s+/g, " ").trim().slice(0, spec.maxLength).trim();
 }

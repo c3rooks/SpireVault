@@ -11,10 +11,10 @@
 // motion: moves are instant.
 
 import { esc } from "../html.js?v=1";
-import { overviewHtml } from "../views.js?v=20";
-import * as Layout from "./layout.js?v=1";
-import { WIDGETS, CATALOG, DEFAULT_ENTRIES, cellHtml } from "./registry.js?v=30";
-import { loadLayout, saveLayout } from "./store.js?v=30";
+import { overviewHtml } from "../views.js?v=24";
+import * as Layout from "./layout.js?v=5";
+import { WIDGETS, CATALOG, DEFAULT_ENTRIES, cellHtml } from "./registry.js?v=34";
+import { loadLayout, saveLayout } from "./store.js?v=34";
 
 const LONG_PRESS_MS = 250;
 const DRAG_START_PX = 4;
@@ -50,10 +50,11 @@ function settingsSummary(item) {
   const widget = WIDGETS[item.id];
   const labels = widget.settingLabels || {};
   return Object.keys(widget.settings || {})
-    .filter((name) => name !== widget.nameSetting)
+    .filter((name) => name !== widget.nameSetting && (!widget.usesSetting || widget.usesSetting(name, item.settings)))
     .map((name) => {
       const value = item.settings[name];
-      if (!value) return "";
+      // A choice left at its default ("Every climber", "All time") narrows nothing: say nothing.
+      if (!value || (widget.settings[name].type === "choice" && value === widget.settings[name].default)) return "";
       const options = labels[name] && labels[name].options;
       return options ? options[value] || value : value;
     })
@@ -576,6 +577,9 @@ export function enterArrange(deps) {
             .map((value) => `<option value="${esc(value)}"${item.settings[name] === value ? " selected" : ""}>${esc(names[value] || value)}</option>`)
             .join("")}</select></label>`;
         }
+        if (spec.type === "number") {
+          return `<label class="v-w-field"><span>${esc(label)}</span><input type="number" inputmode="numeric" data-setting="${esc(name)}" min="${spec.min}" max="${spec.max}" step="1" value="${esc(item.settings[name] || String(spec.default))}"></label>`;
+        }
         return `<label class="v-w-field"><span>${esc(label)}</span><input type="text" data-setting="${esc(name)}" maxlength="${spec.maxLength}" value="${esc(item.settings[name] || "")}"></label>`;
       })
       .join("");
@@ -594,6 +598,8 @@ export function enterArrange(deps) {
     if (!commit(Layout.configure(layout, CATALOG, item.key, { [name]: /** @type {HTMLInputElement} */ (field).value }, Date.now()))) return;
     const fresh = layout.items.find((it) => it.key === item.key);
     if (!fresh) return;
+    // A number outside its range was pulled back in: the field shows what was kept.
+    if (field instanceof HTMLInputElement && field.type === "number") field.value = fresh.settings[name];
     const inner = cell.querySelector(".v-w-body");
     if (inner) inner.innerHTML = cellHtml(fresh, ctx, 0) || needsHtml(fresh.id);
     const filter = settingsSummary(fresh);
@@ -605,11 +611,31 @@ export function enterArrange(deps) {
     else if (grip && filter) grip.insertAdjacentHTML("beforeend", `<span class="v-w-filter">${esc(filter)}</span>`);
   }
 
-  async function openGallery() {
-    const { openGallery: open } = await import("./gallery.js?v=30");
+  /**
+   * A ready-made board takes the place of this one; Undo puts this one back.
+   * @param {import("./templates.js").Template} template
+   */
+  function useTemplate(template) {
+    const before = layout;
+    hideToast();
+    commit(Layout.createLayout(template.entries, CATALOG, Date.now()));
+    draw();
+    offerUndo(before, `Switched to <b>${esc(template.name)}</b>`, "Your board is back.");
+    announce(`Your Overview is now the ${template.name} board, ${layout.items.length} widgets. Undo is in the bar below.`);
+    if (deps.track) deps.track("overview_template_use", { template: template.id });
+    const first = body.querySelector('[data-arr="grip"]');
+    if (first instanceof HTMLElement) first.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
+  }
+
+  /** @param {"widgets"|"templates"} [tab] */
+  async function openGallery(tab = "widgets") {
+    const { openGallery: open } = await import("./gallery.js?v=34");
     open({
       layout,
       ctx,
+      tab,
+      onTemplate: useTemplate,
       onAdd: (id) => {
         const before = layout;
         if (!commit(Layout.add(layout, CATALOG, { id }, { now: Date.now() }))) return false;
@@ -621,6 +647,10 @@ export function enterArrange(deps) {
           cell.classList.add("is-new");
           window.setTimeout(() => cell.classList.remove("is-new"), 1600);
           announce(`${WIDGETS[id].title} added, ${layout.items.length} of ${layout.items.length}.`);
+          // A widget that is nothing until it is set up (a stat to build, a goal
+          // to choose) opens its settings once the gallery has closed.
+          const gear = WIDGETS[id].setup ? cell.querySelector('[data-arr="gear"]') : null;
+          if (gear instanceof HTMLElement) window.setTimeout(() => cell.isConnected && toggleSettings(cell, gear), 0);
         }
         return true;
       },
@@ -657,6 +687,7 @@ export function enterArrange(deps) {
     else if (action === "gear" && cell) toggleSettings(cell, /** @type {HTMLElement} */ (control));
     else if (action === "undo") undoRemove();
     else if (action === "add") void openGallery();
+    else if (action === "templates") void openGallery("templates");
     else if (action === "clear") clearBoard();
     else if (action === "reset") showConfirm(true);
     else if (action === "reset-no") showConfirm(false);

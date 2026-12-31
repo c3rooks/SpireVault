@@ -6,16 +6,18 @@
 // Arrange state lives on `.v-ov[data-arrange]`, never on <html>: a root class
 // or attribute change makes lib/ui/stage.js re-fit every header.
 
-import { CATALOG, cellHtml } from "./registry.js?v=30";
-import { loadLayout, saveLayout } from "./store.js?v=30";
-import { createPeek } from "../../card-peek.js?v=20";
+import { CATALOG, cellHtml } from "./registry.js?v=34";
+import { loadLayout, saveLayout } from "./store.js?v=34";
+import { createPeek } from "../../card-peek.js?v=23";
 import { createWalk } from "../../run-walk.js?v=8";
-import { handleLastRunPress, lastRunFloor, lastRunPeek } from "./last-run.js?v=27";
-import { pickPeek } from "./widgets-showcase.js?v=21";
-import { configure } from "./layout.js?v=1";
+import { handleLastRunPress, lastRunFloor, lastRunPeek } from "./last-run.js?v=31";
+import { pickPeek } from "./widgets-showcase.js?v=25";
+import { peekEntry } from "./peek-book.js?v=5";
+import { initRunsPeek } from "./runs-peek.js?v=5";
+import { configure } from "./layout.js?v=5";
 
-export { WIDGETS, CATALOG, DEFAULT_ENTRIES, defaultLayout, renderOverview, cellHtml } from "./registry.js?v=30";
-export { loadLayout, saveLayout, STORAGE_KEY } from "./store.js?v=30";
+export { WIDGETS, CATALOG, DEFAULT_ENTRIES, defaultLayout, renderOverview, cellHtml } from "./registry.js?v=34";
+export { loadLayout, saveLayout, STORAGE_KEY } from "./store.js?v=34";
 
 /**
  * @typedef {Object} OverviewDeps  what script.js lends the editor
@@ -129,8 +131,9 @@ export function initOverview(overviewDeps) {
   document.addEventListener("click", onClick);
   const body = deps.body();
   if (!body) return;
-  const peek = createPeek({ area: body, host: document.body, id: "ov-peek", isStrip: true, entryFor: (key) => (arranging ? null : lastRunPeek(key) ?? pickPeek(key)) });
+  const peek = createPeek({ area: body, host: document.body, id: "ov-peek", isStrip: true, entryFor: (key) => (arranging ? null : lastRunPeek(key) ?? pickPeek(key) ?? peekEntry(key)) });
   createWalk({ area: body, drawFloor: (floor) => (arranging ? "" : lastRunFloor(floor)), onDraw: peek.hide });
+  initRunsPeek({ area: body, host: document.body, context: () => overviewDeps.context(), isOff: () => arranging });
 }
 
 /**
@@ -143,7 +146,7 @@ export async function openArrange(options = {}) {
   const lent = deps;
   arranging = true;
   try {
-    const editor = await import("./edit.js?v=31");
+    const editor = await import("./edit.js?v=35");
     editor.enterArrange({
       ...lent,
       pickKey: options.pickKey,
@@ -213,7 +216,7 @@ export function maybeStartTour() {
 export async function startTour(fromStep = 0) {
   if (!deps) return;
   const lent = deps;
-  const { runTour } = await import("./tour.js?v=2");
+  const { runTour } = await import("./tour.js?v=6");
   runTour({
     fromStep,
     openArrange: () => openArrange(),

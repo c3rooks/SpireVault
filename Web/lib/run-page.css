@@ -265,6 +265,45 @@ html[data-ui="next"] .rp-card-face img {
 .rp-peek-text {
   min-width: 168px;
 }
+/* A card: what there is to say goes under it, as wide as the card, so the panel
+   has no empty half. Its name is on the card already, and is only read out. */
+.rp-peek:has(.rp-peek-art):not(.is-docked) {
+  flex-direction: column;
+  gap: 10px;
+  max-width: 236px;
+}
+.rp-peek:has(.rp-peek-art):not(.is-docked) .rp-peek-art {
+  align-self: center;
+}
+.rp-peek:has(.rp-peek-art):not(.is-docked) .rp-peek-text {
+  width: 100%;
+  min-width: 0;
+}
+.rp-peek:has(.rp-peek-art):not(.is-docked) .rp-peek-title,
+.rp-peek-text.is-on-art {
+  position: absolute;
+  width: 1px;
+  min-width: 0;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.rp-peek:has(.rp-peek-art):not(.is-docked) .rp-peek-sub {
+  margin: 0;
+}
+.rp-peek:has(.rp-peek-art):not(.is-docked) dl {
+  gap: 6px;
+  margin: 0;
+}
+.rp-peek:has(.rp-peek-art):not(.is-docked) .rp-peek-sub + dl {
+  margin-top: 6px;
+}
+.rp-peek:has(.rp-peek-art):not(.is-docked) dl > div {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.rp-peek:has(.rp-peek-art):not(.is-docked) dd {
+  text-align: right;
+}
 .rp-peek-title {
   margin: 0;
   color: var(--rp-peek-title);

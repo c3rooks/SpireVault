@@ -8,7 +8,7 @@
 // Pure: model in, HTML out. Styles: lib/run-floor.css (rf-*).
 // =========================================================================
 
-import { cardFace } from "./run-page-view.js?v=24";
+import { cardFace } from "./run-page-view.js?v=27";
 
 /** @typedef {import("./run-floor-model.js?v=8").FloorEntry} FloorEntry */
 /** @typedef {import("./run-floor-model.js?v=8").Foe} Foe */

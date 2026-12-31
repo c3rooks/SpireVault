@@ -29,8 +29,6 @@ const REPEAT_WORTH = 0.5;
 const SECOND_ENGINE = 10;
 const RARITY = Object.freeze({ a: "ancient", e: "event", r: "rare", u: "uncommon", c: "common", t: "common", b: "starter" });
 const SAY = Object.freeze({ ancient: "Ancient card", rare: "Rare card", event: "Event card" });
-/** The same in a word or two, to stand under the card. */
-const WHY = Object.freeze({ hardest: "Hardest hit", scaling: "Builds the deck", deals: "Deals damage alone" });
 /** Copies that make a card the deck's theme; more of a common, which every deck repeats. */
 const MANY = 3;
 const MANY_COMMONS = 4;
@@ -87,13 +85,12 @@ function pilesOf(deck, game) {
     .filter((pile) => pile.reasons.length > 0 && pile.best.src);
 }
 
-/** @typedef {CardEntry & { rank: number, why: string }} Highlight rank 1 says the most about the run; why: in a word or two, or the floor it came from */
+/** @typedef {CardEntry & { rank: number }} Highlight rank 1 says the most about the run */
 
 /** @param {Pile} pile @param {number} rank @returns {Highlight} the card as it is shown, with its strongest reason */
 function shown({ best, copies, reasons }, rank) {
   const top = [...reasons].sort((a, b) => b.points - a.points)[0];
-  const why = top.kind === "enchanted" ? best.enchant?.label : WHY[top.kind] ?? top.say;
-  return { ...best, count: copies.length, tag: "", sub: top.say, why: why || best.tag || best.rows[0]?.value || "", rows: pileRows(copies), line: "", rank };
+  return { ...best, count: copies.length, tag: "", sub: top.say, rows: pileRows(copies), line: "", rank };
 }
 
 /**

@@ -1,7 +1,8 @@
 /* ==========================================================================
    Overview widgets that are new with the customizable Overview: the stat
-   tile, the ascension ladder and relic impact (lib/ui/overview/widgets-more.js),
-   plus the "needs more climbs" state every widget shares.
+   tile (lib/ui/overview/stat-tile.js), the ascension ladder and relic impact
+   (lib/ui/overview/widgets-more.js), plus the "needs more climbs" state every
+   widget shares.
    ========================================================================== */
 
 /* ---- Stat tile ------------------------------------------------------------------ */
@@ -33,6 +34,17 @@
   width: 9px;
   border-right: var(--v-outline);
   background: var(--tone);
+}
+/* What narrows the number ("Ironclad, last 30 days"); left out when nothing does. */
+.v-stat-scope {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--v-text-3);
+  font-size: var(--v-text-xs);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .v-stat-row {
   display: flex;
@@ -443,5 +455,27 @@
   }
   .v-ladder-name {
     display: none;
+  }
+}
+
+/* A tile with a scope line is one line taller. Once any tile on the board
+   has one, every tile takes that height, so a row of tiles stays level. */
+.v-ov-grid:has(.v-stat-scope) .v-stat {
+  min-height: 106px;
+}
+
+/* A narrow tile (two a row on a phone) gives the line beside the number a
+   row of its own, whole, rather than cutting it short. */
+@container v-w (width < 230px) {
+  .v-stat-row {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  .v-stat-note {
+    flex-basis: 100%;
+    white-space: normal;
+  }
+  .v-ov-grid:has(.v-stat-scope) .v-stat {
+    min-height: 126px;
   }
 }

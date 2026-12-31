@@ -40,14 +40,14 @@ import { bannerClimber, climberButtonsHtml, pickBannerClimber } from "/lib/sts1-
 import * as RunLinks from "/lib/run-links.js?v=24";
 import * as RunPageModel from "/lib/run-page-model.js?v=24";
 import { cardFaces } from "/lib/card-faces.js?v=20";
-import * as RunPageView from "/lib/run-page-view.js?v=24";
-import * as RunBoardModel from "/lib/run-board-model.js?v=11";
-import * as RunBoard from "/lib/run-board.js?v=11";
-import { kindOf, runHighlights } from "/lib/run-highlights.js?v=11";
+import * as RunPageView from "/lib/run-page-view.js?v=27";
+import * as RunBoardModel from "/lib/run-board-model.js?v=14";
+import * as RunBoard from "/lib/run-board.js?v=14";
+import { kindOf, runHighlights } from "/lib/run-highlights.js?v=14";
 import { enchantment } from "/lib/enchantments.js?v=11";
 import { winStreakBoard, streakBoardHtml } from "/lib/win-streaks.js?v=23";
-import { createRunPage, savedDeckView } from "/lib/run-page.js?v=23";
-import { createRunSharing } from "/lib/run-share.js?v=23";
+import { createRunPage, savedDeckView } from "/lib/run-page.js?v=26";
+import { createRunSharing } from "/lib/run-share.js?v=26";
 
 // The words and room icons of the game on this page (lib/game.js).
 const AscInfo = IS_FIRST_GAME ? InfoOne : AscInfoTwo;
@@ -127,7 +127,7 @@ const STS2_APP_ID = "2868840";
  * on an old client — instruct hard refresh. If it DOES match, the
  * bug is real and we can stop chasing cache ghosts.
  */
-const VAULT_BUILD = "v300-one-glance";
+const VAULT_BUILD = "v304-all-in-one";
 
 /** True on wrangler pages dev / local loopback — not production hostnames. */
 function isLocalDevHost() {
@@ -1554,7 +1554,7 @@ let otherGameRuns = Object.freeze([]);
  *  below happens once per tab session, never in a loop. */
 const UI_RETRY_KEY = "vault.web.ui.retry";
 const uiReady = IS_UI_NEXT
-  ? import("/lib/ui/index.js?v=51")
+  ? import("/lib/ui/index.js?v=55")
       .then((mod) => {
         mod.bootUI({
           stageTabs: STAGE_TABS,
@@ -3284,7 +3284,7 @@ async function boot() {
       isDemoMode = false;
     } else {
       try {
-        const { getDemoRuns } = await import("./lib/demo-runs.js?v=17");
+        const { getDemoRuns } = await import("./lib/demo-runs.js?v=20");
         parsedRuns = getDemoRuns();
         isDemoMode = true;
       } catch {
@@ -11919,6 +11919,9 @@ function buildFloorData(runs) {
     const wins = inBin.filter((r) => r.won).length;
     return {
       label: binSize > 1 ? `${start}–${start + binSize - 1}` : `${start}`,
+      // The floors the bar covers, so pressing it can list its runs.
+      from: start,
+      to: start + binSize - 1,
       wins,
       losses: inBin.length - wins,
     };
@@ -12013,6 +12016,23 @@ function runGlance(run) {
   };
 }
 
+/** The game's Run History icons are this many pixels square. */
+const ROOM_ICON_PX = 264;
+
+/**
+ * A fight as the saves spell it ("the_kin"): its name and the enemies in it,
+ * with their pictures. A boss with no picture of its own stands in as the
+ * game's Run History icon for it.
+ */
+function fightArt(slug) {
+  const label = RunPageModel.nameFromId(slug);
+  const foes = Foes.foesIn(slug).map((id) => RUN_PAGE_NAMES.foe(id));
+  if (foes.some((foe) => foe.src)) return { label, foes };
+  const icon = RoomIcons.roomArt({ type: "boss", room: `${slug}_boss` });
+  const isOwnIcon = icon && icon.key === `${slug}_boss` && icon.src;
+  return { label, foes: isOwnIcon ? [{ id: slug, label, src: icon.src, width: ROOM_ICON_PX, height: ROOM_ICON_PX }] : foes };
+}
+
 /**
  * What the Overview widgets may use from this file (lib/ui/overview/registry.js
  * OverviewHelpers). A function, not a constant, so a render during boot can
@@ -12040,6 +12060,8 @@ function overviewHelpers() {
     bannerClimber: () => bannerClimber(runsByDateDesc(parsedRuns)),
     climbers: () => CREST_ROSTER.map((key) => ({ key, name: prettifyCharacterName(key), face: climberFace(key) })),
     winStreaks: renderWinStreaks,
+    // A fight as the saves spell it: its name, and the enemies in it with their pictures.
+    fight: fightArt,
     // The By character widget: rows under the section's mode and ascension
     // filter, with each climber's win streak (the stats-filters work).
     characterPanel: (report) => {

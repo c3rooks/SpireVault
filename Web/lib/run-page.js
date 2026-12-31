@@ -6,10 +6,10 @@
 // of the page is drawn by script.js.
 // =========================================================================
 
-import { createPeek } from "./card-peek.js?v=20";
-import { floorHtml } from "./run-floor.js?v=8";
+import { createPeek } from "./card-peek.js?v=23";
+import { floorHtml } from "./run-floor.js?v=11";
 import { floorOf, pageEntry } from "./run-page-model.js?v=24";
-import { deckListHtml, navHtml } from "./run-page-view.js?v=24";
+import { deckListHtml, navHtml } from "./run-page-view.js?v=27";
 import { createWalk } from "./run-walk.js?v=8";
 
 const DECK_VIEW_KEY = "vault.web.runpage.deck.v1";

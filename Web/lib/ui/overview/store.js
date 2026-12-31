@@ -6,8 +6,8 @@
 // its own layout.
 
 import { gameKey } from "../../game.js?v=27";
-import { sanitize, sameArrangement } from "./layout.js?v=1";
-import { CATALOG, defaultLayout } from "./registry.js?v=30";
+import { sanitize, sameArrangement } from "./layout.js?v=5";
+import { CATALOG, defaultLayout } from "./registry.js?v=34";
 
 export const STORAGE_KEY = gameKey("vault.web.overview.layout.v1");
 

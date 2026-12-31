@@ -1,0 +1,121 @@
+/* ==========================================================================
+   Templates in the gallery (lib/ui/overview/gallery.js): two tabs at the
+   top of the sheet, and for each ready-made board a small picture of its
+   layout, one block per widget.
+   ========================================================================== */
+.v-gal-tabs {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border: var(--v-outline);
+  border-radius: var(--v-radius-pill);
+  background: var(--v-well);
+}
+.v-gal-tab {
+  flex: 1 1 0;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--v-radius-pill);
+  background: transparent;
+  color: var(--v-text-2);
+  font: 800 var(--v-text-md) / 1 var(--v-font-text);
+  cursor: pointer;
+  transition: background-color var(--v-dur-1) ease, color var(--v-dur-1) ease;
+}
+.v-gal-tab:hover {
+  background: var(--v-surface-2);
+  color: var(--v-text);
+}
+.v-gal-tab[aria-selected="true"] {
+  background: var(--v-title);
+  box-shadow: inset 0 0 0 var(--v-outline-w) var(--v-ink);
+  color: var(--v-ink);
+}
+.v-gal-tab:focus-visible {
+  outline: 3px solid var(--v-title);
+  outline-offset: 2px;
+}
+.v-gal-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--v-space-3);
+}
+.v-gal-panel[hidden] {
+  display: none;
+}
+
+/* ---- One template ------------------------------------------------------------------- */
+.v-tpl .v-gal-act {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+.v-tpl-count {
+  color: var(--v-text-3);
+  font-size: var(--v-text-xs);
+  font-weight: 700;
+}
+/* The board in small: rows of blocks on the same twelve columns. */
+.v-tpl-mini {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 4px;
+  padding: 10px;
+  border: var(--v-outline);
+  border-radius: var(--v-radius-sm);
+  background: var(--v-well);
+}
+.v-tpl-row {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 4px;
+}
+.v-tpl-cell {
+  display: flex;
+  grid-column: span var(--span, 12);
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 26px;
+  padding: 0 4px;
+  border-radius: 5px;
+  background: var(--v-surface-2);
+  box-shadow: inset 0 0 0 1px var(--v-line);
+}
+.v-tpl-cell i {
+  overflow: hidden;
+  color: var(--v-text-2);
+  font-size: 0.6875rem;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A section title is a thin rule, as it is on the board. */
+.v-tpl-cell.is-rule {
+  height: 8px;
+  background: transparent;
+  box-shadow: none;
+  border-top: 2px dashed var(--v-line);
+  border-radius: 0;
+}
+.v-tpl-cell.is-rule i {
+  display: none;
+}
+
+/* ---- The empty board offers both ways to start ------------------------------------------ */
+.v-ov-empty-acts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--v-space-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v-gal-tab {
+    transition: none;
+  }
+}

@@ -264,20 +264,24 @@
   font: 800 var(--v-text-sm) / 1 var(--v-font-text);
   cursor: pointer;
 }
-/* 205 px files (410 on a 2x screen): never drawn larger than that. */
+/* 205 px files (410 on a 2x screen): never drawn larger than that. A file has
+   clear edges, 5.4% on the left and 6.6% on the right: the row reaches out by
+   them, so the cards themselves line up with the climbers and the arrows. */
 .v-lr-cards {
+  --card: clamp(124px, 12cqi, 176px);
   display: flex;
   grid-area: cards;
   align-items: start;
+  justify-content: space-between;
   gap: 14px;
-  margin: 0;
+  margin: 0 calc(var(--card) * -0.066) 0 calc(var(--card) * -0.054);
   padding: 0;
   list-style: none;
 }
 .v-lr-cards button {
   position: relative;
   display: block;
-  width: clamp(124px, 12cqi, 176px);
+  width: var(--card);
   padding: 0;
   border: 0;
   border-radius: 6px;
@@ -285,12 +289,9 @@
   color: var(--v-text-2);
   cursor: pointer;
 }
-.v-lr-why {
-  display: block;
-  margin-top: 6px;
-  font: 700 var(--v-text-sm) / 1.2 var(--v-font-text);
-  text-align: center;
-  text-wrap: balance;
+/* Too few to reach from edge to edge. */
+.v-lr-cards:not(:has(li:nth-child(4))) {
+  justify-content: flex-start;
 }
 .v-lr :is(.v-lr-cards button, .v-lr-rest):focus-visible {
   outline: 3px solid var(--v-title);
@@ -342,13 +343,16 @@
     grid-template: "pick pick" auto "plate main" auto "plate relics" auto "plate do" 1fr "cards cards" auto / auto minmax(0, 1fr);
     gap: var(--v-space-3) var(--v-space-5);
   }
+  /* A quarter of the row, or the file's full size: whichever is less. */
+  .v-lr-cards {
+    margin-inline: max(-11px, -1.35%) max(-13px, -1.65%);
+  }
   .v-lr-cards li {
-    flex: 0 1 25%;
+    flex: 0 1 205px;
+    min-width: 0;
   }
   .v-lr-cards button {
     width: 100%;
-    max-width: 205px;
-    margin-inline: auto;
   }
 }
 @container v-w (width < 560px) {
@@ -376,6 +380,11 @@
     display: block;
     margin: 2px 0 0;
   }
+  .v-lr-sample {
+    display: block;
+    width: fit-content;
+    margin: 5px 0 0;
+  }
   .v-lr-plate {
     width: 108px;
     min-height: 150px;
@@ -402,9 +411,6 @@
   }
   .v-lr-cards {
     gap: 8px;
-  }
-  .v-lr-why {
-    font-size: 0.75rem;
   }
   .v-lr-do .v-btn {
     flex: 1 1 auto;

@@ -48,7 +48,7 @@ export const STEPS = Object.freeze([
   {
     target: '.v-ov[data-arrange] [data-arr="add"]',
     title: "Add widgets",
-    text: "The gallery has your climb calendar, the gauntlet, the play clock, the picks that win and more. Every preview uses your own climbs.",
+    text: "The gallery has your nemesis, a trophy shelf, the climb calendar, goals you set yourself and more, each previewed with your own climbs. Its Templates tab has whole boards ready to use.",
     arrange: true,
   },
   {

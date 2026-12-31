@@ -9,7 +9,7 @@
 // Pure: model in, HTML out. Styles: lib/run-board.css (rb-*).
 // =========================================================================
 
-import { floorHtml, foesHtml } from "./run-floor.js?v=8";
+import { floorHtml, foesHtml } from "./run-floor.js?v=11";
 
 /** @param {unknown} text */
 const esc = (text) => String(text ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -17,7 +17,7 @@ const esc = (text) => String(text ?? "").replace(/&/g, "&amp;").replace(/</g, "&
 /**
  * @typedef {{ kind: "heart"|"gold"|"floor"|"clock", label: string, value: string }} Vital
  * @typedef {{ title: string, icon: string|null }} Item
- * @typedef {{ game: 1|2, vitals: Vital[], belt: Array<Item|null>|null, acts: import("./run-board-model.js?v=11").BoardAct[], relics: Item[],
+ * @typedef {{ game: 1|2, vitals: Vital[], belt: Array<Item|null>|null, acts: import("./run-board-model.js?v=14").BoardAct[], relics: Item[],
  *             floors: import("./run-floor-model.js?v=8").FloorEntry[] }} Board
  */
 
@@ -50,7 +50,7 @@ export function beltHtml(belt, game, peek = "") {
 /** @param {ReadonlyArray<Item>} relics @param {string} [peek] */
 export const relicsHtml = (relics, peek = "") => (relics.length ? `<ul class="rb-relics" aria-label="Relics">${relics.map((relic, i) => itemHtml(relic, `${peek}relic:${i}`, "rb-relic")).join("")}</ul>` : "");
 
-/** @param {import("./run-board-model.js?v=11").BoardRoom} room @param {boolean} isPicked */
+/** @param {import("./run-board-model.js?v=14").BoardRoom} room @param {boolean} isPicked */
 const roomHtml = (room, isPicked) => `<li><button type="button" class="rb-room"${room.end ? ` data-end="${room.end}"` : ""} data-floor="${esc(room.floor)}" aria-pressed="${isPicked}" aria-label="Floor ${esc(room.floor)}, ${esc(room.label)}${ENDED[room.end] ?? ""}"><img src="${esc(room.src)}" alt="" width="40" height="40" decoding="async" draggable="false"></button></li>`;
 
 /** An act of at most this many rooms leaves space beside it for the floor. */

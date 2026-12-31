@@ -1,0 +1,299 @@
+/* ==========================================================================
+   Enemy widgets (lib/ui/overview/widgets-foes.js): Nemesis and Boss record.
+   The pictures are the game's own, 320px on their long side: --art keeps each
+   at or under its file's pixels (half size on a 2x screen, a third on 3x).
+   ========================================================================== */
+
+/* ---- Nemesis ------------------------------------------------------------------------ */
+.v-nem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--v-space-3);
+}
+/* Beside a taller neighbor the panel is stretched: the arena takes the
+   spare height, so no empty band is left under it. */
+.v-nem-body {
+  display: grid;
+  flex: 1 1 auto;
+  gap: var(--v-space-4);
+}
+@container v-w (width >= 540px) {
+  .v-nem-body {
+    grid-template-columns: minmax(190px, 2fr) minmax(0, 3fr);
+  }
+}
+.v-nem-lead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--v-space-3);
+  min-width: 0;
+}
+.v-nem-hero {
+  position: relative;
+  display: flex;
+  flex: 1 1 208px;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 208px;
+  max-height: 264px;
+  margin: 0;
+  padding: 14px 12px 50px;
+  overflow: hidden;
+  border: var(--v-outline);
+  border-radius: var(--v-radius-md);
+  /* A pit lit from below in the color of a defeat. */
+  background:
+    radial-gradient(120% 78% at 50% 104%, color-mix(in srgb, var(--v-loss) 34%, var(--v-well)) 0%, var(--v-well) 72%),
+    var(--v-well);
+}
+/* The ground the enemy stands on. */
+.v-nem-hero::after {
+  content: "";
+  position: absolute;
+  right: 14%;
+  bottom: 40px;
+  left: 14%;
+  height: 16px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.6), transparent);
+}
+.v-nem-arena {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+}
+.v-nem-art {
+  --art: 0.5;
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 0;
+  max-width: calc(var(--w) * var(--art) * 1px);
+  height: auto;
+  max-height: min(150px, calc(var(--h) * var(--art) * 1px));
+  object-fit: contain;
+  filter: drop-shadow(3px 3px 0 var(--v-ink));
+}
+@media (min-resolution: 2.5dppx) {
+  .v-nem-art {
+    --art: 0.3334;
+  }
+  /* The picture is smaller there, so its frame is too. */
+  .v-nem-hero {
+    flex-basis: 168px;
+    min-height: 168px;
+  }
+}
+[data-enter] .v-nem-art {
+  animation: v-nem-loom 620ms var(--v-ease-out) both;
+  animation-delay: calc(180ms - var(--enter-elapsed, 0ms));
+}
+@keyframes v-nem-loom {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.94);
+  }
+}
+.v-nem-stamp {
+  position: absolute;
+  z-index: 2;
+  bottom: 10px;
+  left: 10px;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 3px 10px 4px;
+  border: var(--v-outline);
+  border-radius: var(--v-radius-sm);
+  background: var(--v-loss);
+  box-shadow: var(--v-shadow-sm);
+  color: var(--v-ink);
+  font-size: var(--v-text-sm);
+  font-weight: 800;
+  transform: rotate(-2deg);
+}
+.v-nem-stamp b {
+  font-family: var(--v-font-display);
+  font-size: var(--v-text-xl);
+  font-weight: var(--v-display-weight);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.v-nem-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--v-space-2);
+  min-width: 0;
+}
+.v-nem-cap {
+  margin: 4px 0 0;
+  color: var(--v-text-3);
+  font-size: var(--v-text-xs);
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.v-nem-list,
+.v-boss-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.v-nem-row,
+.v-boss-row {
+  display: grid;
+  align-items: center;
+  width: 100%;
+  min-height: 46px;
+  padding: 3px 8px 3px 3px;
+  border: 0;
+  border-radius: var(--v-radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--v-dur-1) ease;
+}
+.v-nem-row {
+  grid-template-areas:
+    "orb name kind num"
+    "orb bar bar num";
+  grid-template-columns: 44px minmax(0, 1fr) auto auto;
+  gap: 3px 10px;
+}
+.v-nem-kind {
+  grid-area: kind;
+  color: var(--v-text-2);
+  font-size: var(--v-text-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.v-nem-row:hover,
+.v-nem-row.is-peeking,
+.v-boss-row:hover,
+.v-boss-row.is-peeking {
+  background: var(--v-surface-2);
+}
+.v-nem-row:focus-visible,
+.v-boss-row:focus-visible {
+  outline: 3px solid var(--v-title);
+  outline-offset: 1px;
+}
+.v-nem-row .v-foe-orb,
+.v-boss-row .v-foe-orb {
+  grid-area: orb;
+}
+.v-nem-name,
+.v-boss-name {
+  grid-area: name;
+  color: var(--v-text);
+  font-size: var(--v-text-sm);
+  font-weight: 800;
+  line-height: 1.2;
+  /* A long name takes a second line rather than losing its end. */
+  overflow-wrap: anywhere;
+}
+.v-nem-row.is-top .v-nem-name {
+  color: var(--v-title);
+}
+.v-nem-row .v-meter {
+  grid-area: bar;
+}
+.v-nem .v-meter-fill {
+  --meter: var(--v-loss);
+}
+.v-nem-num,
+.v-boss-rate {
+  min-width: 2.2ch;
+  color: var(--v-text);
+  font-family: var(--v-font-display);
+  font-size: var(--v-text-xl);
+  font-weight: var(--v-display-weight);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: right;
+}
+.v-nem-num {
+  grid-area: num;
+}
+.v-nem-open {
+  justify-content: center;
+  min-height: 44px;
+}
+
+/* ---- Boss record --------------------------------------------------------------------- */
+.v-boss {
+  display: flex;
+  flex-direction: column;
+  gap: var(--v-space-3);
+}
+.v-boss-acts {
+  display: grid;
+  gap: var(--v-space-3) var(--v-space-5);
+}
+@container v-w (width >= 760px) {
+  .v-boss-acts {
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    align-items: start;
+  }
+}
+.v-boss-act-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 4px;
+  color: var(--v-text-2);
+  font-family: var(--v-font-text);
+  font-size: var(--v-text-xs);
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.v-boss-act-name::after {
+  content: "";
+  flex: 1 1 auto;
+  border-top: 2px dashed var(--v-line);
+}
+.v-boss-row {
+  grid-template-areas:
+    "orb name n rate"
+    "orb bar bar rate";
+  grid-template-columns: 44px minmax(0, 1fr) auto auto;
+  gap: 4px 10px;
+}
+.v-boss-n {
+  grid-area: n;
+  color: var(--v-text-2);
+  font-size: var(--v-text-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.v-boss-bar {
+  grid-area: bar;
+  height: 10px;
+}
+.v-boss-rate {
+  grid-area: rate;
+  min-width: 3.4ch;
+}
+.v-boss-rate small {
+  color: var(--v-text-2);
+  font-family: var(--v-font-text);
+  font-size: var(--v-text-xs);
+  font-weight: 800;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-enter] .v-nem-art {
+    animation: none;
+  }
+}
+.prefer-reduced-motion [data-enter] .v-nem-art {
+  animation: none;
+}

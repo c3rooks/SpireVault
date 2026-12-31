@@ -22,10 +22,25 @@
  * your own runs" banner above every stats tab while these are loaded.
  * The moment a real history.json arrives, demo mode flips off and the
  * user's real runs render in the same tabs.
+ *
+ * What each floor did (HP, gold, cards, relics, potions) is added by
+ * lib/demo-history.js, so a sample run opens as full as a real one.
  */
+
+import { ACTS } from "./demo-world.js?v=4";
+import { withHistory } from "./demo-history.js?v=4";
 
 const NOW = Date.now();
 const DAY = 86_400_000;
+const FLOORS_PER_ACT = 17;
+/** Place in the act -> the room always there. */
+const FIXED_ROOMS = Object.freeze({ 1: "combat", 2: "combat", 8: "chest", 15: "rest" });
+const FIRST_ELITE = 5;
+/** Places in the act with nobody to lose to: the Ancient, the treasure room and the last campfire. */
+const SAFE_ROOMS = Object.freeze([0, 8, 15]);
+const LATEST_SHOP = 12;
+const RELIC_DRAWS = 40;
+const WORLDS_BY_ACT = Object.freeze({ 1: ["overgrowth", "underdocks"], 2: ["hive"], 3: ["glory"] });
 
 // ─── card / relic vocab (real STS2 IDs from our scraped manifest) ─────
 // Relic IDs verified against Web/assets/sts2/manifest.json so art
@@ -33,7 +48,7 @@ const DAY = 86_400_000;
 // library uses (camelCase/no-underscore), not the STS1-style
 // snake_case the demo originally used.
 const RELICS_COMMON = [
-  "burningblood", "anchor", "artofwar", "bagofmarbles",
+  "anchor", "artofwar", "bagofmarbles",
   "bloodvial", "theboot", "centennialpuzzle", "happyflower", "lantern",
   "letteropener", "mawbank", "meatonthebone", "nunchaku", "shovel",
   "thecourier", "vajra", "akabeko", "bronzescales",
@@ -46,45 +61,39 @@ const RELICS_RARE = [
   "dreamcatcher", "lizardtail", "bookoffiverings",
 ];
 
-// Character-specific cards. Every ID below is verified against the
-// shipped STS2 asset manifest (Web/assets/sts2/manifest.json), so the
-// Cards tab renders real art on first visit rather than placeholder
-// sparkles. If the manifest changes, regenerate this block via
-// scripts/regen_demo_cards.py (or by hand) — otherwise placeholders
-// come back.
-//
-// "common/uncommon/rare" here is for shape only (the demo doesn't
-// model rarity economics); the manifest doesn't expose rarity metadata.
+// What each climber can find, by the game's own rarity (lib/card-facts.js) and
+// spelled as a save spells it. Every ID has art and a name:
+// scripts/check-game-data.mjs fails when one does not.
 const CARDS = {
   ironclad: {
-    base: ["ironclad_strike", "ironclad_strike", "ironclad_strike", "ironclad_strike", "ironclad_defend", "ironclad_defend", "ironclad_defend", "ironclad_defend", "ironclad_bash"],
-    common: ["ironclad_perfectedstrike", "ironclad_stomp", "ironclad_drumofbattle", "ironclad_pillage", "ironclad_flamebarrier", "ironclad_rampage", "ironclad_break", "ironclad_moltenfist", "ironclad_secondwind", "ironclad_infernalblade", "ironclad_colossus", "ironclad_tearasunder", "ironclad_shrugitoff", "ironclad_impervious"],
-    uncommon: ["ironclad_ironwave", "ironclad_stoke", "ironclad_evileye", "ironclad_rupture", "ironclad_unrelenting", "ironclad_anger", "ironclad_tremble", "ironclad_pyre", "ironclad_cruelty", "ironclad_tank", "ironclad_darkembrace", "ironclad_demonicshield"],
-    rare: ["ironclad_bludgeon", "ironclad_barricade", "ironclad_corruption", "ironclad_feed", "ironclad_offering", "ironclad_demonform", "ironclad_bloodletting"],
+    common: ["perfected_strike", "shrug_it_off", "iron_wave", "tremble", "molten_fist", "anger", "body_slam", "pommel_strike", "setup_strike", "armaments", "breakthrough", "sword_boomerang", "blood_wall", "taunt"],
+    uncommon: ["flame_barrier", "pillage", "rupture", "rampage", "cruelty", "stomp", "bludgeon", "unrelenting", "evil_eye", "bloodletting", "colossus", "infernal_blade", "drum_of_battle", "second_wind", "battle_trance"],
+    rare: ["offering", "pyre", "barricade", "demon_form", "feed", "impervious", "tear_asunder", "dark_embrace", "stoke", "hellraiser", "primal_force"],
+    ancient: ["break", "corruption"],
   },
   silent: {
-    base: ["silent_strike", "silent_strike", "silent_strike", "silent_strike", "silent_strike", "silent_defend", "silent_defend", "silent_defend", "silent_defend", "silent_neutralize", "silent_survivor"],
-    common: ["silent_corrosivewave", "silent_untouchable", "silent_tracking", "silent_backflip", "silent_echoingslash", "silent_legsweep", "silent_anticipate", "silent_accelerant", "silent_haze", "silent_suppress", "silent_handtrick", "silent_bladeofink", "silent_knifetrap", "silent_noxiousfumes"],
-    uncommon: ["silent_accuracy", "silent_bouncingflask", "silent_murder", "silent_deadlypoison", "silent_flechettes", "silent_leadingstrike", "silent_daggerspray", "silent_footwork", "silent_dash", "silent_abrasive", "silent_cloakanddagger", "silent_shadowmeld"],
-    rare: ["silent_bullettime", "silent_envenom", "silent_wraithform", "silent_nightmare", "silent_burst"],
+    common: ["untouchable", "deadly_poison", "cloak_and_dagger", "anticipate", "backflip", "leading_strike", "dagger_spray", "prepared", "snakebite", "flick_flack", "dagger_throw", "ricochet", "poisoned_stab", "deflect"],
+    uncommon: ["footwork", "accelerant", "accuracy", "bouncing_flask", "noxious_fumes", "haze", "leg_sweep", "dash", "echoing_slash", "hand_trick", "flechettes", "backstab", "bubble_bubble", "finisher", "tactician", "reflex"],
+    rare: ["bullet_time", "abrasive", "tracking", "burst", "murder", "knife_trap", "envenom", "blade_of_ink", "corrosive_wave", "shadowmeld", "nightmare", "adrenaline"],
+    ancient: ["suppress", "wraith_form"],
   },
   defect: {
-    base: ["defect_strike", "defect_strike", "defect_strike", "defect_strike", "defect_defend", "defect_defend", "defect_defend", "defect_defend", "defect_zap", "defect_dualcast"],
-    common: ["defect_overclock", "defect_modded", "defect_hologram", "defect_sweepingbeam", "defect_boostaway", "defect_quadcast", "defect_bootsequence", "defect_glasswork", "defect_coolant", "defect_null", "defect_chaos", "defect_chill", "defect_multicast", "defect_shadowshield"],
-    uncommon: ["defect_barrage", "defect_whitenoise", "defect_spinner", "defect_leap", "defect_rocketpunch", "defect_focusedstrike", "defect_scavenge", "defect_fightthrough", "defect_rainbow", "defect_geneticalgorithm", "defect_gofortheeyes", "defect_whitenoise"],
-    rare: ["defect_biasedcognition", "defect_echoform", "defect_buffer", "defect_creativeai", "defect_reboot", "defect_meteorstrike"],
+    common: ["leap", "boost_away", "go_for_the_eyes", "focused_strike", "hologram", "sweeping_beam", "barrage", "claw", "charge_battery", "cold_snap", "momentum_strike", "gunk_up", "coolheaded", "turbo"],
+    uncommon: ["boot_sequence", "white_noise", "fight_through", "glasswork", "chaos", "null", "shadow_shield", "chill", "overclock", "rocket_punch", "scavenge", "sunder", "bulk_up", "loop", "glacier", "hailstorm"],
+    rare: ["echo_form", "modded", "rainbow", "buffer", "spinner", "multi_cast", "creative_ai", "meteor_strike", "coolant", "genetic_algorithm", "reboot", "voltaic"],
+    ancient: ["quadcast", "biased_cognition"],
   },
   regent: {
-    base: ["regent_strike", "regent_strike", "regent_strike", "regent_strike", "regent_defend", "regent_defend", "regent_defend", "regent_defend"],
-    common: ["regent_crushunder", "regent_kinglykick", "regent_terraforming", "regent_neutronaegis", "regent_palebluedot", "regent_royalgamble", "regent_guidingstar", "regent_parry", "regent_astralpulse", "regent_photoncut", "regent_bulwark", "regent_swordsage", "regent_makeitso", "regent_collisioncourse"],
-    uncommon: ["regent_heirloomhammer", "regent_iaminvincible", "regent_crescentspear", "regent_summonforth", "regent_guards", "regent_arsenal", "regent_sevenstars", "regent_bundleofjoy", "regent_tyranny", "regent_quasar", "regent_monologue", "regent_knowthyplace"],
-    rare: ["regent_gammablast", "regent_solarstrike", "regent_lunarblast", "regent_monarchsgaze", "regent_cosmicindifference", "regent_heavenlydrill", "regent_meteorshower"],
+    common: ["collision_course", "know_thy_place", "solar_strike", "crescent_spear", "astral_pulse", "guiding_star", "crush_under", "cosmic_indifference", "photon_cut", "cloak_of_stars", "gather_light", "wrought_in_war", "refine_blade", "glitterstream"],
+    uncommon: ["bulwark", "parry", "gamma_blast", "summon_forth", "kingly_kick", "quasar", "royal_gamble", "lunar_blast", "terraforming", "monologue", "pale_blue_dot", "reflect", "resonance", "black_hole", "furnace", "kingly_punch"],
+    rare: ["i_am_invincible", "make_it_so", "sword_sage", "seven_stars", "arsenal", "bundle_of_joy", "neutron_aegis", "tyranny", "heavenly_drill", "monarchs_gaze", "guards", "heirloom_hammer"],
+    ancient: ["meteor_shower", "the_sealed_throne"],
   },
   necrobinder: {
-    base: ["necrobinder_strike", "necrobinder_strike", "necrobinder_strike", "necrobinder_strike", "necrobinder_defend", "necrobinder_defend", "necrobinder_defend", "necrobinder_defend"],
-    common: ["necrobinder_endofdays", "necrobinder_deathmarch", "necrobinder_righthandhand", "necrobinder_thescythe", "necrobinder_eidolon", "necrobinder_blightstrike", "necrobinder_poke", "necrobinder_countdown", "necrobinder_dansemacabre", "necrobinder_pagestorm", "necrobinder_bansheescry", "necrobinder_veilpiercer", "necrobinder_neurosurge", "necrobinder_calcify"],
-    uncommon: ["necrobinder_sculptingstrike", "necrobinder_dirge", "necrobinder_rattle", "necrobinder_lethality", "necrobinder_transfigure", "necrobinder_parse", "necrobinder_capturespirit", "necrobinder_fear", "necrobinder_spur", "necrobinder_defy", "necrobinder_spiritofash", "necrobinder_sleightofflesh"],
-    rare: ["necrobinder_oblivion", "necrobinder_soulstorm", "necrobinder_forbiddengrimoire", "necrobinder_legionofbone", "necrobinder_eradicate", "necrobinder_defile"],
+    common: ["poke", "blight_strike", "defy", "fear", "sculpting_strike", "defile", "flatten", "wisp", "drain_power", "grave_warden", "negative_pulse", "scourge", "afterlife", "pull_aggro"],
+    uncommon: ["lethality", "calcify", "countdown", "dirge", "rattle", "right_hand_hand", "capture_spirit", "sleight_of_flesh", "spur", "veilpiercer", "death_march", "pagestorm", "danse_macabre", "parse", "deathbringer"],
+    rare: ["oblivion", "end_of_days", "eradicate", "soul_storm", "neurosurge", "transfigure", "eidolon", "the_scythe", "spirit_of_ash", "banshees_cry", "demesne", "sentry_mode"],
+    ancient: ["forbidden_grimoire", "protector"],
   },
 };
 
@@ -107,55 +116,45 @@ function uniquePicks(arr, n) {
 }
 
 // ─── builders ─────────────────────────────────────────────────────────
-function buildDeck(charKey, won) {
+/** The cards a run finds. An Ancient gives one from the second act on. */
+function buildFinds(charKey, won, floor) {
   const c = CARDS[charKey];
-  const totalAdds = won ? rInt(18, 26) : rInt(8, 16);
-  const deck = [...c.base];
-  const rareCount = won ? rInt(1, 3) : 0;
-  const uncCount = won ? rInt(4, 8) : rInt(2, 5);
-  const cmnCount = totalAdds - rareCount - uncCount;
-  for (let i = 0; i < cmnCount; i++) deck.push(pickFrom(c.common));
-  for (let i = 0; i < uncCount; i++) deck.push(pickFrom(c.uncommon));
-  for (let i = 0; i < rareCount; i++) deck.push(pickFrom(c.rare));
-  return deck;
+  const total = won ? rInt(18, 26) : rInt(8, 16);
+  const rares = won ? rInt(2, 4) : rInt(0, 2);
+  const uncommons = won ? rInt(7, 11) : rInt(3, 6);
+  const some = (list, n) => Array.from({ length: n }, () => pickFrom(list));
+  return {
+    common: some(c.common, Math.max(0, total - rares - uncommons)),
+    uncommon: some(c.uncommon, uncommons),
+    rare: uniquePicks(c.rare, rares),
+    ancient: floor > FLOORS_PER_ACT ? [pickFrom(c.ancient)] : [],
+  };
 }
 
-function buildRelics(won, ascension) {
-  const baseCount = won ? rInt(10, 13) : rInt(3, 7);
-  const out = uniquePicks(RELICS_COMMON, Math.max(2, baseCount - 2));
-  // Sword of Jade is the obvious A20-sample relic the user noticed earlier.
-  // Sprinkle it in only on a handful of high-ascension wins so the
-  // Wilson-LB confidence math has something to talk about.
-  if (won && ascension >= 12 && r01() < 0.4) out.push("swordofjade");
-  if (won && r01() < 0.3) out.push(pickFrom(RELICS_RARE));
-  return out;
+/** More relics than any path has places for; the first ones are found. */
+const buildRelics = () => uniquePicks([...RELICS_COMMON, ...RELICS_COMMON, ...RELICS_RARE], RELIC_DRAWS).filter((id, at, all) => all.indexOf(id) === at);
+
+const placeInAct = (floor) => (floor - 1) % FLOORS_PER_ACT;
+
+/** The floor a loss ends on: the next one when nothing on this one can kill. */
+const lostOn = (floor) => (SAFE_ROOMS.includes(placeInAct(floor)) ? floor + 1 : floor);
+
+/** What can end a run on this floor: the act's boss on its last floor, a normal fight where elites do not stand yet, an elite otherwise. */
+function killersOn(floor) {
+  const place = placeInAct(floor);
+  const [type, kind] = place === FLOORS_PER_ACT - 1 ? ["boss", "bosses"] : place < FIRST_ELITE ? ["combat", "easy"] : ["elite", "elites"];
+  const act = Math.min(3, Math.ceil(floor / FLOORS_PER_ACT));
+  return { type, fights: WORLDS_BY_ACT[act].flatMap((world) => Object.keys(ACTS[world][kind])) };
 }
 
-function buildCardPicks(charKey, won) {
-  const c = CARDS[charKey];
-  const total = won ? rInt(18, 25) : rInt(9, 14);
-  const picks = [];
-  for (let i = 0; i < total; i++) {
-    const isRareSlot = r01() < 0.18;
-    const isUncSlot = !isRareSlot && r01() < 0.45;
-    const pool = isRareSlot ? c.rare : isUncSlot ? c.uncommon : c.common;
-    const three = uniquePicks(pool, Math.min(3, pool.length));
-    if (three.length === 0) continue;
-    picks.push({
-      floor: 1 + i * 2,
-      picked: three[0],
-      not_picked: three.slice(1),
-    });
-  }
-  return picks;
+/** The path of a loss ends in the fight that was lost. */
+function endedBy(pathByAct, type, fight) {
+  return pathByAct.map((act, i) => (i < pathByAct.length - 1 ? act : {
+    ...act,
+    nodes: act.nodes.map((node, at) => (at < act.nodes.length - 1 ? node : { floor: node.floor, type, room: type === "boss" ? fight : DEMO_ROOM_KEYS[type] })),
+  }));
 }
 
-/** By act: what ends a sample run there. Slay the Spire 2's own bosses. */
-const KILLED_BY = Object.freeze({
-  1: ["vantom", "ceremonial_beast", "the_kin", "waterfall_giant", "soul_fysh", "lagavulin_matriarch"],
-  2: ["the_insatiable", "knowledge_demon", "kaiser_crab"],
-  3: ["queen", "test_subject", "aeonglass"],
-});
 /** Mid-afternoon of the day played, but never later than an hour ago. */
 const LATEST_END = 3600_000;
 
@@ -197,9 +196,9 @@ function demoRoomKey(type, runFloor, roomFloor, actNum) {
   return DEMO_ROOM_KEYS[type];
 }
 
-function buildPathByAct(floor, victory) {
+function buildPathByAct(floor) {
   const STS2_MAX_FLOOR = 51;       // act 3 boss
-  const nodesPerAct    = 17;
+  const nodesPerAct    = FLOORS_PER_ACT;
   const cappedFloor    = Math.min(floor, STS2_MAX_FLOOR);
   const acts = [];
   let currentFloor = 0;
@@ -212,8 +211,9 @@ function buildPathByAct(floor, victory) {
     for (let i = 0; i < thisActNodes; i += 1) {
       currentFloor += 1;
       // Last node of a complete act is the boss (floor 17, 34, 51).
-      // Mid-act distribution: ~50% combat, 18% elite, 12% event,
-      // 10% rest, 6% shop, 4% chest. Roughly matches in-game pacing.
+      // A treasure room halfway, a campfire before the boss, fights to open
+      // with and no early elites, as in the game. The rest is dealt at the rate real runs
+      // show: mostly fights, then "?" rooms, campfires, elites and shops.
       let type;
       if (i === thisActNodes - 1 && isCompleteAct) {
         type = "boss";
@@ -226,12 +226,14 @@ function buildPathByAct(floor, victory) {
         continue;
       } else {
         const r = r01();
-        if (r < 0.50)      type = "combat";
-        else if (r < 0.68) type = "elite";
-        else if (r < 0.80) type = "event";
-        else if (r < 0.90) type = "rest";
-        else if (r < 0.96) type = "shop";
-        else               type = "chest";
+        const isShopDue = i === LATEST_SHOP && !actNodes.some((node) => node.type === "shop");
+        const fixed = isShopDue ? "shop" : FIXED_ROOMS[i];
+        if (fixed)         type = fixed;
+        else if (r < 0.45) type = "combat";
+        else if (r < 0.58) type = i < FIRST_ELITE ? "combat" : "elite";
+        else if (r < 0.76) type = "event";
+        else if (r < 0.88) type = "rest";
+        else               type = "shop";
       }
       actNodes.push({ floor: currentFloor, type, room: demoRoomKey(type, cappedFloor, currentFloor, actNum) });
     }
@@ -241,12 +243,18 @@ function buildPathByAct(floor, victory) {
   return acts;
 }
 
-function makeRun({ character, ascension, victory, floor, daysAgo, durationSec }) {
+function makeRun({ character, ascension, victory, floor: planned, daysAgo, durationSec }) {
+  const floor = victory ? planned : lostOn(planned);
   const charKey = character;  // already lowercase canonical
   const endedMs = Math.min(NOW - daysAgo * DAY + 18 * 3600_000, NOW - LATEST_END);
   const startedAt = new Date(endedMs - durationSec * 1000);
   const endedAt   = new Date(endedMs);
-  return {
+  const cards = buildFinds(charKey, victory, floor);
+  const relics = buildRelics();
+  const { type, fights } = killersOn(floor);
+  const lastFight = victory ? null : pickFrom(fights);
+  const path = buildPathByAct(floor);
+  const run = {
     id: `demo-${charKey}-${daysAgo}-${ascension}-${rInt(1000, 9999)}`,
     character: charKey,
     ascension,
@@ -256,15 +264,14 @@ function makeRun({ character, ascension, victory, floor, daysAgo, durationSec })
     playTimeSeconds: durationSec,
     startedAt,
     endedAt,
-    relics: buildRelics(victory, ascension),
-    deckAtEnd: buildDeck(charKey, victory),
-    cardPicks: buildCardPicks(charKey, victory),
-    pathByAct: buildPathByAct(floor, victory),
-    killedBy: victory ? null : pickFrom(KILLED_BY[Math.min(3, Math.ceil(floor / 17))]),
+    pathByAct: victory ? path : endedBy(path, type, lastFight),
+    // As the save's killer is read: lib/sts2-run-parser.js.
+    killedBy: lastFight && lastFight.replace(/_(boss|elite|normal|weak)$/, ""),
   };
+  return withHistory(run, { cards, relics, lastFight, seed: daysAgo * 1009 + ascension * 101 + charKey.length * 7 + floor });
 }
 
-// ─── the actual demo runs (~95 runs across 5 characters, A0–A9) ──────
+// ─── the actual demo runs (73 runs across 5 characters, A0–A9) ──────
 //
 // STS2 Early Access caps ascension at A9 ("combined challenges stack")
 // — the previous A10–A18 entries were aspirational sample data from
@@ -356,7 +363,7 @@ export function getDemoRuns() {
     endedAt: r.endedAt ? new Date(r.endedAt) : null,
     relics: [...r.relics],
     deckAtEnd: [...r.deckAtEnd],
-    cardPicks: r.cardPicks.map((p) => ({ ...p, not_picked: [...p.not_picked] })),
+    cardPicks: r.cardPicks.map((p) => ({ ...p })),
     pathByAct: Array.isArray(r.pathByAct)
       ? r.pathByAct.map((a) => ({ act: a.act, nodes: a.nodes.map((n) => ({ ...n })) }))
       : undefined,

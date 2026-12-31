@@ -1,14 +1,21 @@
-// "Add a widget": the gallery sheet opened from Arrange mode (edit.js). A
-// side sheet on wide screens, a bottom sheet on phones. Every tile shows a
-// live preview drawn from the player's own climbs, one line on what it tells
-// them, and either Add or "On your Overview" for a widget that cannot repeat.
+// The gallery sheet opened from Arrange mode (edit.js). A side sheet on wide
+// screens, a bottom sheet on phones. Two tabs:
+//   Widgets    every tile shows a live preview drawn from the player's own
+//              climbs, one line on what it tells them, and either Add or
+//              "On your Overview" for a widget that cannot repeat
+//   Templates  ready-made boards (templates.js), each with a small picture
+//              of its layout; using one replaces the board (Undo in edit.js)
 
 import { esc } from "../html.js?v=1";
-import { WIDGETS, cellHtml } from "./registry.js?v=30";
+import { IS_FIRST_GAME } from "../../game.js?v=27";
+import { sameArrangement } from "./layout.js?v=5";
+import { CATALOG, WIDGETS, cellHtml } from "./registry.js?v=34";
+import { miniature, templateLayout, usableTemplates } from "./templates.js?v=5";
 
 const CATEGORY_NAMES = Object.freeze({
   progress: "Progress",
   characters: "Characters",
+  enemies: "Enemies",
   "cards-relics": "Cards & relics",
   paths: "Paths",
   coop: "Co-op",
@@ -50,6 +57,68 @@ function tileHtml(widget, layout, ctx) {
     </li>`;
 }
 
+/** A name longer than this does not fit a small block: the widget's own title stands in. */
+const MINI_NAME_MAX = 14;
+
+/**
+ * What a block in the small picture says: the choice that names the widget
+ * ("Win rate" for a stat tile) when it is short, else the widget's title.
+ * @param {import("./layout.js").LayoutItem} item
+ */
+function miniName(item) {
+  const widget = WIDGETS[item.id];
+  const options = widget.nameSetting && widget.settingLabels && widget.settingLabels[widget.nameSetting] && widget.settingLabels[widget.nameSetting].options;
+  const chosen = options && options[item.settings[widget.nameSetting]];
+  return chosen && chosen.length <= MINI_NAME_MAX ? chosen : widget.title;
+}
+
+/** A template's board in small: one block per widget, as wide as its share of the row. @param {import("./layout.js").Layout} board */
+function miniatureHtml(board) {
+  // The rows hold the board's widgets in order: walk both together.
+  let at = 0;
+  return miniature(board, CATALOG)
+    .map((row) => `<div class="v-tpl-row">${row
+      .map((cell) => {
+        const item = board.items[at];
+        at += 1;
+        return `<span class="v-tpl-cell${cell.id === "heading" ? " is-rule" : ""}" style="--span:${cell.span}"><i>${esc(miniName(item))}</i></span>`;
+      })
+      .join("")}</div>`)
+    .join("");
+}
+
+/**
+ * @param {import("./templates.js").Template} template
+ * @param {import("./layout.js").Layout} layout  the board as it is now
+ */
+function templateHtml(template, layout) {
+  const board = templateLayout(template, CATALOG, 0);
+  const action = sameArrangement(board, layout)
+    ? '<span class="v-gal-placed">Your board now <span aria-hidden="true">✓</span></span>'
+    : `<button class="v-btn v-btn--primary v-gal-add" type="button" data-gal-template="${esc(template.id)}" aria-label="Use the ${esc(template.name)} board">Use this board</button>`;
+  return `
+    <li class="v-gal-tile v-tpl">
+      <div class="v-tpl-mini" aria-hidden="true">${miniatureHtml(board)}</div>
+      <div class="v-gal-text">
+        <h3>${esc(template.name)}</h3>
+        <p>${esc(template.blurb)}</p>
+      </div>
+      <div class="v-gal-act"><span class="v-tpl-count">${board.items.length} widgets</span>${action}</div>
+    </li>`;
+}
+
+const TABS = Object.freeze({ widgets: "Widgets", templates: "Templates" });
+
+/** @param {string} current */
+function tabsHtml(current) {
+  return `
+      <div class="v-gal-tabs" role="tablist" aria-label="What to add">
+        ${Object.entries(TABS)
+          .map(([key, label]) => `<button class="v-gal-tab" type="button" role="tab" id="v-gal-tab-${key}" aria-controls="v-gal-panel-${key}" aria-selected="${key === current}" tabindex="${key === current ? 0 : -1}" data-gal-tab="${key}">${label}</button>`)
+          .join("")}
+      </div>`;
+}
+
 /** @param {import("./registry.js").Widget} widget */
 function defaults(widget) {
   return Object.fromEntries(Object.entries(widget.settings || {}).map(([name, spec]) => [name, spec.default]));
@@ -74,6 +143,8 @@ function fitPreviews(sheet) {
  *   layout: import("./layout.js").Layout,
  *   ctx: import("./registry.js").OverviewContext,
  *   onAdd: (id: string) => boolean,
+ *   onTemplate?: (template: import("./templates.js").Template) => boolean,
+ *   tab?: "widgets"|"templates",
  * }} options
  */
 export function openGallery(options) {
@@ -87,23 +158,32 @@ export function openGallery(options) {
     .sort((a, b) => rank(a.w) - rank(b.w) || a.index - b.index)
     .map(({ w }) => w);
   const categories = Object.keys(CATEGORY_NAMES).filter((key) => widgets.some((w) => w.category === key));
+  const templates = options.onTemplate ? usableTemplates(CATALOG, IS_FIRST_GAME) : [];
+  const startTab = options.tab === "templates" && templates.length > 0 ? "templates" : "widgets";
   const dialog = document.createElement("dialog");
   dialog.className = "v-gal";
   dialog.setAttribute("aria-labelledby", "v-gal-title");
   dialog.innerHTML = `
     <div class="v-gal-sheet">
       <header class="v-gal-head">
-        <h2 id="v-gal-title">Add a widget</h2>
+        <h2 id="v-gal-title">Add to your Overview</h2>
         <button class="v-icon-btn v-gal-close" type="button" data-gal-close aria-label="Close">${ICON_CLOSE}</button>
       </header>
-      <label class="v-gal-search">${ICON_SEARCH}<span class="v-sr">Search widgets</span><input type="search" placeholder="Search widgets" autocomplete="off" data-gal-search></label>
-      <div class="v-gal-cats" role="group" aria-label="Category">
-        <button class="v-runs-chip" type="button" aria-pressed="true" data-gal-cat="">All</button>
-        ${categories.map((key) => `<button class="v-runs-chip" type="button" aria-pressed="false" data-gal-cat="${esc(key)}">${esc(CATEGORY_NAMES[key])}</button>`).join("")}
+      ${templates.length > 0 ? tabsHtml(startTab) : ""}
+      <div class="v-gal-panel" id="v-gal-panel-widgets"${templates.length > 0 ? ' role="tabpanel" aria-labelledby="v-gal-tab-widgets"' : ""}${startTab === "widgets" ? "" : " hidden"}>
+        <label class="v-gal-search">${ICON_SEARCH}<span class="v-sr">Search widgets</span><input type="search" placeholder="Search widgets" autocomplete="off" data-gal-search></label>
+        <div class="v-gal-cats" role="group" aria-label="Category">
+          <button class="v-runs-chip" type="button" aria-pressed="true" data-gal-cat="">All</button>
+          ${categories.map((key) => `<button class="v-runs-chip" type="button" aria-pressed="false" data-gal-cat="${esc(key)}">${esc(CATEGORY_NAMES[key])}</button>`).join("")}
+        </div>
+        <p class="v-gal-note">Previews use your own climbs.</p>
+        <ul class="v-gal-list">${widgets.map((w) => tileHtml(w, options.layout, options.ctx)).join("")}</ul>
+        <p class="v-gal-none" hidden>No widget matches that.</p>
       </div>
-      <p class="v-gal-note">Previews use your own climbs.</p>
-      <ul class="v-gal-list">${widgets.map((w) => tileHtml(w, options.layout, options.ctx)).join("")}</ul>
-      <p class="v-gal-none" hidden>No widget matches that.</p>
+      <div class="v-gal-panel" id="v-gal-panel-templates" role="tabpanel" aria-labelledby="v-gal-tab-templates"${startTab === "templates" ? "" : " hidden"}>
+        <p class="v-gal-note">A template replaces the board you have now. Undo puts yours back, and you can change anything after.</p>
+        <ul class="v-gal-list">${templates.map((template) => templateHtml(template, options.layout)).join("")}</ul>
+      </div>
     </div>`;
   document.body.appendChild(dialog);
 
@@ -111,7 +191,8 @@ export function openGallery(options) {
   const filter = () => {
     const query = /** @type {HTMLInputElement} */ (dialog.querySelector("[data-gal-search]")).value.trim().toLowerCase();
     let shown = 0;
-    dialog.querySelectorAll(".v-gal-tile").forEach((tile) => {
+    // Widgets only: the templates on the other tab have no category to match.
+    dialog.querySelectorAll("#v-gal-panel-widgets .v-gal-tile").forEach((tile) => {
       const el = /** @type {HTMLElement} */ (tile);
       const match = (!category || el.dataset.category === category) && (!query || (el.dataset.search || "").includes(query));
       el.hidden = !match;
@@ -122,6 +203,18 @@ export function openGallery(options) {
   };
   const close = () => {
     if (dialog.open) dialog.close();
+  };
+  /** @param {string} name "widgets" or "templates" */
+  const showTab = (name) => {
+    dialog.querySelectorAll("[data-gal-tab]").forEach((button) => {
+      const isOn = button.getAttribute("data-gal-tab") === name;
+      button.setAttribute("aria-selected", String(isOn));
+      button.setAttribute("tabindex", isOn ? "0" : "-1");
+    });
+    dialog.querySelectorAll(".v-gal-panel").forEach((panel) => {
+      /** @type {HTMLElement} */ (panel).hidden = panel.id !== `v-gal-panel-${name}`;
+    });
+    fitPreviews(dialog);
   };
   const onResize = () => fitPreviews(dialog);
 
@@ -139,8 +232,34 @@ export function openGallery(options) {
       filter();
       return;
     }
+    const tab = target.closest("[data-gal-tab]");
+    if (tab) {
+      showTab(tab.getAttribute("data-gal-tab") || "widgets");
+      return;
+    }
+    const use = target.closest("[data-gal-template]");
+    if (use) {
+      const template = templates.find((t) => t.id === use.getAttribute("data-gal-template"));
+      // The sheet closes first: while it is open the board behind it can take
+      // neither the keyboard nor an announcement.
+      if (template && options.onTemplate) {
+        close();
+        options.onTemplate(template);
+      }
+      return;
+    }
     const add = target.closest("[data-gal-add]");
     if (add && options.onAdd(add.getAttribute("data-gal-add") || "")) close();
+  });
+  // Left and right move between the two tabs, as a tab list should.
+  dialog.addEventListener("keydown", (event) => {
+    const tab = event.target instanceof Element ? event.target.closest("[data-gal-tab]") : null;
+    if (!tab || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
+    event.preventDefault();
+    const next = tab.getAttribute("data-gal-tab") === "widgets" ? "templates" : "widgets";
+    showTab(next);
+    const button = dialog.querySelector(`[data-gal-tab="${next}"]`);
+    if (button instanceof HTMLElement) button.focus();
   });
   dialog.addEventListener("input", filter);
   dialog.addEventListener("close", () => {

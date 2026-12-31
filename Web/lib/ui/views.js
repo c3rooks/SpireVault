@@ -440,8 +440,11 @@ export function overviewHtml(cells, options = {}) {
       ? `
       <div class="v-ov-empty">
         <p class="v-ov-empty-title">Your board is empty</p>
-        <p>Add widgets from the gallery, or Reset for the default Overview.</p>
-        <button class="v-btn v-btn--paper" type="button" data-arr="add">Add widget</button>
+        <p>Add widgets from the gallery, start from a ready-made board, or Reset for the default Overview.</p>
+        <div class="v-ov-empty-acts">
+          <button class="v-btn v-btn--paper" type="button" data-arr="add">Add widget</button>
+          <button class="v-btn" type="button" data-arr="templates">Start from a template</button>
+        </div>
       </div>`
       : `
       <div class="v-ov-empty">

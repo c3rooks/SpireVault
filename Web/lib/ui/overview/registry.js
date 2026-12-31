@@ -10,15 +10,18 @@
 // (stats wording, names, art paths) so both looks keep computing every number
 // the same way.
 
-import { IS_FIRST_GAME } from "../../game.js?v=27";
+import { IS_FIRST_GAME, THIS_GAME } from "../../game.js?v=27";
 import { esc } from "../html.js?v=1";
-import { handHtml, winRateHtml, charactersHtml, relicsHtml, sectionTitleHtml, overviewHtml } from "../views.js?v=20";
-import { trendChartHtml, floorChartHtml } from "../charts.js?v=2";
-import { createLayout, columnPlan } from "./layout.js?v=1";
-import { MORE_WIDGETS, VISIT_WIDGET } from "./widgets-more.js?v=29";
-import { SHOWCASE_WIDGETS } from "./widgets-showcase.js?v=21";
-import { LAST_RUN_WIDGET } from "./last-run.js?v=27";
-import { THEN_NOW_WIDGET } from "./then-now.js?v=27";
+import { handHtml, winRateHtml, charactersHtml, relicsHtml, sectionTitleHtml, overviewHtml } from "../views.js?v=24";
+import { trendChartHtml, floorChartHtml } from "../charts.js?v=6";
+import { createLayout, columnPlan } from "./layout.js?v=5";
+import { MORE_WIDGETS, VISIT_WIDGET } from "./widgets-more.js?v=33";
+import { SHOWCASE_WIDGETS } from "./widgets-showcase.js?v=25";
+import { LAST_RUN_WIDGET } from "./last-run.js?v=31";
+import { THEN_NOW_WIDGET } from "./then-now.js?v=31";
+import { FOE_WIDGETS } from "./widgets-foes.js?v=5";
+import { RECORD_WIDGETS } from "./widgets-records.js?v=5";
+import { habitWidgets } from "./widgets-habits.js?v=5";
 
 const RECENT_PATH_RUNS = 20;
 const RECENT_FORM_RUNS = 10;
@@ -51,6 +54,8 @@ const LAST_BEAT = 16;
  * @property {() => ReadonlyArray<any>} otherGameRuns  the other game's runs in this browser
  * @property {() => string} bannerClimber  the climber on the first game's banner
  * @property {(runs: ReadonlyArray<object>) => string} winStreaks  the streak table, "" when no run counts
+ * @property {(fight: string) => { label: string, foes: ReadonlyArray<{ id: string, label: string, src: string|null, width: number, height: number }> }} fight
+ *           a fight as the saves spell it ("the_kin"): its name and the enemies in it, with their pictures
  *
  * @typedef {Object} OverviewContext
  * @property {number} now                     epoch ms, for "this week" numbers
@@ -82,6 +87,9 @@ const LAST_BEAT = 16;
  *                                 how the gear names each setting and choice
  * @property {string} [nameSetting]  the setting whose choice names the widget in Arrange
  *                                 ("Hours played" rather than "Stat tile")
+ * @property {boolean} [setup]       it is nothing until it is set up: its settings open when it is added
+ * @property {(name: string, settings: Readonly<Record<string, string>>) => boolean} [usesSetting]
+ *                                 false for a setting the widget ignores right now (Arrange then leaves it out of the chip)
  * @property {string} [emptyText]    what Arrange says while it has nothing to show
  * @property {number} [previewWidth] width the gallery draws it at before scaling (default by size)
  * @property {Readonly<Record<string, import("./layout.js").SettingSpec>>} [settings]
@@ -256,6 +264,9 @@ const ALL_WIDGETS = [
     model: (_ctx, settings) => ({ text: settings.text || "Section", sub: settings.sub }),
     html: (model) => sectionTitleHtml(model.text, model.sub),
   },
+  ...FOE_WIDGETS,
+  ...RECORD_WIDGETS,
+  ...habitWidgets(THIS_GAME.roster),
   ...SHOWCASE_WIDGETS,
   ...MORE_WIDGETS,
 ];

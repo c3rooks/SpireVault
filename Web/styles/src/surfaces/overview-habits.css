@@ -1,0 +1,339 @@
+/* ==========================================================================
+   Deck-building widgets (lib/ui/overview/widgets-habits.js). Signature cards
+   stand on the "Picks that win" card pieces (overview-showcase.css) and add a
+   pick-rate number and meter under each card.
+   ========================================================================== */
+.v-sigs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--v-space-3);
+}
+/* Three across when narrow, all six in one row when the widget is wide. */
+.v-sig-row {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  row-gap: var(--v-space-4);
+}
+@container v-w (width >= 700px) {
+  .v-sig-row {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+.v-sig-rate {
+  color: var(--v-text);
+  font-family: var(--v-font-display);
+  font-size: var(--v-text-xl);
+  font-weight: var(--v-display-weight);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.v-sig-rate small {
+  color: var(--v-text-2);
+  font-family: var(--v-font-text);
+  font-size: var(--v-text-xs);
+  font-weight: 800;
+}
+.v-sig-bar {
+  width: min(100%, 132px);
+  height: 8px;
+}
+.v-sig-bar .v-meter-fill {
+  --meter: var(--v-gold);
+}
+
+/* ---- Winning decks: how many wins ended at each deck size ----------------------------- */
+.v-decks,
+.v-skips,
+.v-fires {
+  display: flex;
+  flex-direction: column;
+  gap: var(--v-space-3);
+}
+.v-hist {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 148px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.v-hist-col {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 100%;
+}
+.v-hist-bar {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: flex-end;
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px 6px 0 0;
+  background: transparent;
+  cursor: pointer;
+}
+.v-hist-bar i {
+  display: block;
+  width: 100%;
+  height: calc(var(--h, 0) * 100%);
+  min-height: 3px;
+  border: var(--v-outline);
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  background: var(--v-win);
+  transform-origin: 50% 100%;
+}
+.v-hist-bar.is-typical i {
+  background: var(--v-gold);
+}
+.v-hist-bar:hover i,
+.v-hist-bar.is-peeking i {
+  filter: brightness(1.18);
+}
+.v-hist-bar:focus-visible {
+  outline: 3px solid var(--v-title);
+  outline-offset: 2px;
+}
+[data-enter] .v-hist-bar i {
+  animation: v-hist-grow 620ms var(--v-ease-out) both;
+  animation-delay: calc(var(--i, 0) * 35ms + 220ms - var(--enter-elapsed, 0ms));
+}
+@keyframes v-hist-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+.v-hist-tick {
+  color: var(--v-text-3);
+  font-size: var(--v-text-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.v-hist-axis {
+  margin: -4px 0 0;
+  padding-top: 6px;
+  border-top: 2px solid var(--v-line);
+  color: var(--v-text-3);
+  font-size: var(--v-text-xs);
+  font-weight: 600;
+}
+
+/* ---- Card skips --------------------------------------------------------------------------- */
+.v-skip-total {
+  display: grid;
+  gap: 6px;
+}
+.v-skip-total .v-meter {
+  height: 14px;
+}
+.v-skip-total .v-meter-fill {
+  --meter: var(--v-violet);
+}
+.v-skip-count {
+  color: var(--v-text-2);
+  font-size: var(--v-text-sm);
+  font-weight: 600;
+}
+.v-skip-count b {
+  color: var(--v-text);
+  font-weight: 800;
+}
+.v-skip-bands {
+  display: grid;
+  gap: var(--v-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.v-skip-band {
+  display: grid;
+  grid-template-areas:
+    "name range rate"
+    "bar bar rate"
+    "n n rate";
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 3px 10px;
+  align-items: center;
+}
+.v-skip-name {
+  grid-area: name;
+  color: var(--v-text);
+  font-size: var(--v-text-sm);
+  font-weight: 800;
+}
+.v-skip-range {
+  grid-area: range;
+  color: var(--v-text-2);
+  font-size: var(--v-text-xs);
+  font-weight: 600;
+}
+.v-skip-bar {
+  grid-area: bar;
+  height: 10px;
+}
+.v-skip-n {
+  grid-area: n;
+  color: var(--v-text-3);
+  font-size: var(--v-text-xs);
+  font-weight: 600;
+}
+.v-skip-rate,
+.v-fire-habit-rate {
+  color: var(--v-text);
+  font-family: var(--v-font-display);
+  font-size: var(--v-text-xl);
+  font-weight: var(--v-display-weight);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.v-skip-rate {
+  grid-area: rate;
+  min-width: 5.5ch;
+  text-align: right;
+}
+.v-skip-rate small,
+.v-fire-habit-rate small {
+  color: var(--v-text-2);
+  font-family: var(--v-font-text);
+  font-size: var(--v-text-xs);
+  font-weight: 800;
+}
+
+/* ---- Campfires: rest, upgrade or something else, act by act --------------------------- */
+.v-fires {
+  --fire-rest: var(--v-info);
+  --fire-smith: var(--v-gold);
+  --fire-other: var(--v-violet);
+}
+.v-fire-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px var(--v-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--v-text-2);
+  font-size: var(--v-text-sm);
+  font-weight: 600;
+}
+.v-fire-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.v-fire-legend b {
+  color: var(--v-text);
+  font-weight: 800;
+}
+.v-fire-legend i {
+  width: 11px;
+  height: 11px;
+  border: var(--v-outline);
+  border-radius: 3px;
+}
+.v-fire-legend i.is-rest,
+.v-fire-stack i.is-rest { background: var(--fire-rest); }
+.v-fire-legend i.is-smith,
+.v-fire-stack i.is-smith { background: var(--fire-smith); }
+.v-fire-legend i.is-other,
+.v-fire-stack i.is-other { background: var(--fire-other); }
+.v-fire-acts {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.v-fire-act {
+  display: grid;
+  grid-template-columns: 3.4rem minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+.v-fire-name {
+  color: var(--v-text-2);
+  font-size: var(--v-text-xs);
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+/* Parts stand 2px apart so each reads as its own piece. */
+.v-fire-stack {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+  height: 24px;
+}
+.v-fire-stack i {
+  display: flex;
+  flex-basis: 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  overflow: hidden;
+  border: var(--v-outline);
+  border-radius: 5px;
+  color: var(--v-ink);
+  font-size: var(--v-text-xs);
+  font-style: normal;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.v-fire-habits {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--v-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.v-fire-habit {
+  --tone: var(--fire-rest);
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: 10px 10px 10px 18px;
+  overflow: hidden;
+  border: var(--v-outline);
+  border-radius: var(--v-radius-sm);
+  background: var(--v-surface-2);
+}
+.v-fire-habit[data-kind="smith"] {
+  --tone: var(--fire-smith);
+}
+.v-fire-habit::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 7px;
+  border-right: var(--v-outline);
+  background: var(--tone);
+}
+.v-fire-habit-name {
+  color: var(--v-text-2);
+  font-size: var(--v-text-xs);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.v-fire-habit-n {
+  color: var(--v-text-3);
+  font-size: var(--v-text-xs);
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-enter] .v-hist-bar i {
+    animation: none;
+  }
+}
+.prefer-reduced-motion [data-enter] .v-hist-bar i {
+  animation: none;
+}
