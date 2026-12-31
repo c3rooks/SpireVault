@@ -9,6 +9,7 @@
 // share-run, share-from-detail, copy-run-link, close-detail).
 // Styles: styles/src/surfaces/runs.css.
 
+import { cardSources } from "../card-faces.js?v=20";
 import { esc } from "./html.js?v=1";
 
 /**
@@ -64,24 +65,6 @@ import { esc } from "./html.js?v=1";
  */
 
 /**
- * @typedef {Object} PathNode
- * @property {number} floor
- * @property {string} type        combat | elite | shop | rest | event | chest | boss | unknown
- * @property {string} typeLabel   the game's name for the room ("Boss: Vantom", "Unknown: Enemy")
- * @property {string} icon        the game's Run History icon for the room
- * @property {""|"death"|"abandon"|"win"} mark
- */
-
-/**
- * @typedef {Object} ActModel
- * @property {number} act
- * @property {string} numeral
- * @property {string} name
- * @property {string} summary
- * @property {ReadonlyArray<PathNode>} nodes
- */
-
-/**
  * @typedef {RunArt & {
  *   result: RunResult,
  *   ascension: number|null,
@@ -89,12 +72,10 @@ import { esc } from "./html.js?v=1";
  *   seed: string,
  *   sourceFile: string,
  *   fate: string,
- *   stats: ReadonlyArray<{ label: string, value: string }>,
- *   acts: ReadonlyArray<ActModel>,
- *   roomCount: number,
- *   legend: ReadonlyArray<{ src: string, label: string }>,
- *   relics: ReadonlyArray<{ label: string, src: string|null }>,
+ *   lastFightHtml?: string,   trusted, from lib/run-board.js: whoever stood in the last fight; "" for nobody
+ *   boardHtml: string,   trusted, from lib/run-board.js (both looks share it): vitals, acts and relics in one glance
  *   deckHtml: string,    trusted, from lib/run-page-view.js (both looks share it)
+ *   deckSwitchHtml: string,  trusted, likewise: pickup order or stacked
  *   deckCount: string,   "28 cards"
  *   lostHtml: string,    trusted, likewise; "" when no card left the deck
  *   lostCount: string,
@@ -128,16 +109,12 @@ import { esc } from "./html.js?v=1";
  */
 
 const RESULT_LABEL = Object.freeze({ win: "Victory", loss: "Defeat", abandon: "Abandoned" });
-const MARK_LABEL = Object.freeze({ death: "Fell here", abandon: "Abandoned here", win: "Victory" });
 
 const ICONS = Object.freeze({
   search: '<circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4.6-4.6"/>',
   compare: '<rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="16" rx="1.5"/>',
   share: '<path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
-  skull: '<path d="M12 3a8 8 0 0 0-8 8v3l2 2v4h12v-4l2-2v-3a8 8 0 0 0-8-8z"/><circle cx="9" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.6" fill="currentColor" stroke="none"/>',
-  crown: '<path d="m3 8 4 4 5-7 5 7 4-4-1 11H4z" fill="currentColor"/>',
-  flag: '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',
   calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/>',
   caret: '<path d="m6 9 6 6 6-6"/>',
   x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
@@ -179,7 +156,7 @@ function plate(art, className) {
 function art(item, fallbackClass) {
   const initials = esc(item.label.slice(0, 2));
   if (!item.src) return `<span class="${fallbackClass}">${initials}</span>`;
-  return `<img src="${esc(item.src)}" alt="" loading="lazy" decoding="async" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span class="${fallbackClass}" hidden>${initials}</span>`;
+  return `<img ${cardSources(item)} alt="" loading="lazy" decoding="async" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span class="${fallbackClass}" hidden>${initials}</span>`;
 }
 
 // ---------------------------------------------------------------------------
@@ -389,84 +366,12 @@ export function runsHtml(model) {
 // Run detail: a parchment page
 // ---------------------------------------------------------------------------
 
-/** @param {PathNode} node */
-function pathNode(node) {
-  const isBoss = node.type === "boss";
-  const markClass = node.mark === "death" ? " path-node--death"
-    : node.mark === "abandon" ? " path-node--death is-abandon"
-    : node.mark === "win" ? " path-node--win" : "";
-  const badge = node.mark === "death" ? `<span class="v-node-badge">${icon("skull")}</span>`
-    : node.mark === "win" ? `<span class="v-node-badge">${icon("crown")}</span>`
-    : node.mark === "abandon" ? `<span class="v-node-badge">${icon("flag")}</span>` : "";
-  const sr = `Floor ${node.floor}, ${node.typeLabel}${node.mark ? `, ${MARK_LABEL[node.mark]}` : ""}`;
-  return `
-    <li class="v-node v-node--${esc(node.type)}${isBoss ? " is-boss" : ""}${markClass}">
-      <button class="v-node-orb" type="button" data-peek="floor:${node.floor}" aria-label="${esc(sr)}"><img class="path-node-icon" data-node-type="${esc(node.type)}" src="${esc(node.icon)}" alt="" width="32" height="32" decoding="async" aria-hidden="true">${badge}</button>
-      <span class="v-node-floor" aria-hidden="true">${node.floor}</span>
-    </li>`;
-}
-
-/** @param {ActModel} act */
-function actBlock(act) {
-  const last = act.nodes[act.nodes.length - 1];
-  const marker = last && last.mark
-    ? `<li class="v-act-mark" aria-hidden="true"><span class="v-stamp" data-result="${last.mark === "death" ? "loss" : last.mark}">${esc(MARK_LABEL[last.mark])}</span></li>`
-    : "";
-  return `
-    <section class="v-act${last && last.mark ? " is-final" : ""}" aria-label="Act ${act.act}: ${esc(act.name)}">
-      <header class="v-act-head">
-        <span class="v-act-num" aria-hidden="true">${esc(act.numeral)}</span>
-        <h5>Act ${act.act} <span>${esc(act.name)}</span></h5>
-        <span class="v-act-sum">${esc(act.summary)}</span>
-      </header>
-      <ol class="v-act-trail">
-        ${act.nodes.map(pathNode).join("")}
-        ${marker}
-      </ol>
-    </section>`;
-}
-
-/** @param {RunDetailModel} model */
-function pathSection(model) {
-  if (!model.acts.length) return "";
-  const legend = model.legend
-    .map((item) => `<li><img class="path-node-icon" src="${esc(item.src)}" alt="" width="22" height="22" decoding="async" aria-hidden="true">${esc(item.label)}</li>`)
-    .join("");
-  return `
-    <section class="v-rd-sec v-rd-path">
-      <header class="v-rd-sec-head">
-        <h4>${model.isShared ? "The path they took" : "The path you took"}</h4>
-        <span class="v-rd-count">${plural(model.roomCount, "room")}</span>
-      </header>
-      <p class="v-rd-note">Every room on the way up. Pick one to see what happened there.</p>
-      ${model.acts.map(actBlock).join("")}
-      <ul class="v-rd-legend" aria-label="Map legend">${legend}</ul>
-    </section>`;
-}
-
-/** @param {RunDetailModel} model */
-function relicSection(model) {
-  if (!model.relics.length) return "";
-  const items = model.relics
-    .map((relic) => `
-      <li class="v-rd-relic" title="${esc(relic.label)}">
-        <span class="v-rd-relic-orb">${art(relic, "v-rd-fallback")}</span>
-        <span class="v-rd-relic-name">${esc(relic.label)}</span>
-      </li>`)
-    .join("");
-  return `
-    <section class="v-rd-sec">
-      <header class="v-rd-sec-head"><h4>Relics</h4><span class="v-rd-count">${model.relics.length}</span></header>
-      <ul class="v-rd-relics">${items}</ul>
-    </section>`;
-}
-
-/** @param {string} title @param {string} count @param {string} html trusted; "" draws nothing */
-function cardsSection(title, count, html) {
+/** @param {string} title @param {string} count @param {string} html trusted; "" draws nothing @param {string} [toolsHtml] trusted */
+function cardsSection(title, count, html, toolsHtml = "") {
   if (!html) return "";
   return `
     <section class="v-rd-sec">
-      <header class="v-rd-sec-head"><h4>${title}</h4><span class="v-rd-count">${esc(count)}</span></header>
+      <header class="v-rd-sec-head"><h4>${title}</h4><span class="v-rd-count">${esc(count)}</span>${toolsHtml}</header>
       ${html}
     </section>`;
 }
@@ -502,33 +407,28 @@ export function runDetailHtml(model) {
     model.seed ? `Seed <b>${esc(model.seed)}</b>` : "",
     model.sourceFile ? `From <b>${esc(model.sourceFile)}</b>` : "",
   ].filter(Boolean).join('<span aria-hidden="true"> · </span>');
-  const stats = model.stats
-    .map((stat) => `<div><dt>${esc(stat.label)}</dt><dd>${esc(stat.value)}</dd></div>`)
-    .join("");
   return `
     <article class="v-rd" data-char="${esc(model.charKey)}" data-result="${model.result}">
       <header class="v-rd-hero">
         ${plate(model, "v-rd-plate")}
         <div class="v-rd-id">
-          <p class="v-rd-date">${esc(model.date)}</p>
           <h3 class="v-rd-name">${esc(model.charName)}${asc}</h3>
           <p class="v-rd-fate">${esc(model.fate)}</p>
-          ${meta ? `<p class="v-rd-meta">${meta}</p>` : ""}
+          <p class="v-rd-meta">${[`<span class="v-rd-date">${esc(model.date)}</span>`, meta].filter(Boolean).join('<span aria-hidden="true"> · </span>')}</p>
         </div>
+        ${model.lastFightHtml ?? ""}
         ${stamp(model.result, "v-rd-stamp")}
       </header>
-      <dl class="v-rd-stats">${stats}</dl>
-      ${pathSection(model)}
-      ${relicSection(model)}
-      ${cardsSection("Final deck", model.deckCount, model.deckHtml)}
+      <div class="v-rd-board">${model.boardHtml}</div>
+      ${cardsSection("Final deck", model.deckCount, model.deckHtml, model.deckSwitchHtml)}
       ${cardsSection("Lost along the way", model.lostCount, model.lostHtml)}
       ${picksSection(model)}
       <footer class="v-rd-actions">
-        <div class="rp rp-share" data-run-share aria-live="polite"${model.noteHtml ? "" : " hidden"}>${model.noteHtml}</div>
         ${model.isShared
           ? '<button class="v-btn v-btn--primary" type="button" data-rp-shared="own">See your own runs</button>'
           : `<button class="v-btn v-btn--primary" type="button" data-action="share-from-detail">${icon("share")}<span>Share this run</span></button>`}
         <button class="v-btn v-rd-copy" type="button" data-action="copy-run-link" title="Copy a link to this run that anyone can open">Copy link</button>
+        <div class="rp rp-share" data-run-share aria-live="polite"${model.noteHtml ? "" : " hidden"}>${model.noteHtml}</div>
         <button class="v-btn" type="button" data-action="close-detail">Close</button>
       </footer>
     </article>`;

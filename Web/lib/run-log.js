@@ -27,6 +27,11 @@ const MAX_LIST = 48;
 const SLUG = /^[a-z0-9_:.' -]{1,64}$/;
 /** Steps the upgrade matcher may take before it calls a card unsettled. */
 const MATCH_BUDGET = 4_000;
+/** A belt never holds more than this, and a run never has more acts. */
+const MAX_BELT = 12;
+const MAX_ACTS = 8;
+/** Mad Science is what the player built: 1 to 9 (Web/assets/sts2/mad-science-v1). */
+const MAX_BUILD = 9;
 /** Written where a card's pickup floor is not known. */
 const UNDATED = -1;
 
@@ -48,12 +53,17 @@ const idOf = (entry) => slug(typeof entry === "string" ? entry : entry?.id);
 const slugs = (list) => listOf(list).map(idOf).filter(Boolean).slice(0, MAX_LIST);
 /** @param {any} raw a save's card */
 const levelOf = (raw) => Math.max(0, whole(raw?.current_upgrade_level));
+/** @param {any} raw a save's card @returns {number} what a Mad Science was built as, 0 for any other card */
+const buildOf = (raw) => {
+  const built = listOf(raw?.props?.ints).find((prop) => prop?.name === "TinkerTimeRider")?.value;
+  return Number.isInteger(built) && built >= 1 && built <= MAX_BUILD ? built : 0;
+};
 
 // ---- writing: from one player's side of a save -------------------------------
 
 /**
  * @typedef {{ id: string, floor: number, level: number, enchant: string, lostOn: number,
- *             how?: "r"|"t", into?: string, isStarter?: boolean, isUndated?: boolean, isPlainPickup?: boolean, up?: number[], came?: boolean, enchantOn?: number }} Copy
+ *             build: number, how?: "r"|"t", into?: string, isStarter?: boolean, isUndated?: boolean, isPlainPickup?: boolean, up?: number[], came?: boolean, enchantOn?: number }} Copy
  */
 
 /** @param {any} raw a save's card @param {number} fallbackFloor @returns {Copy|null} */
@@ -65,7 +75,7 @@ function copyOf(raw, fallbackFloor) {
   const floor = Number.isFinite(raw?.floor_added_to_deck) ? Math.max(0, whole(raw.floor_added_to_deck)) : fallbackFloor;
   // false: it was not upgraded yet when it was picked up.
   const isPlainPickup = raw?.came_upgraded === false;
-  return { id, floor, ...(isUndated ? { isUndated } : {}), ...(isPlainPickup ? { isPlainPickup } : {}), level: levelOf(raw), enchant: idOf(raw?.enchantment), lostOn: Infinity };
+  return { id, floor, ...(isUndated ? { isUndated } : {}), ...(isPlainPickup ? { isPlainPickup } : {}), level: levelOf(raw), enchant: idOf(raw?.enchantment), build: buildOf(raw), lostOn: Infinity };
 }
 
 /** Cards on floor 1 that no floor 1 reward explains are the starting deck. @param {Copy[]} copies @param {any} firstFloor */
@@ -159,6 +169,7 @@ function floorToText(point, s) {
     m: whole(s?.max_hp_lost),
     t: rooms.reduce((sum, room) => sum + whole(room?.turns_taken), 0),
     w: slugs(rooms.map((room) => room?.model_id)),
+    n: slugs(rooms.flatMap((room) => listOf(room?.monster_ids))),
     c: slugs(s?.cards_gained),
     u: slugs(s?.upgraded_cards),
     x: slugs(s?.cards_removed),
@@ -183,14 +194,22 @@ function trimmed(row) {
   return row.slice(0, end);
 }
 
+/** The belt as it was when the run ended, slot by slot, 0 for an empty one. @param {{ slots: unknown, potions: unknown }} belt */
+function beltToText({ slots, potions }) {
+  const held = listOf(potions).map((p) => ({ id: idOf(p), slot: whole(p?.slot_index) })).filter((p) => p.id && p.slot >= 0 && p.slot < MAX_BELT);
+  const size = Math.min(MAX_BELT, Math.max(whole(slots), ...held.map((p) => p.slot + 1), 0));
+  return Array.from({ length: size }, (_, i) => held.find((p) => p.slot === i)?.id ?? 0);
+}
+
 /**
  * One player's side of a save as the text kept on the run.
- * @param {{ deck: unknown, points: any[], statsOf: (point: any) => any, isInOrder?: boolean }} side
+ * @param {{ deck: unknown, points: any[], statsOf: (point: any) => any, isInOrder?: boolean, belt?: { slots: unknown, potions: unknown }, acts?: unknown }} side
  *   the final deck, every map point visited in order, and the local player's row on one;
- *   isInOrder when the save already lists the deck as it was picked up
+ *   isInOrder when the save already lists the deck as it was picked up;
+ *   belt and acts when the save tells them
  * @returns {string | undefined} undefined when the save has nothing to tell
  */
-export function writeRunLog({ deck, points, statsOf, isInOrder = false }) {
+export function writeRunLog({ deck, points, statsOf, isInOrder = false, belt, acts }) {
   const rows = points.map((point) => statsOf(point));
   const kept = listOf(deck).map((raw) => copyOf(raw, 0)).filter((c) => c !== null);
   /** @type {Copy[]} */
@@ -233,17 +252,22 @@ export function writeRunLog({ deck, points, statsOf, isInOrder = false }) {
     .map((copy, order) => ({ copy, order }))
     .sort((a, b) => (isInOrder ? 0 : floorText(a.copy) - floorText(b.copy)) || a.order - b.order)
     .map(({ copy }) => copy);
+  const beltText = belt && Number.isFinite(belt.slots) ? beltToText(belt) : [];
+  const actNames = slugs(acts).slice(0, MAX_ACTS);
   const text = JSON.stringify({
     v: VERSION,
-    // [card, floor (0 starting deck, -1 not known), upgrade floor(s) or -1 came upgraded, enchantment, its floor, card it was transformed from]
+    // [card, floor (0 starting deck, -1 not known), upgrade floor(s) or -1 came upgraded, enchantment, its floor, card it was transformed from, what a Mad Science was built as]
     d: byPickup.slice(0, MAX_CARDS).map((copy) => {
       const at = cameFrom.findIndex((t) => t.id === copy.id && t.floor === copy.floor);
       const from = at < 0 ? 0 : cameFrom.splice(at, 1)[0].from;
-      return trimmed([nameText(copy), floorText(copy), copy.came ? -1 : copy.up?.length ? upgradesToText(copy.up) : 0, copy.enchant || 0, copy.enchantOn ?? 0, from]);
+      return trimmed([nameText(copy), floorText(copy), copy.came ? -1 : copy.up?.length ? upgradesToText(copy.up) : 0, copy.enchant || 0, copy.enchantOn ?? 0, from, copy.build]);
     }),
     // [card, floor, floor it left on, "r" removed or "t" transformed, what it became]
     l: copies.slice(kept.length).slice(0, MAX_CARDS).map((copy) => trimmed([nameText(copy), floorText(copy), copy.lostOn, copy.how, copy.into || 0])),
     f: points.slice(0, MAX_FLOORS).map((point, i) => floorToText(point, rows[i])),
+    // Left out when the save does not tell them, so "not known" never reads as "none".
+    ...(beltText.length > 0 ? { p: beltText } : {}),
+    ...(actNames.length > 0 ? { a: actNames } : {}),
   });
   return text.length <= MAX_LOG_CHARS ? text : undefined;
 }
@@ -252,14 +276,16 @@ export function writeRunLog({ deck, points, statsOf, isInOrder = false }) {
 
 /**
  * A floor of null: the save does not say where the card came from.
+ * foes: what the save calls the fight or the event; enemies: everyone who stood there, one entry each.
  * @typedef {{ id: string, level: number, floor: number|null, isStarter: boolean, upgradedOn: number[], cameUpgraded: boolean,
- *             enchantment: { id: string, floor: number|null } | null, from: string|null }} DeckCard
+ *             enchantment: { id: string, floor: number|null } | null, from: string|null, build: number }} DeckCard
  * @typedef {{ id: string, level: number, floor: number|null, isStarter: boolean, lostOn: number, how: "removed"|"transformed", into: string|null }} LostCard
  * @typedef {{ hp: number|null, maxHp: number|null, gold: number, damage: number, healed: number, goldGained: number, goldSpent: number, goldLost: number,
- *             maxHpGained: number, maxHpLost: number, turns: number, foes: string[], gained: string[], upgraded: string[], removed: string[],
+ *             maxHpGained: number, maxHpLost: number, turns: number, foes: string[], enemies: string[], gained: string[], upgraded: string[], removed: string[],
  *             transformed: Array<[string, string]>, enchanted: Array<[string, string]>, relics: string[], relicsSkipped: string[], relicsLost: string[],
  *             potions: string[], potionsUsed: string[], rest: string[] }} FloorLog
- * @typedef {{ deck: DeckCard[], lost: LostCard[], floors: FloorLog[] }} RunHistory
+ * belt: every slot, null for an empty one; null when the save did not say. acts: "overgrowth", "hive", "glory"; empty when it did not.
+ * @typedef {{ deck: DeckCard[], lost: LostCard[], floors: FloorLog[], belt: Array<string|null>|null, acts: string[] }} RunHistory
  */
 
 const isFloor = (n) => Number.isInteger(n) && n >= 0 && n <= MAX_FLOORS;
@@ -287,6 +313,7 @@ function readDeckCard(row) {
     cameUpgraded: row[2] === -1,
     enchantment: isSlug(row[3]) ? { id: row[3], floor: isFloor(row[4]) && row[4] > 0 ? row[4] : null } : null,
     from: isSlug(row[5]) ? row[5] : null,
+    build: Number.isInteger(row[6]) && row[6] >= 1 && row[6] <= MAX_BUILD ? row[6] : 0,
   };
 }
 
@@ -305,7 +332,7 @@ function readFloor(f) {
     hp: hp[0], maxHp: hp[1], gold: count(floor.g), damage: count(floor.d), healed: count(floor.H),
     goldGained: count(floor.G), goldSpent: count(floor.S), goldLost: count(floor.L),
     maxHpGained: count(floor.M), maxHpLost: count(floor.m), turns: count(floor.t),
-    foes: readSlugs(floor.w), gained: readSlugs(floor.c), upgraded: readSlugs(floor.u), removed: readSlugs(floor.x),
+    foes: readSlugs(floor.w), enemies: readSlugs(floor.n), gained: readSlugs(floor.c), upgraded: readSlugs(floor.u), removed: readSlugs(floor.x),
     transformed: readPairs(floor.f), enchanted: readPairs(floor.e),
     relics: readSlugs(floor.r), relicsSkipped: readSlugs(floor.R), relicsLost: readSlugs(floor.Q),
     potions: readSlugs(floor.p), potionsUsed: readSlugs(floor.P), rest: readSlugs(floor.b),
@@ -313,8 +340,23 @@ function readFloor(f) {
 }
 
 /**
+ * Whatever a history holds that is well formed; the rest is left out.
+ * @param {{ d: any[], l: any[], f: any[], p?: unknown, a?: unknown }} raw @returns {RunHistory}
+ */
+export function historyFrom(raw) {
+  return {
+    deck: raw.d.slice(0, MAX_CARDS).map(readDeckCard).filter((c) => c !== null),
+    lost: raw.l.slice(0, MAX_CARDS).map(readLostCard).filter((c) => c !== null),
+    floors: raw.f.slice(0, MAX_FLOORS).map(readFloor),
+    belt: Array.isArray(raw.p) && raw.p.length > 0 ? raw.p.slice(0, MAX_BELT).map((id) => (isSlug(id) ? id : null)) : null,
+    acts: readSlugs(raw.a).slice(0, MAX_ACTS),
+  };
+}
+
+/**
  * The history kept on a run, or null when it has none (a run read before
- * this existed, or one from the Steam copy) or the text is not one.
+ * this existed, or one from the Steam copy, whose line run-log-line.js
+ * reads) or the text is not one.
  * @param {unknown} text @returns {RunHistory | null}
  */
 export function readRunLog(text) {
@@ -322,9 +364,5 @@ export function readRunLog(text) {
   let raw;
   try { raw = JSON.parse(text); } catch { return null; }
   if (raw?.v !== VERSION || !Array.isArray(raw.d) || !Array.isArray(raw.l) || !Array.isArray(raw.f)) return null;
-  return {
-    deck: raw.d.slice(0, MAX_CARDS).map(readDeckCard).filter((c) => c !== null),
-    lost: raw.l.slice(0, MAX_CARDS).map(readLostCard).filter((c) => c !== null),
-    floors: raw.f.slice(0, MAX_FLOORS).map(readFloor),
-  };
+  return historyFrom(raw);
 }

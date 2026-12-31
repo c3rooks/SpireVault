@@ -29,7 +29,7 @@
 //   cross-browser story for "blob of arbitrary JSON, read once on boot".
 // =========================================================================
 
-import { GAME, IS_FIRST_GAME, gameKey } from "./game.js?v=14";
+import { GAME, IS_FIRST_GAME, gameKey } from "./game.js?v=27";
 import { joinRuns } from "./run-copies.js?v=12";
 
 const DB_NAME = "vault-web";

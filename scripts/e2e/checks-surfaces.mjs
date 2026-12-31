@@ -204,7 +204,7 @@ export async function surfaceChecks(ctx) {
     await page.click(".sidebar-brand .v-theme-btn");
     await page.waitForSelector("#v-theme-pop");
     await page.click('#v-theme-pop [data-action="ui-set"][data-ui="classic"]');
-    await page.waitForFunction(() => document.documentElement.dataset.ui === "classic" && window.SpireVault && !window.SpireVault.__isStub, null, { timeout: BOOT_TIMEOUT_MS });
+    await page.waitForFunction(() => document.documentElement?.dataset.ui === "classic" && window.SpireVault && !window.SpireVault.__isStub, null, { timeout: BOOT_TIMEOUT_MS });
     await waitBoot(page);
     await gotoTab(page, "overview");
     await page.waitForSelector("#overview-body .kpi-strip, #overview-body .hero-overview", { timeout: BOOT_TIMEOUT_MS }).catch(() => {});
@@ -213,7 +213,7 @@ export async function surfaceChecks(ctx) {
     expect(!(await page.locator(".v-stage-bg, .v-theme-btn").count()), "classic still has new-look chrome");
     await gotoTab(page, "settings");
     await page.click('#settings-body [data-ui-beta-card] [data-action="ui-set"][data-ui="next"]');
-    await page.waitForFunction(() => document.documentElement.dataset.ui === "next" && window.SpireVault && !window.SpireVault.__isStub, null, { timeout: BOOT_TIMEOUT_MS });
+    await page.waitForFunction(() => document.documentElement?.dataset.ui === "next" && window.SpireVault && !window.SpireVault.__isStub, null, { timeout: BOOT_TIMEOUT_MS });
     await waitBoot(page);
     await gotoTab(page, "overview");
     await page.waitForSelector("#overview-body .v-ov", { timeout: BOOT_TIMEOUT_MS });
@@ -367,7 +367,7 @@ export async function surfaceChecks(ctx) {
         return { src: img?.getAttribute("src") || null, ok: !!img && img.naturalWidth > 0, glyph: !!climber?.querySelector(".v-actor-glyph"), stored: localStorage.getItem("vault.web.companion") };
       }, slot);
       if (id === "random") {
-        expect(actor.ok && ROSTER.some((c) => actor.src?.includes(`/${c}-ink-`)), `random rolled "${actor.src}"`);
+        expect(actor.ok && CLIMBERS.some((c) => actor.src?.includes(`/${c}-ink-`)), `random rolled "${actor.src}"`);
       } else {
         expect(actor.ok && actor.src?.includes(`/${id}-ink-`), `${id}: climber art ${actor.glyph ? "is a letter glyph (no art)" : `"${actor.src}" (loaded: ${actor.ok})`}`);
       }

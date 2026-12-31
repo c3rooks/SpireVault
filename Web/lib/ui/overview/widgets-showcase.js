@@ -8,8 +8,9 @@
 // partySize). Every rate says how many climbs it stands on and waits for
 // enough of them. Styles: styles/src/surfaces/overview-showcase.css.
 
-import { cardFaces, cardImg } from "../../card-faces.js?v=10";
+import { cardFaces, cardImg } from "../../card-faces.js?v=20";
 import { esc, fixed } from "../html.js?v=1";
+import { IS_FIRST_GAME } from "../../game.js?v=27";
 import { dayKey, addDays, countByDay, weekStartFor } from "../../run-dates.js?v=1";
 
 const WEEKS_BY_SIZE = Object.freeze({ M: 18, L: 30, W: 53 });
@@ -159,7 +160,7 @@ function calendarHtml(model, { order, size }) {
     <section class="v-panel v-cal" data-reveal style="--r:${order}" aria-label="Climb calendar">
       <header class="v-sc-head">
         <div><p class="v-eyebrow">Climb calendar</p><h3 class="v-sc-title">Every day you climbed</h3></div>
-        ${modeChips("mode", model.mode, model.counts)}
+        ${IS_FIRST_GAME ? "" : modeChips("mode", model.mode, model.counts)}
       </header>
       <div class="v-cal-frame">
         <div class="v-cal-months" aria-hidden="true" style="--weeks:${grid.weeks}">${grid.labels}</div>
@@ -424,20 +425,27 @@ function cardsHtml(model, { order }) {
     </section>`;
 }
 
+/** Solo and co-op, which only Slay the Spire 2 has: there, the calendar can show either. */
+const CALENDAR_MODES = IS_FIRST_GAME
+  ? {}
+  : {
+    settings: { mode: { type: "choice", options: ["all", "solo", "coop"], default: "all" } },
+    settingLabels: { mode: { label: "Climbs", options: { all: "All", solo: "Solo", coop: "Co-op" } } },
+  };
+
 /** Widget definitions, in the shape registry.js expects. */
 export const SHOWCASE_WIDGETS = Object.freeze([
   {
     id: "calendar",
     title: "Climb calendar",
-    blurb: "Every day you climbed this year, your streaks and your busiest day. Switch between solo and co-op.",
+    blurb: `Every day you climbed this year, your streaks and your busiest day.${IS_FIRST_GAME ? "" : " Switch between solo and co-op."}`,
     category: "progress",
     sizes: ["M", "L", "W"],
     defaultSize: "W",
     repeatable: true,
     reveals: true,
     needs: "One climb",
-    settings: { mode: { type: "choice", options: ["all", "solo", "coop"], default: "all" } },
-    settingLabels: { mode: { label: "Climbs", options: { all: "All", solo: "Solo", coop: "Co-op" } } },
+    ...CALENDAR_MODES,
     previewWidth: 760,
     model: (ctx, settings) => calendarModel(ctx, settings),
     html: (model, opts) => calendarHtml(model, opts),

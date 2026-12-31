@@ -65,7 +65,8 @@ export function expectations(runs) {
   // Every hero with that many runs: the sample can hold a tie (48 Silent, 48 Regent on 2026-11-29).
   const mostPlayedTied = Object.entries(byChar).filter(([, c]) => c.runs === byChar[mostPlayed].runs).map(([key]) => key);
   const peak = Math.max(...Object.keys(byAsc).map(Number));
-  const tier = (lo, hi) => runs.filter((r) => { const a = r.json.ascension | 0; return a >= lo && a <= hi; }).length;
+  // Blitz and Dread climb ladders of their own, so the chips leave them out.
+  const tier = (lo, hi) => runs.filter((r) => { const a = r.json.ascension | 0; return !/blitz|dread/i.test(r.json.game_mode ?? "") && a >= lo && a <= hi; }).length;
   return {
     total, wins, losses: total - wins, winratePct: ((wins / total) * 100).toFixed(1),
     byChar, byAsc, peak, bestChar: bestChar ? bestChar[0] : null, mostPlayed, mostPlayedTied,

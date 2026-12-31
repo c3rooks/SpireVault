@@ -1,13 +1,16 @@
 // run-page.js
 // =========================================================================
-// What moves on the run page: the panel over a card or a floor
-// (card-peek.js), the order/piles switch, and the older and newer arrows. The
+// What moves on the run page: the panel over a card or a relic (card-peek.js),
+// the floor picked on the path (run-walk.js), the order/piles switch, and the older and newer arrows. The
 // words and markup come from run-page-model.js and run-page-view.js; the rest
 // of the page is drawn by script.js.
 // =========================================================================
 
-import { createPeek } from "./card-peek.js?v=10";
-import { deckListHtml, navHtml } from "./run-page-view.js?v=14";
+import { createPeek } from "./card-peek.js?v=20";
+import { floorHtml } from "./run-floor.js?v=8";
+import { floorOf, pageEntry } from "./run-page-model.js?v=24";
+import { deckListHtml, navHtml } from "./run-page-view.js?v=24";
+import { createWalk } from "./run-walk.js?v=8";
 
 const DECK_VIEW_KEY = "vault.web.runpage.deck.v1";
 
@@ -21,21 +24,21 @@ function saveDeckView(view) {
   try { localStorage.setItem(DECK_VIEW_KEY, view); } catch { /* private mode: kept for this page only */ }
 }
 
-/** @param {import("./run-page-model.js?v=14").RunPage} page @param {string} key "card:3", "pile:0", "lost:1", "floor:12" */
-function entryFor(page, key) {
-  const [kind, at] = key.split(":");
-  const n = Number(at);
-  if (kind === "floor") return page.floors.find((floor) => floor.floor === n);
-  return ({ card: page.deck, pile: page.stacks, lost: page.lost })[kind]?.[n];
-}
-
 /**
  * @param {{ modal: HTMLElement, body: HTMLElement, nav: HTMLElement|null, onStep: (direction: "older"|"newer") => void }} options
  */
 export function createRunPage({ modal, body, nav, onStep }) {
-  /** @type {import("./run-page-model.js?v=14").RunPage|null} */
+  /** @type {import("./run-page-model.js?v=24").RunPage|null} */
   let page = null;
-  const peek = createPeek({ area: body, host: modal, id: "rp-peek", entryFor: (key) => (page ? entryFor(page, key) : null) });
+  const peek = createPeek({ area: body, host: modal, id: "rp-peek", entryFor: (key) => (page ? pageEntry(page, key) : null) });
+  createWalk({
+    area: body,
+    onDraw: peek.hide,
+    drawFloor: (floor) => {
+      const entry = page && floorOf(page, floor);
+      return entry ? floorHtml(entry) : "";
+    },
+  });
 
   body.addEventListener("click", (e) => {
     const view = e.target instanceof Element ? e.target.closest("[data-rp-view]")?.getAttribute("data-rp-view") : null;
@@ -66,7 +69,7 @@ export function createRunPage({ modal, body, nav, onStep }) {
 
   return {
     /** After the page's HTML is in place. */
-    show(/** @type {import("./run-page-model.js?v=14").RunPage|null} */ next, /** @type {{ index: number, total: number }} */ where) {
+    show(/** @type {import("./run-page-model.js?v=24").RunPage|null} */ next, /** @type {{ index: number, total: number }} */ where) {
       peek.hide();
       page = next;
       if (!nav) return;

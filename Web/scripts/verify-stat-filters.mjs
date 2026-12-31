@@ -190,6 +190,16 @@ await check("winStreaksByCharacter keys every character with runs", () => {
   assert.equal(streaks.has("necrobinder"), false);
 });
 
+await check("bestStreaksByCharacter: the longest one ever, whatever came after it, by the same rules", () => {
+  const history = [run("silent", true, 0, 9), run("silent", true, 0, 8), run("silent", true, 0, 7), run("silent", false, 0, 6), run("silent", true, 0, 5)];
+  assert.equal(F.bestStreaksByCharacter(history).get("silent"), 3);
+  assert.equal(F.bestStreaksByCharacter([...history].reverse()).get("silent"), 3, "whatever order they come in");
+  assert.equal(F.bestStreaksByCharacter([...history, run("silent", true, 10, 6.5, "daily")]).get("silent"), 3, "a daily does not count");
+  const best = F.bestStreaksByCharacter(RUNS);
+  assert.ok(best.get("ironclad") >= F.winStreaksByCharacter(RUNS).get("ironclad"));
+  assert.equal(best.has("necrobinder"), false);
+});
+
 // ---- saved filters -----------------------------------------------------------------
 
 await check("sanitizeCharacterFilter keeps a valid saved filter", () => {

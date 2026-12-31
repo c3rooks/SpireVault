@@ -215,6 +215,9 @@ export const POOL_PREFIX = Object.freeze({
   quest: "colorless",
 });
 
+/** Cards whose art is not filed under their own name: Mad Science has one picture for each type it can be built as. */
+const PORTRAIT_NAME = Object.freeze({ mad_science: "mad_science_attack" });
+
 /**
  * Every card the pack has both an English title and a portrait for. A card with
  * a title but no portrait anywhere (release or beta art) is not treated as part
@@ -237,7 +240,7 @@ export function cardCatalog(pck) {
   for (const [id, { title }] of localizedIds(loc)) {
     const name = id.toLowerCase();
     // Release art first, beta (placeholder) art only when that is all there is.
-    const options = (portraits.get(name) ?? []).sort((a, b) => Number(a.beta) - Number(b.beta));
+    const options = (portraits.get(PORTRAIT_NAME[name] ?? name) ?? []).sort((a, b) => Number(a.beta) - Number(b.beta));
     if (options.length === 0) {
       skipped.push(id);
       continue;

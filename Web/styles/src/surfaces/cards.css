@@ -135,26 +135,25 @@
 .v-cd-podium[data-size="3"] [data-rank="1"] { order: 2; }
 .v-cd-podium[data-size="3"] [data-rank="3"] { order: 3; }
 .v-cd-step {
-  --rot: 0deg;
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   min-width: 0;
 }
-.v-cd-step[data-rank="2"] { --rot: -4deg; }
-.v-cd-step[data-rank="3"] { --rot: 4deg; }
-/* The real card stands on the plate, overlapping its top edge. */
+/* The real card stands on the plate, overlapping its top edge: straight, and
+   the winner at the exact size of its file. A card at an angle has words that
+   land between the pixels of a screen with one per point, which reads as
+   blurry. It leans toward the pointer only while there is one on it. */
 .v-cd-top-card {
   position: relative;
   z-index: 1;
   display: grid;
   place-items: center;
-  width: 148px;
+  width: 164px;
   aspect-ratio: 205 / 256;
   margin-bottom: -40px;
   filter: var(--v-actor-ink);
-  transform: perspective(800px) rotate(var(--rot)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
   transform-origin: 50% 100%;
   transition: transform 260ms var(--v-ease-spring);
 }
@@ -178,7 +177,7 @@
   color: var(--v-text-2);
 }
 [data-rank="1"] .v-cd-top-card {
-  width: 184px;
+  width: 205px;
   margin-bottom: -44px;
 }
 .v-cd-top-plate {
@@ -542,7 +541,6 @@
 /* ---- Motion: lifts, and a row's card growing to full size on hover ---------------- */
 @media (prefers-reduced-motion: no-preference) and (hover: hover) {
   :root:not(.prefer-reduced-motion) .v-cd-step:hover .v-cd-top-card {
-    --rot: 0deg;
     transform: perspective(800px) translateY(-10px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
   }
   :root:not(.prefer-reduced-motion) .v-cd-row:hover .v-cd-thumb img {
@@ -634,8 +632,6 @@
     flex-basis: 100%;
     order: 2;
   }
-  .v-cd-step[data-rank="2"] { --rot: -3deg; }
-  .v-cd-step[data-rank="3"] { --rot: 3deg; }
   .v-cd-top-card {
     width: 84px;
     margin-bottom: -24px;

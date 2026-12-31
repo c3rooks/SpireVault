@@ -65,12 +65,39 @@
   box-shadow: none;
   filter: drop-shadow(2px 2px 0 var(--v-ink));
 }
-.sidebar-brand > div {
+/* The logo and name are the way home, to Overview. It lifts like the nav
+   rows' cards do and prints flat when pressed. */
+.sidebar-home {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  gap: 10px;
   min-width: 0;
-  flex: 1;
+  min-height: 44px;
+  margin-right: auto;
+  border-radius: var(--v-radius-sm);
+  text-decoration: none;
+}
+.sidebar-home img,
+.sidebar-home .sidebar-wordmark {
+  transition: transform 140ms ease;
+}
+@media (hover: hover) {
+  .sidebar-home:hover img {
+    transform: translateY(-2px) rotate(-3deg);
+  }
+  .sidebar-home:hover .sidebar-wordmark {
+    transform: translateY(-1px);
+  }
+}
+.sidebar-home:active img,
+.sidebar-home:active .sidebar-wordmark {
+  transform: translateY(1px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-home img,
+  .sidebar-home .sidebar-wordmark {
+    transition: none;
+  }
 }
 .sidebar-wordmark {
   font-family: var(--v-font-display);
@@ -82,15 +109,6 @@
   line-height: 0.95;
   color: var(--v-title);
   text-shadow: 2px 2px 0 var(--v-ink);
-}
-.sidebar-sub {
-  font-size: var(--v-text-xs);
-  font-weight: 700;
-  /* One line beside the wordmark at the 12px floor. */
-  letter-spacing: 0.05em;
-  white-space: nowrap;
-  text-transform: uppercase;
-  color: var(--v-text-3);
 }
 .sidebar-divider,
 .sidebar-spacer {
@@ -621,13 +639,13 @@
     width: auto;
     height: 32px;
   }
-  .sidebar-brand > div {
+  .sidebar-home {
     flex: none;
+    min-width: 44px;
   }
   .sidebar-wordmark {
     font-size: 1.375rem;
   }
-  .sidebar-sub,
   .sidebar-footer {
     display: none;
   }
@@ -913,7 +931,7 @@
 /* The narrowest phones: logo without the wordmark, so the sign-in button
    stays on screen (it ran 37px past the edge at 320px). */
 @media (max-width: 350px) {
-  .sidebar-brand > div {
+  .sidebar-home .sidebar-wordmark {
     display: none;
   }
 }
@@ -921,7 +939,7 @@
    same trade the narrowest phones make for the sign-in button. With both,
    "Steam User" was cut to "Stea…" at 360px. */
 @media (max-width: 380px) {
-  html[data-steam="in"] .sidebar-brand > div {
+  html[data-steam="in"] .sidebar-home .sidebar-wordmark {
     display: none;
   }
 }

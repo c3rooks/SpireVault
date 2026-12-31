@@ -47,10 +47,17 @@ html[data-ui="next"] :is(.rp, .rp-nav, .rp-peek) {
   --rp-bad: var(--v-loss);
 }
 
+/* On the Overview the same parts sit on the night, not on paper. */
+html[data-ui="next"] .v-lr .rp {
+  --rp-text: var(--v-text);
+  --rp-text-2: var(--v-text-2);
+  --rp-fill: var(--v-surface-2);
+  --rp-focus: var(--v-title);
+}
+
 /* ---- The deck ------------------------------------------------------------ */
 .rp-switch {
   display: inline-flex;
-  margin: 0 0 16px;
   border: var(--rp-edge);
   border-radius: 999px;
   background: var(--rp-fill);
@@ -78,11 +85,18 @@ html[data-ui="next"] :is(.rp, .rp-nav, .rp-peek) {
 }
 .rp-deck {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
-  gap: 16px 12px;
+  grid-template-columns: repeat(auto-fill, minmax(82px, 1fr));
+  gap: 12px 8px;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+/* A laptop's window: a whole deck still fits under the path. */
+@media (max-height: 860px) and (min-width: 1000px) {
+  .v-rd .rp-deck {
+    grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+    gap: 8px;
+  }
 }
 .rp-card {
   min-width: 0;
@@ -92,7 +106,7 @@ html[data-ui="next"] :is(.rp, .rp-nav, .rp-peek) {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   width: 100%;
   margin: 0;
   padding: 0;
@@ -123,6 +137,15 @@ html[data-ui="next"] :is(.rp, .rp-nav, .rp-peek) {
 }
 html[data-ui="next"] .rp-card-face img {
   filter: drop-shadow(2px 2px 0 var(--v-ink));
+}
+/* An enchanted card: the game's icon, where the game puts it. */
+.rp-card-face .rp-card-enchant {
+  position: absolute;
+  top: 21%;
+  left: -1%;
+  width: 28%;
+  height: auto;
+  filter: none;
 }
 .rp-card-btn.is-peeking .rp-card-face {
   transform: translateY(-4px);
@@ -342,6 +365,7 @@ html[data-ui="next"] .rp-card-face img {
 .rp-share {
   display: flex;
   flex: 1 0 100%;
+  order: -1;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px 14px;
@@ -350,6 +374,24 @@ html[data-ui="next"] .rp-card-face img {
 }
 .rp-share[hidden] {
   display: none;
+}
+/* Room for one line: what sharing says stands between the buttons, so the deck
+   keeps its height and Copy link stays where it was pressed. */
+@media (min-width: 1100px) {
+  .rp-share:not([data-state="signin"], [data-state="sample"]) {
+    flex: 1 1 0;
+    flex-wrap: nowrap;
+    order: 0;
+    padding: 0 6px;
+  }
+  .rp-share:not([data-state="signin"], [data-state="sample"]) .rp-share-say {
+    flex: 1 1 0;
+    font-size: 0.8125rem;
+    line-height: 1.35;
+  }
+  .rp-share:not([data-state="signin"], [data-state="sample"]) .rp-share-row {
+    flex: 0 1 392px;
+  }
 }
 .rp-share-say {
   flex: 1 1 260px;

@@ -6,7 +6,7 @@
 // says comes from run-page-view.js peekHtml, how it looks from run-page.css.
 // =========================================================================
 
-import { peekHtml } from "./run-page-view.js?v=14";
+import { peekHtml } from "./run-page-view.js?v=24";
 
 const HOVER_DELAY_MS = 70;
 const GAP = 12;

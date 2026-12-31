@@ -19,6 +19,7 @@ import { segmentedHtml, selectHtml, summaryHtml } from "./filter-controls.js?v=1
  * @property {boolean} [isPortraitInked]  portraitSrc is tight-cropped stage art
  * @property {string} iconHtml   trusted fallback icon markup
  * @property {number} streak     current win streak in the filtered runs, 0 when too short to show
+ * @property {number} [best]     the longest one ever in the same runs
  */
 
 /**
@@ -213,26 +214,29 @@ function streakWords(streak, scope) {
 }
 
 /**
- * "🔥 9 in a row" under the banner's record. When any climber in the grid
- * has a streak, a banner without one keeps an empty line in its place, so
- * every bar stays level. The banner's label says the streak for a screen
- * reader.
+ * "🔥 9 in a row", pinned on the banner's portrait: a banner without a streak
+ * has no gap where it would be, and every bar stays level. The banner's label
+ * says the streak for a screen reader.
  * @param {CharacterRow} row
- * @param {boolean} reserve
  * @param {string} scope   the active filter's label, "" when unfiltered
  */
-function streakTag(row, reserve, scope) {
-  if (row.streak <= 0) return reserve ? '<span class="v-char-streak is-empty" aria-hidden="true"></span>' : "";
+function streakTag(row, scope) {
+  if (row.streak <= 0) return "";
   return `
       <span class="v-char-streak" title="${esc(row.label)}: ${esc(streakWords(row.streak, scope))}" aria-hidden="true">${icon("streak")}<b>${row.streak}</b><span class="v-char-streak-unit"> in a row</span></span>`;
+}
+
+/** "Best streak 14", under the record. @param {CharacterRow} row @param {string} scope */
+function bestTag(row, scope) {
+  if (row.best === undefined || row.runs === 0) return "";
+  return `<span class="v-char-best" title="${esc(row.label)}: best streak ${row.best}${scope ? ` (${esc(scope)})` : ""}" aria-hidden="true">Best<span class="v-char-best-unit"> streak</span> <b>${row.best}</b></span>`;
 }
 
 /**
  * @param {CharacterRow} row
  * @param {CharacterFilterModel} filter
- * @param {boolean} reserveStreak
  */
-function characterBanner(row, filter, reserveStreak) {
+function characterBanner(row, filter) {
   const emptyText = filter.emptyText;
   const played = row.runs > 0;
   const art = row.portraitSrc
@@ -245,7 +249,7 @@ function characterBanner(row, filter, reserveStreak) {
   const record = played
     ? `<span>${winLoss}</span><span class="v-char-rec-sep" aria-hidden="true"> · </span><span>${runCount}</span>`
     : `<span>${esc(emptyText)}</span>`;
-  const streak = row.streak > 0 ? `, ${streakWords(row.streak, filter.label)}` : "";
+  const streak = `${row.streak > 0 ? `, ${streakWords(row.streak, filter.label)}` : ""}${row.best === undefined ? "" : `, best streak ${row.best}`}`;
   const spoken = played ? `${fixed(row.winratePct)} percent win rate, ${winLoss} · ${runCount}${streak}` : emptyText.toLowerCase();
   return `
     <button class="v-char${played ? "" : " is-unplayed"}" type="button" data-char="${esc(row.key)}"
@@ -254,7 +258,8 @@ function characterBanner(row, filter, reserveStreak) {
       <span class="v-char-art">${art}</span>
       <span class="v-char-name">${esc(row.label)}</span>
       <span class="v-char-wr">${played ? `${fixed(row.winratePct)}<small>%</small>` : "—"}</span>
-      <span class="v-char-rec">${record}</span>${streakTag(row, reserveStreak, filter.label)}
+      <span class="v-char-rec">${record}</span>
+      <span class="v-char-streaks">${streakTag(row, filter.label)}${bestTag(row, filter.label)}</span>
       <span class="v-char-bar" aria-hidden="true"><i style="width:${clamp(row.winratePct, 0, 100).toFixed(1)}%"></i></span>
     </button>`;
 }
@@ -285,7 +290,6 @@ export function charactersHtml(model, order) {
   // A caller with no section filter (a preview) draws the plain panel.
   const filter = model.characterFilter ?? { label: "", modes: null, levels: [], levelsDisabled: false, shownRuns: 0, totalRuns: 0 };
   const summary = filter.label ? summaryHtml("chars.clear", filter.label, filter.shownRuns, filter.totalRuns) : "";
-  const reserveStreak = model.characters.some((row) => row.streak > 0);
   return `
     <section class="v-panel v-chars" data-reveal style="--r:${order}" aria-label="Win rate by character">
       <header class="v-chars-head">
@@ -294,7 +298,7 @@ export function charactersHtml(model, order) {
       </header>
       ${summary}
       <div class="v-chars-grid" style="--cols:${model.characters.length}">
-        ${model.characters.map((row) => characterBanner(row, filter, reserveStreak)).join("")}
+        ${model.characters.map((row) => characterBanner(row, filter)).join("")}
       </div>
     </section>`;
 }

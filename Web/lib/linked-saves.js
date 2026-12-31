@@ -6,8 +6,8 @@
 // Web/scripts/verify-game-shelves.mjs loads it into Node.
 // =========================================================================
 
-import { GAME } from "./game.js?v=14";
-import { isSts1Save } from "./sts1-run-parser.js?v=14";
+import { GAME } from "./game.js?v=27";
+import { isSts1Save } from "./sts1-run-parser.js?v=24";
 
 /** Files looked at before deciding: a folder of saves is all one game, or the two side by side. */
 const LOOKED_AT = 12;

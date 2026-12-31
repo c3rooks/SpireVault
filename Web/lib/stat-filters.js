@@ -31,7 +31,7 @@
 // no storage, no input mutation. Checked by scripts/verify-stat-filters.mjs.
 // =========================================================================
 
-import { offLadderMode } from "./stats-engine.js?v=26";
+import { offLadderMode } from "./stats-engine.js?v=36";
 
 /** @typedef {"all"|"standard"|"blitz"|"dread"} ModeId */
 /** @typedef {"standard"|"blitz"} LadderId */
@@ -283,10 +283,27 @@ export function currentWinStreak(runs) {
 }
 
 /**
- * @param {ReadonlyArray<{ character?: string|null }>} runs
- * @returns {Map<string, number>}  current win streak per character with runs that count
+ * The longest run of wins there ever was, whatever came after it.
+ * @param {ReadonlyArray<{ won?: boolean, endedAt?: Date|null, startedAt?: Date|null }>} runs
+ * @returns {number}
  */
-export function winStreaksByCharacter(runs) {
+export function bestWinStreak(runs) {
+  const oldestFirst = streakRuns(runs).sort((a, b) => runTime(a) - runTime(b));
+  let best = 0;
+  let count = 0;
+  for (const r of oldestFirst) {
+    count = r.won === true ? count + 1 : 0;
+    best = Math.max(best, count);
+  }
+  return best;
+}
+
+/**
+ * @param {ReadonlyArray<{ character?: string|null }>} runs
+ * @param {(runs: ReadonlyArray<any>) => number} streakOf
+ * @returns {Map<string, number>}  per character with runs that count
+ */
+function byCharacter(runs, streakOf) {
   // Grouped into arrays made here (one pass, linear); the input is not touched.
   /** @type {Map<string, Array<any>>} */
   const byChar = new Map();
@@ -296,8 +313,13 @@ export function winStreaksByCharacter(runs) {
     if (list) list.push(r);
     else byChar.set(r.character, [r]);
   }
-  return new Map([...byChar].map(([key, list]) => [key, currentWinStreak(list)]));
+  return new Map([...byChar].map(([key, list]) => [key, streakOf(list)]));
 }
+
+/** @param {ReadonlyArray<{ character?: string|null }>} runs  the win streak each climber is on now */
+export const winStreaksByCharacter = (runs) => byCharacter(runs, currentWinStreak);
+/** @param {ReadonlyArray<{ character?: string|null }>} runs  each climber's longest one ever */
+export const bestStreaksByCharacter = (runs) => byCharacter(runs, bestWinStreak);
 
 /**
  * The By-character filter after a mode chip is pressed. The level stays

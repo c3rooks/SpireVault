@@ -28,7 +28,7 @@ import { promisify } from "node:util";
 import { openJar } from "./sts1-cards-jar.mjs";
 import { BOSS_FIGHTS, readFightNames, readPotionNames, readRelics } from "./sts1-relics.mjs";
 import { drawInPage, posedTriangles, readAtlas } from "./sts1-spine.mjs";
-import { slugId } from "../lib/sts1-run-parser.js?v=14";
+import { slugId } from "../lib/sts1-run-parser.js?v=24";
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(WEB, "assets", "sts1");

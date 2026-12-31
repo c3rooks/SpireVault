@@ -439,6 +439,36 @@ await check("a device that cached the old copy takes the new path whole, rests a
   assert.equal(kept.pathByAct[0].nodes[4].type, "rest");
 });
 
+// ---- floor by floor ------------------------------------------------------------------
+// The run's history in one line (2026-12-31), so a phone shows its HP, belt,
+// enchantments and fights too.
+
+const foughtSave = parseSTS2Run(saveFile({ start_time: 1794400000, map_point_history: [[
+  namedPoint("ancient", "event", "EVENT.NEOW"),
+  { ...namedPoint("monster", "monster", "ENCOUNTER.INKLETS_NORMAL"), rooms: [{ room_type: "monster", model_id: "ENCOUNTER.INKLETS_NORMAL", monster_ids: ["MONSTER.INKLET", "MONSTER.INKLET"], turns_taken: 3 }] },
+]] }), "1794400000.run");
+
+await check("the history survives the copy as one line; the device's own text does not travel", () => {
+  const wire = Wire.toWire(foughtSave);
+  assert.equal(wire.history, foughtSave.history);
+  assert.match(wire.history, /h50\/g99\/t3\/winklets_normal\/ninklet,inklet$/);
+  assert.equal(wire.log, undefined);
+  assert.equal(trip(foughtSave).history, wire.history);
+  assert.equal(Wire.toWire(asLoaded(trip(foughtSave))).history, wire.history, "a run read back from the copy sends it on");
+});
+
+await check("a copy without its history is filled once, then left alone", () => {
+  const local = asLoaded(foughtSave);
+  const { history, ...copyWithout } = Wire.toWire(foughtSave);
+  assert.deepEqual(Wire.runsToSend([local], Wire.indexOfCopy([copyWithout])), [local]);
+  assert.deepEqual(Wire.runsToSend([local], Wire.indexOfCopy(served([local]))), []);
+  assert.deepEqual(Wire.runsToSend([local], Wire.indexAfterSend(Wire.indexOfCopy([copyWithout]), [local])), []);
+  assert.equal(Wire.hasDetailCopyLacks([local], [asLoaded(Wire.fromWire(copyWithout))]), true);
+  assert.equal(Wire.hasDetailCopyLacks([asLoaded(trip(foughtSave))], [asLoaded(trip(foughtSave))]), false);
+  const cached = asLoaded(Wire.fromWire(copyWithout));
+  assert.equal(Wire.bestOf(cached, asLoaded(trip(foughtSave))).history, history, "a phone that cached the old copy takes them");
+});
+
 await check("a device with nothing new stays quiet", () => {
   for (const [local, copy] of [[[rich], [rich]], [[thin], [rich]], [[thin], [thin]], [[], [rich]]]) {
     assert.equal(Wire.hasDetailCopyLacks(local, copy), false);

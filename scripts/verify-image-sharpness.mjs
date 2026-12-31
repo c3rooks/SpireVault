@@ -11,6 +11,11 @@
  * each stretched image once, worst first, and exits non-zero when any image is
  * stretched past the tolerance.
  *
+ * Cards carry words, so they are held to more: never at an angle while nobody
+ * is pointing at them (on a 1x screen a leaning word lands between pixels),
+ * and never the large file where the small one is large enough (Safari
+ * shrinks roughly, and the words break up).
+ *
  *   node scripts/verify-image-sharpness.mjs
  *   node scripts/verify-image-sharpness.mjs --all            # also list images that are fine
  *   node scripts/verify-image-sharpness.mjs --setup classic  # only setups whose name has this
@@ -21,8 +26,11 @@
 
 import { chromium } from "playwright";
 import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { writeSampleClimbs } from "./sts1-sample-climbs.mjs";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = Number(process.env.VERIFY_SHARP_PORT) || 8813;
@@ -37,6 +45,8 @@ const SETUPS = Object.freeze([
   { name: "new look, laptop 2x", path: "/", viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 },
   { name: "new look, monitor 1x", path: "/", viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 },
   { name: "new look, phone 3x", path: "/", viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true },
+  { name: "first game, monitor 1x", path: "/?game=1", viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1, hasClimbs: true },
+  { name: "first game, classic 1x", path: "/?game=1&ui=classic", viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1, hasClimbs: true },
   { name: "classic, laptop 2x", path: "/?ui=classic", viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 },
 ]);
 
@@ -86,6 +96,19 @@ function measureInPage() {
     if (fit === "none") return [natW, natH];
     return [boxW, boxH];
   };
+  /** The turn a card is shown at, its parents' included, in degrees; 0 for any other picture. */
+  const SMALL_CARD_PX = 205;
+  const isCard = (url) => /\/(cards|cards-hd-v\d+|cards-small-v\d+|mad-science-v\d+)\/[^/]+\.webp/.test(url);
+  const angle = (el) => {
+    let sum = 0;
+    for (let node = el; node instanceof Element; node = node.parentElement) {
+      const { transform } = getComputedStyle(node);
+      if (transform === "none") continue;
+      const m = new DOMMatrix(transform);
+      sum += (Math.atan2(m.b, m.a) * 180) / Math.PI;
+    }
+    return Math.abs(sum);
+  };
   const results = [];
   /** Drawn boxes per <img>; file pixels are resolved below. */
   const drawn = [];
@@ -133,7 +156,11 @@ function measureInPage() {
       const file = files[i];
       if (!file || !file.naturalWidth) return;
       const [w, h] = fitted(d.fit, d.boxW, d.boxH, file.naturalWidth, file.naturalHeight);
+      // At two pixels or more per point the two files come out the same, however small.
+      const isLargeFile = dpr < 2 && file.naturalWidth > SMALL_CARD_PX && Math.round(w * dpr) <= SMALL_CARD_PX;
       results.push({
+        // The fan of cards behind the classic look's crest is a picture, not cards to read.
+        fault: !isCard(d.url) || d.img.closest(".crest-fan") ? "" : angle(d.img) > 0.05 ? "at an angle" : isLargeFile ? "large file, small card" : "",
         src: d.url,
         kind: "img",
         file: `${file.naturalWidth}x${file.naturalHeight}`,
@@ -174,7 +201,7 @@ function measureInPage() {
 }
 
 async function openSetup(browser, setup) {
-  const { name, path, ...contextOptions } = setup;
+  const { name, path, hasClimbs, ...contextOptions } = setup;
   const context = await browser.newContext(contextOptions);
   await context.addInitScript((keys) => {
     try { keys.forEach((key) => window.localStorage.setItem(key, "seen")); } catch { /* storage blocked */ }
@@ -183,6 +210,16 @@ async function openSetup(browser, setup) {
   const page = await context.newPage();
   await page.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.SpireVault && !window.SpireVault.__isStub, null, { timeout: BOOT_TIMEOUT_MS });
+  if (hasClimbs) {
+    const folder = mkdtempSync(join(tmpdir(), "sharp-"));
+    try {
+      writeSampleClimbs(folder);
+      await page.setInputFiles("#history-folder-input", join(folder, "SlayTheSpire"));
+      await page.waitForFunction(() => document.querySelectorAll('#overview-body img[src*="/sts1/"]').length > 0, null, { timeout: BOOT_TIMEOUT_MS });
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  }
   await page.waitForSelector("#overview-body .v-ov, #overview-body .kpi-strip", { timeout: BOOT_TIMEOUT_MS });
   return { context, page };
 }
@@ -250,7 +287,11 @@ async function main() {
   let stretched = 0;
   try {
     for (const setup of SETUPS.filter((s) => s.name.includes(only))) {
-      const files = worstPerFile(await audit(browser, setup));
+      const rows = await audit(browser, setup);
+      const files = worstPerFile(rows);
+      const faults = Map.groupBy(rows.filter((r) => r.fault), (r) => `${r.fault}: ${r.where}`);
+      stretched += faults.size;
+      for (const [what, found] of faults) process.stdout.write(`\n  CARD ${what} (${found.length} pictures, ${[...new Set(found.map((r) => r.tab))].join(", ")})`);
       const bad = files.filter((f) => f.ratio > TOLERANCE);
       stretched += bad.length;
       process.stdout.write(`\n== ${setup.name}: ${files.length} images, ${bad.length} stretched past ${TOLERANCE}x\n`);

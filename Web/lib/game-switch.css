@@ -73,8 +73,6 @@ html[data-game="1"] .game-switch [data-show-game="1"] img { filter: none; }
 /* One game only in the apps: nothing to switch. */
 html[data-host="desktop"] .game-switch,
 .game-switch--phone { display: none; }
-/* The logos say which game this is. */
-html[data-host="web"] .sidebar-sub { display: none; }
 
 @media (max-width: 880px) {
   .sidebar .game-switch { display: none; }
@@ -96,7 +94,7 @@ html[data-host="web"] .sidebar-sub { display: none; }
 }
 
 /* What only Slay the Spire 2 has. */
-html[data-game="1"] :is(.nav-row[data-tab="coop"], .toolbar-pulse, .panel-pulse, [data-action="sync-setup"]) { display: none; }
+html[data-game="1"] :is(.nav-row[data-tab="coop"], .nav-row[data-tab="highlights"], .toolbar-pulse, .panel-pulse, [data-action="sync-setup"]) { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .game-switch a, .game-switch img { transition: none; }

@@ -12,7 +12,7 @@
 // Pure: Web/scripts/verify-sts1-parser.mjs loads it into Node.
 // =========================================================================
 
-import { MAX_LOG_CHARS, writeRunLog } from "./run-log.js?v=14";
+import { MAX_LOG_CHARS, writeRunLog } from "./run-log.js?v=24";
 
 /** Run ids of the first game start with this, so an address names its game. */
 export const STS1_ID_PREFIX = "s1-";

@@ -1,23 +1,24 @@
 /* ==========================================================================
-   The Overview's "Last run" widget (lib/ui/overview/last-run.js): one strip
-   with the climber's plate, what happened, the newest cards and the way in.
+   The Overview's "Last run" widget (lib/ui/overview/last-run.js): the
+   climber, what happened and what was held at the end, and over the cards that
+   made the run the way to other runs and climbers. The three columns end on
+   one line, whatever the run holds.
    ========================================================================== */
 .v-lr {
   display: flex;
   flex-direction: column;
   gap: var(--v-space-4);
 }
-.v-lr-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--v-space-2) var(--v-space-4);
-}
-.v-lr-head .v-eyebrow {
+.v-lr-main .v-eyebrow {
   margin: 0;
-  min-width: 9.5em;
 }
-
+.v-lr-date {
+  margin-left: 6px;
+  color: var(--v-text-2);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
 .v-lr-sample {
   display: inline-block;
   margin-left: 6px;
@@ -31,10 +32,17 @@
 }
 
 /* ---- Whose runs ---------------------------------------------------------------- */
+.v-lr-pick {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: pick;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--v-space-2) var(--v-space-4);
+}
 .v-lr-who {
   display: flex;
   gap: 6px;
-  margin-left: auto;
 }
 .v-lr-chip {
   display: grid;
@@ -83,6 +91,7 @@
 /* ---- Older and newer ------------------------------------------------------------- */
 .v-lr-nav {
   display: flex;
+  margin-left: auto;
   align-items: center;
   gap: 8px;
   color: var(--v-text-2);
@@ -132,42 +141,84 @@
 /* ---- The run --------------------------------------------------------------------- */
 .v-lr-body {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: var(--v-space-4) var(--v-space-5);
+  grid-template: "plate main pick" auto "plate main cards" auto "plate relics cards" auto "plate do cards" 1fr / auto minmax(0, 1fr) auto;
+  gap: var(--v-space-3) var(--v-space-6);
+}
+/* A long run's relics do not fit beside the cards: they get the row under them. */
+.v-lr-body.has-many {
+  grid-template: "plate main pick" auto "plate main cards" auto "plate do cards" 1fr "plate relics relics" auto / auto minmax(0, 1fr) auto;
 }
 .v-lr-plate {
+  position: relative;
   display: grid;
   place-items: end center;
-  align-self: stretch;
-  width: 128px;
-  min-height: 148px;
-  overflow: hidden;
+  grid-area: plate;
+  width: 200px;
+  min-height: 236px;
   border: var(--v-outline);
   border-radius: var(--v-radius-md);
   background:
-    radial-gradient(70% 40% at 50% 100%, color-mix(in srgb, var(--v-char) 70%, var(--v-text)) 0%, transparent 100%),
+    radial-gradient(70% 34% at 50% 100%, color-mix(in srgb, var(--v-char) 70%, var(--v-text)) 0%, transparent 100%),
     repeating-linear-gradient(135deg, transparent 0 11px, color-mix(in srgb, var(--v-ink) 12%, transparent) 11px 22px),
     color-mix(in srgb, var(--v-char) 58%, var(--v-ink));
 }
+.v-lr-plate > span {
+  display: grid;
+  place-items: center;
+}
+/* 370 px files and up: sharp at this size on a 2x screen. */
 .v-lr-plate img {
   width: auto;
-  max-width: 88%;
-  height: 128px;
-  margin-bottom: 8px;
+  max-width: 184px;
+  height: 184px;
+  margin-bottom: 14px;
   object-fit: contain;
   object-position: 50% 100%;
 }
 .v-lr-plate img.is-inked {
   filter: var(--v-actor-ink);
 }
+/* The first game's character-select paintings, edge to edge; where each
+   climber stands in theirs is in first-game.css. */
+.v-lr-plate img.is-painting {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  margin: 0;
+  border-radius: calc(var(--v-radius-md) - 2px);
+  object-fit: cover;
+}
+.v-lr-plate svg {
+  width: 96px;
+  height: 96px;
+  margin-bottom: 48px;
+}
+/* How it ended, stuck on the corner of the picture. */
+.v-lr-plate .v-stamp {
+  --stamp: color-mix(in srgb, var(--v-loss) 70%, var(--v-ink));
+  position: absolute;
+  top: 12px;
+  left: -10px;
+  background: var(--v-paper);
+  font-size: 1rem;
+}
+.v-lr-plate .v-stamp[data-result="win"] {
+  --stamp: color-mix(in srgb, var(--v-win) 46%, var(--v-ink));
+}
+.v-lr-plate .v-stamp[data-result="abandon"] {
+  --stamp: var(--v-on-paper-2);
+}
+.v-lr-main {
+  display: flex;
+  flex-direction: column;
+  grid-area: main;
+  gap: 6px;
+  min-width: 0;
+}
 .v-lr-main > * {
   margin: 0;
-}
-.v-lr-date {
-  color: var(--v-text-2);
-  font-size: var(--v-text-sm);
-  font-weight: 600;
 }
 .v-lr-name {
   display: flex;
@@ -175,157 +226,194 @@
   align-items: baseline;
   gap: 0 10px;
   font-family: var(--v-font-display);
-  font-size: 1.75rem;
+  font-size: 2.25rem;
   font-weight: var(--v-display-weight);
-  line-height: 1.15;
+  line-height: 1.05;
 }
 /* The display face's old-style zero reads "Ao". */
 .v-lr-mode {
   color: var(--v-title);
-  font: 800 1rem / 1 var(--v-font-text);
+  font: 800 1.125rem / 1 var(--v-font-text);
 }
 .v-lr-fate {
+  font-size: var(--v-text-md);
   font-weight: 700;
   text-wrap: balance;
 }
-.v-lr-main .v-lr-facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px var(--v-space-4);
-  margin-top: 4px;
-  color: var(--v-text-2);
-  font-size: var(--v-text-sm);
-  font-weight: 600;
+.v-lr-main .v-lr-bar {
+  margin-top: 6px;
 }
-.v-lr-main .v-lr-relics {
+.v-lr-relics {
   display: flex;
-  flex-wrap: wrap;
+  grid-area: relics;
   align-items: center;
-  gap: 6px;
-  margin-top: 10px;
+  gap: 0 8px;
+  min-width: 0;
+  margin-left: -4px;
+}
+.v-lr-rest {
+  display: none;
+  flex: none;
+  min-width: 44px;
+  height: 40px;
+  padding: 0 10px;
+  border: var(--v-outline);
+  border-radius: var(--v-radius-pill);
+  background: var(--v-surface-2);
+  color: var(--v-text);
+  font: 800 var(--v-text-sm) / 1 var(--v-font-text);
+  cursor: pointer;
+}
+/* 205 px files (410 on a 2x screen): never drawn larger than that. */
+.v-lr-cards {
+  display: flex;
+  grid-area: cards;
+  align-items: start;
+  gap: 14px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
-.v-lr :is(.v-lr-relics, .v-lr-cards) button {
+.v-lr-cards button {
+  position: relative;
   display: block;
+  width: clamp(124px, 12cqi, 176px);
   padding: 0;
   border: 0;
   border-radius: 6px;
   background: none;
+  color: var(--v-text-2);
   cursor: pointer;
 }
-.v-lr :is(.v-lr-relics, .v-lr-cards) button:focus-visible {
+.v-lr-why {
+  display: block;
+  margin-top: 6px;
+  font: 700 var(--v-text-sm) / 1.2 var(--v-font-text);
+  text-align: center;
+  text-wrap: balance;
+}
+.v-lr :is(.v-lr-cards button, .v-lr-rest):focus-visible {
   outline: 3px solid var(--v-title);
   outline-offset: 2px;
 }
-.v-lr-relics img {
-  display: block;
-  width: 34px;
-  height: 34px;
-  object-fit: contain;
-}
-.v-lr-more {
-  color: var(--v-text-2);
-  font-size: var(--v-text-sm);
-  font-weight: 800;
-}
-.v-lr-cards {
-  display: flex;
-  margin: 0;
-  padding: 0 0 0 26px;
-  list-style: none;
-}
-.v-lr-cards li {
-  margin-left: -26px;
+.v-lr-cards .rp-card-face {
   transition: transform var(--v-dur-1) ease;
 }
-.v-lr-cards li:is(:hover, :focus-within) {
-  z-index: 1;
+.v-lr-cards li:is(:hover, :focus-within) .rp-card-face {
   transform: translateY(-6px);
 }
-/* As wide as the strip allows: under about 110px a card's words are lost on a
-   screen with one pixel per point. */
-.v-lr-cards img {
-  display: block;
-  width: clamp(112px, 10.4cqi, 144px);
-  height: auto;
-  filter: drop-shadow(2px 2px 0 var(--v-ink));
-}
-.v-lr-end {
+.v-lr-do {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--v-space-4);
-  min-width: 132px;
+  flex-wrap: wrap;
+  grid-area: do;
+  align-self: end;
+  gap: 10px;
 }
-.v-lr-end .v-btn {
+.v-lr-do .v-btn {
   min-height: 44px;
   white-space: nowrap;
 }
 
+/* ---- The whole run, right here ----------------------------------------------------- */
+.v-lr-open svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.v-lr-open[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.v-lr-whole {
+  display: grid;
+  gap: var(--v-space-4);
+}
+.v-lr-whole[hidden] {
+  display: none;
+}
+
 /* ---- Narrower --------------------------------------------------------------------- */
 @container v-w (width < 1080px) {
-  .v-lr-cards li:nth-last-child(n + 4) {
-    display: none;
+  .v-lr-body,
+  .v-lr-body.has-many {
+    grid-template: "pick pick" auto "plate main" auto "plate relics" auto "plate do" 1fr "cards cards" auto / auto minmax(0, 1fr);
+    gap: var(--v-space-3) var(--v-space-5);
   }
-}
-@container v-w (width < 940px) {
-  .v-lr-body {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+  .v-lr-cards li {
+    flex: 0 1 25%;
   }
-  .v-lr-cards {
-    display: none;
+  .v-lr-cards button {
+    width: 100%;
+    max-width: 205px;
+    margin-inline: auto;
   }
 }
 @container v-w (width < 560px) {
-  .v-lr-head {
-    justify-content: space-between;
-  }
-  .v-lr-head .v-eyebrow {
-    min-width: 0;
-  }
-  .v-lr-who {
-    order: 3;
-    flex: 1 0 100%;
-    justify-content: space-between;
-    margin: 0;
-  }
   .v-lr-chip {
     flex: 0 1 44px;
     height: 44px;
+  }
+  .v-lr-who {
+    flex: 1 0 100%;
+  }
+  .v-lr-nav {
+    flex: 1 0 100%;
+    justify-content: space-between;
   }
   .v-lr-arrow {
     width: 44px;
     height: 44px;
   }
-  .v-lr-body {
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: start;
+  .v-lr-body,
+  .v-lr-body.has-many {
+    grid-template: "pick pick" auto "plate main" auto "relics relics" auto "do do" auto "cards cards" auto / auto minmax(0, 1fr);
+    gap: var(--v-space-4) var(--v-space-3);
   }
-  /* A thumb's worth of room around each relic. */
-  .v-lr-main .v-lr-relics {
-    gap: 0;
-    margin-inline: -5px;
-  }
-  .v-lr .v-lr-relics button {
-    padding: 5px;
+  .v-lr-date {
+    display: block;
+    margin: 2px 0 0;
   }
   .v-lr-plate {
-    width: 92px;
-    min-height: 120px;
+    width: 108px;
+    min-height: 150px;
   }
   .v-lr-plate img {
-    height: 96px;
+    max-width: 96px;
+    height: 104px;
+    margin-bottom: 10px;
   }
-  .v-lr-end {
-    grid-column: 1 / -1;
-    flex-direction: row;
-    justify-content: space-between;
+  .v-lr-plate .v-stamp {
+    top: 6px;
+    left: -6px;
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+  }
+  .v-lr-name {
+    font-size: 1.625rem;
+  }
+  .v-lr-relics:not([data-all]) li:nth-child(n + 8) {
+    display: none;
+  }
+  .v-lr-relics:not([data-all]) .v-lr-rest {
+    display: block;
+  }
+  .v-lr-cards {
+    gap: 8px;
+  }
+  .v-lr-why {
+    font-size: 0.75rem;
+  }
+  .v-lr-do .v-btn {
+    flex: 1 1 auto;
+    justify-content: center;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .v-lr-chip,
-  .v-lr-cards li {
+  .v-lr-cards .rp-card-face {
     transition: none;
   }
 }

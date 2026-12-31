@@ -9,7 +9,7 @@
 // module only reads it, so nothing can disagree about which game it is.
 //
 // Slay the Spire's runs live in this browser only: no Steam copy, no co-op,
-// no SpireVault Sync. The desktop apps and the overlay always show
+// no Highlights, no SpireVault Sync. The desktop apps and the overlay always show
 // Slay the Spire 2.
 //
 // Pure apart from showGame(). Web/scripts/verify-game-shelves.mjs runs it in
@@ -33,8 +33,8 @@
 
 const STORAGE_GAME = "vault.web.game";
 
-/** The last tabs either game leaves out. */
-const ONLY_IN_TWO = Object.freeze(["coop", "beta", "overlay"]);
+/** Tabs the first game leaves out. Highlights is there because its runs are Slay the Spire 2's, and would be drawn with the first game's art. */
+const ONLY_IN_TWO = Object.freeze(["coop", "highlights", "beta", "overlay"]);
 
 /** @type {Readonly<Record<GameNumber, GameFacts>>} */
 export const GAMES = Object.freeze({
@@ -96,6 +96,11 @@ export function gameKey(key, game = GAME) {
 /** Which game a loaded run belongs to; its id says so (lib/sts1-run-parser.js). @param {{ id?: unknown }} run @returns {GameNumber} */
 export function gameOfRun(run) {
   return String(run?.id ?? "").startsWith("s1-") ? 1 : 2;
+}
+
+/** The name an event is counted under: imports of the first game apart, so they never pass for Slay the Spire 2's. @param {string} reason @param {GameNumber} [game] */
+export function countedAs(reason, game = GAME) {
+  return game === 1 && reason.startsWith("ingest-") ? `sts1-${reason}` : reason;
 }
 
 /** The side this visitor chose or looked at last, or null when they never did. @returns {GameNumber | null} */

@@ -5,7 +5,7 @@
 // a fastest one. Pure: no DOM.
 // =========================================================================
 
-import { countsTowardStreak } from "./stat-filters.js?v=20";
+import { countsTowardStreak } from "./stat-filters.js?v=30";
 
 /**
  * @typedef {Object} ClimberRecord

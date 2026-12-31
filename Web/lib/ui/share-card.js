@@ -18,7 +18,7 @@ import { STAGE_BACKDROPS } from "./stage-backdrops.js?v=1";
 export const SHARE_CARD_SIZE = Object.freeze({ width: 1200, height: 630, scale: 2 });
 
 /** How many relic tokens and card faces fit before "+N". */
-export const SHARE_CARD_LIMITS = Object.freeze({ relics: 14, cards: 8 });
+export const SHARE_CARD_LIMITS = Object.freeze({ relics: 18, cards: 8 });
 
 const W = SHARE_CARD_SIZE.width;
 const H = SHARE_CARD_SIZE.height;
@@ -427,7 +427,7 @@ function drawRelics(ctx, palette, model, images) {
   drawLabel(ctx, palette, `Relics · ${model.relicTotal}`, MARGIN, labelBaseline);
   const top = labelBaseline + 12;
   const size = 50;
-  const step = 60;
+  const step = 58;
   if (model.relics.length === 0) {
     ctx.font = `600 16px ${FONT_TEXT}`;
     ctx.fillStyle = palette.onPaper2;
@@ -436,36 +436,19 @@ function drawRelics(ctx, palette, model, images) {
   }
   let x = MARGIN;
   for (const relic of model.relics) {
-    const centreX = x + size / 2;
-    const centreY = top + size / 2;
-    withShadow(ctx, palette.ink, () => {
-      ctx.beginPath();
-      ctx.arc(centreX, centreY, size / 2, 0, Math.PI * 2);
-      ctx.fillStyle = palette.paper2;
-      ctx.fill();
-    }, 3);
     const image = images.relics && images.relics.get(relic.id);
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(centreX, centreY, size / 2 - 2, 0, Math.PI * 2);
-    ctx.clip();
     if (image) {
-      drawCover(ctx, image, x + 5, top + 5, size - 10, size - 10);
+      // Bare, as on the run page: a ring around them makes them hard to tell apart.
+      withShadow(ctx, palette.ink, () => drawCover(ctx, image, x, top, size, size), 2);
     } else {
       ctx.fillStyle = palette.onPaper;
       ctx.font = `800 22px ${FONT_TEXT}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText((relic.label[0] || "?").toUpperCase(), centreX, centreY + 1);
+      ctx.fillText((relic.label[0] || "?").toUpperCase(), x + size / 2, top + size / 2 + 1);
       ctx.textAlign = "left";
       ctx.textBaseline = "alphabetic";
     }
-    ctx.restore();
-    ctx.beginPath();
-    ctx.arc(centreX, centreY, size / 2, 0, Math.PI * 2);
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = palette.ink;
-    ctx.stroke();
     x += step;
   }
   const more = model.relicTotal - model.relics.length;

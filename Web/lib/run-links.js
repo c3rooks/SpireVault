@@ -11,8 +11,8 @@
 // picture. Web/scripts/verify-run-link-page.mjs loads this into Node.
 // =========================================================================
 
-import { fromWire, toWire } from "./cloud-run-wire.js?v=19";
-import { readRunLog } from "./run-log.js?v=14";
+import { fromWire, toWire } from "./cloud-run-wire.js?v=26";
+import { readRunLog } from "./run-log.js?v=24";
 
 const LINK_ID = /^[2-9A-HJ-NP-Za-km-z]{12}$/;
 const PATH = /^\/r\/([2-9A-HJ-NP-Za-km-z]{12})\/?$/;
@@ -50,7 +50,8 @@ function reasonFor(status, error) {
  */
 export async function createRunLink(run, picture, { headers, fetch: send = fetch }) {
   const form = new FormData();
-  form.set("run", JSON.stringify(toWire(run)));
+  // The history goes once: whole where this device has it, else the Steam copy's line.
+  form.set("run", JSON.stringify(toWire(run?.log ? { ...run, history: undefined } : run)));
   if (run?.log) form.set("log", run.log);
   if (picture) form.set("picture", picture, "run.jpg");
   try {

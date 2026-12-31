@@ -4,11 +4,11 @@
 // climber the second game does not have (Watcher) gives way to the shared one
 // with the most climbs. Styles: styles/src/surfaces/overview-then-now.css.
 
-import { GAMES } from "../../game.js?v=14";
-import { climberRecord, climberToCompare, clock } from "../../then-now.js?v=14";
+import { GAMES } from "../../game.js?v=27";
+import { climberRecord, climberToCompare, clock } from "../../then-now.js?v=24";
 import { esc } from "../html.js?v=1";
 import { STAGE_ACTOR_ART } from "../stage-actors.js?v=2";
-import { sectionTitleHtml } from "../views.js?v=10";
+import { sectionTitleHtml } from "../views.js?v=20";
 
 const SHARED = Object.freeze(GAMES[1].roster.filter((key) => GAMES[2].roster.includes(key)));
 

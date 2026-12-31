@@ -146,8 +146,9 @@ function evaluatePlaceholder(p, scope, current) {
     case "diff":
       if (!(value instanceof Var)) throw new Error(`diff() on non-var {${p.selector}}`);
       return value.highlightedString();
-    case "inverseDiff":
-      throw new Error("inverseDiff() is not supported");
+    case "inverseDiff": // a number that is better when lower: the same words, the same green when an upgrade changed it
+      if (!(value instanceof Var)) throw new Error(`inverseDiff() on non-var {${p.selector}}`);
+      return value.highlightedString();
     case "energyIcons": {
       if (typeof value === "string") return iconRun(Number(p.options), Number(p.options), energyIcon(value === "colorless" ? scope.__colorlessEnergy : value));
       return iconRun(Math.trunc(numeric(value)), value, energyIcon(scope.energyPrefix === "colorless" ? scope.__colorlessEnergy : scope.energyPrefix));
@@ -185,19 +186,30 @@ function evaluatePlaceholder(p, scope, current) {
   }
 }
 
+/**
+ * Values the compiled constructor works out instead of naming: these cards
+ * grow over a run (CurrentDamage, CurrentBlock) and start here.
+ */
+const STARTS_AT = Object.freeze({ TheScythe: { Damage: 13 }, GeneticAlgorithm: { Block: 1 } });
+
+/** What Mad Science can be built with (TinkerTimeRider 1 to 9, as a save writes it); three for each card type. */
+export const MAD_SCIENCE_RIDERS = Object.freeze(["Sapping", "Violence", "Choking", "Energized", "Wisdom", "Chaos", "Expertise", "Curious", "Improvement"]);
+
 /* ------------------------------------------------------------- public --- */
 
 /**
  * @param {object} card  an entry of card-data.json
  * @param {string} template  the localized description
- * @param {{ upgraded: boolean, keywordTitles: Record<string,string>, colorlessEnergy?: string }} options
+ * @param {{ upgraded: boolean, keywordTitles: Record<string,string>, colorlessEnergy?: string, rider?: string }} options
+ *   rider: one of MAD_SCIENCE_RIDERS, for that card
  * @returns {string} BBCode
  */
-export function cardDescription(card, template, { upgraded, keywordTitles, colorlessEnergy = "colorless" }) {
+export function cardDescription(card, template, { upgraded, keywordTitles, colorlessEnergy = "colorless", rider = "" }) {
   const vars = new Map();
   for (const v of card.vars) {
-    if (v.name == null || v.base == null) continue;
-    const value = upgraded ? v.base + v.upgrade : v.base;
+    const start = v.base ?? STARTS_AT[card.class]?.[v.name];
+    if (v.name == null || start == null) continue;
+    const value = upgraded ? start + v.upgrade : start;
     vars.set(v.name, new Var(v.name, value, upgraded && v.upgraded));
   }
   // CalculatedVar: shows its CalculationBase var out of combat (Calculate()
@@ -209,8 +221,16 @@ export function cardDescription(card, template, { upgraded, keywordTitles, color
     const baseVar = card.vars.find((x) => x.name === "CalculationBase");
     vars.set(v.name, new Var(v.name, base.value, upgraded && baseVar.upgrade !== 0));
   }
+  // A few of those vars are built in a way the extractor cannot name: the text
+  // still asks for {CalculatedDamage}, and the base is what it shows.
+  const calculationBase = card.vars.find((v) => v.name === "CalculationBase");
+  const calculated = calculationBase ? new Var("Calculated", vars.get("CalculationBase").value, upgraded && calculationBase.upgrade !== 0) : null;
   const scope = {
+    ...(calculated ? { CalculatedDamage: calculated, CalculatedBlock: calculated } : {}),
     ...Object.fromEntries(vars),
+    CardType: card.type,
+    HasRider: rider !== "",
+    ...Object.fromEntries(MAD_SCIENCE_RIDERS.map((name) => [name, name === rider])),
     IfUpgraded: { display: upgraded ? 1 : 0 },
     OnTable: false,
     InCombat: false,

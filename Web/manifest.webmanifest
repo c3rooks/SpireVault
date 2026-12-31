@@ -1,7 +1,7 @@
 {
   "name": "SpireVault",
   "short_name": "SpireVault",
-  "description": "Stats, runs and co-op for Slay the Spire 2.",
+  "description": "Stats and runs for Slay the Spire and Slay the Spire 2, and co-op for the second.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

@@ -4,7 +4,7 @@
  */
 
 const APP_ORIGIN = "https://app.spirevault.app";
-const DEFAULT_IMAGE = `${APP_ORIGIN}/assets/og-crest-v1.png`;
+const DEFAULT_IMAGE = `${APP_ORIGIN}/assets/og-crest-v2.png`;
 export const RUN_LINK_ID = /^[2-9A-HJ-NP-Za-km-z]{12}$/;
 
 /** Name and edge color per climber, as the app shows them. */
@@ -18,6 +18,9 @@ const CLIMBERS = Object.freeze({
   watcher: ["Watcher", "#b06cf0"],
 });
 const MODES = Object.freeze({ daily: "in a daily", blitz: "in Blitz", dread: "in Dread", custom: "in a custom run" });
+
+/** Which game a run is from; its id says so (lib/game.js, gameOfRun). @param {any} run */
+const gameTitle = (run) => (String(run.id ?? "").startsWith("s1-") ? "Slay the Spire" : "Slay the Spire 2");
 
 /** "knights_elite" -> "Knights Elite" @param {string} slug */
 function titleCase(slug) {
@@ -55,6 +58,7 @@ export function runEmbed(link, origin = APP_ORIGIN) {
     : run.wasAbandoned === true ? `${name} turned back${floor ? ` on floor ${floor}` : ""}`
     : `${name} fell${floor ? ` on floor ${floor}` : ""}`;
   const facts = [
+    gameTitle(run),
     run.won !== true && run.wasAbandoned !== true && typeof run.killedBy === "string" && run.killedBy ? `Slain by ${titleCase(run.killedBy)}` : "",
     run.won === true && floor ? `${floor} floors` : "",
     Number.isFinite(run.playTimeSeconds) && run.playTimeSeconds > 0 ? clock(run.playTimeSeconds) : "",
@@ -64,7 +68,7 @@ export function runEmbed(link, origin = APP_ORIGIN) {
   ].filter(Boolean);
   return {
     title: [end, where(run)].filter(Boolean).join(" "),
-    description: `${facts.join(" · ")}${facts.length ? ". " : ""}Open it for the path, the deck and every card's floor.`,
+    description: `${facts.join(" · ")}. Open it for the path, the deck and every card's floor.`,
     image: link?.hasPicture === true ? `${origin}/api/run-links/${link.id}/picture` : DEFAULT_IMAGE,
     url: `${origin}/r/${link?.id ?? ""}`,
     color,

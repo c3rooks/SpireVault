@@ -10,15 +10,15 @@
 // (stats wording, names, art paths) so both looks keep computing every number
 // the same way.
 
-import { IS_FIRST_GAME } from "../../game.js?v=14";
+import { IS_FIRST_GAME } from "../../game.js?v=27";
 import { esc } from "../html.js?v=1";
-import { handHtml, winRateHtml, charactersHtml, relicsHtml, sectionTitleHtml, overviewHtml } from "../views.js?v=10";
+import { handHtml, winRateHtml, charactersHtml, relicsHtml, sectionTitleHtml, overviewHtml } from "../views.js?v=20";
 import { trendChartHtml, floorChartHtml } from "../charts.js?v=2";
 import { createLayout, columnPlan } from "./layout.js?v=1";
-import { MORE_WIDGETS, VISIT_WIDGET } from "./widgets-more.js?v=16";
-import { SHOWCASE_WIDGETS } from "./widgets-showcase.js?v=10";
-import { LAST_RUN_WIDGET } from "./last-run.js?v=14";
-import { THEN_NOW_WIDGET } from "./then-now.js?v=14";
+import { MORE_WIDGETS, VISIT_WIDGET } from "./widgets-more.js?v=29";
+import { SHOWCASE_WIDGETS } from "./widgets-showcase.js?v=21";
+import { LAST_RUN_WIDGET } from "./last-run.js?v=27";
+import { THEN_NOW_WIDGET } from "./then-now.js?v=27";
 
 const RECENT_PATH_RUNS = 20;
 const RECENT_FORM_RUNS = 10;

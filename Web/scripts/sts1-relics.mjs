@@ -7,7 +7,7 @@
 // =========================================================================
 
 import { EnumValue, Opaque, createMachine } from "./sts1-cards-classfile.mjs";
-import { slugId } from "../lib/sts1-run-parser.js?v=14";
+import { slugId } from "../lib/sts1-run-parser.js?v=24";
 
 const RELICS = "com/megacrit/cardcrawl/relics/";
 const POTIONS = "com/megacrit/cardcrawl/potions/";

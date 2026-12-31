@@ -15,7 +15,7 @@
 // Tier colours are never passed in: each element carries data-tier and the
 // colour is a token chosen in styles/src/surfaces/ascensions.css.
 
-import { IS_FIRST_GAME } from "../game.js?v=14";
+import { IS_FIRST_GAME } from "../game.js?v=27";
 import { esc, fixed, clamp } from "./html.js?v=1";
 import { segmentedHtml, summaryHtml } from "./filter-controls.js?v=1";
 

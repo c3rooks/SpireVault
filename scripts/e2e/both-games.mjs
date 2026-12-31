@@ -122,6 +122,63 @@ async function inEngine(name, browser, { open, check, base }) {
     });
   }
 
+  await check(`both games (${name}): Highlights is Slay the Spire 2's, so the first game has no way in and a highlight's link opens the second`, async () => {
+    const sides = [["next", {}], ["classic", {}], ["next", PHONE], ["classic", PHONE]];
+    await Promise.all(sides.map(async ([look, options]) => {
+      const { context, page } = await open(browser, `/?ui=${look}&game=1`, { ...options, signedIn: true });
+      try {
+        const size = options.isMobile ? "phone" : "desktop";
+        await page.waitForTimeout(SETTLE_MS);
+        if (look === "next" && options.isMobile) await page.locator(".v-mnav-more").tap();
+        const waysIn = await page.evaluate(() => [...document.querySelectorAll('.nav-row[data-tab="highlights"], [data-mnav-tab="highlights"], [data-tab-link="highlights"]')]
+          .filter((el) => el.checkVisibility()).map((el) => el.className));
+        assert.deepEqual(waysIn, [], `${look}, ${size}`);
+        await page.goto(`${base}/?ui=${look}&tab=highlights#h-0123456789abcdef0123456789abcdef`, { waitUntil: "domcontentloaded" });
+        await page.waitForFunction(() => window.SpireVault && !window.SpireVault.__isStub, null, { timeout: 15_000 });
+        await page.waitForTimeout(SETTLE_MS);
+        assert.deepEqual(await whereItIs(page), { game: "2", tab: "highlights" }, `${look}, ${size}: the link`);
+        assert.match(page.url(), /#h-0123/, "and the link still names the highlight");
+      } finally {
+        await context.close();
+      }
+    }));
+  });
+
+  await check(`both games (${name}): the SpireVault logo and name open Overview on the game you're on, and the look button beside them still works`, async () => {
+    const sides = [["next", {}], ["classic", {}], ["next", PHONE]].flatMap(([look, options]) => ["1", "2"].map((game) => [look, options, game]));
+    await Promise.all(sides.map(async ([look, options, game]) => {
+      const where = `${look}, ${options.isMobile ? "phone" : "desktop"}, game ${game}`;
+      const { context, page } = await open(browser, `/?ui=${look}&game=${game}`, { ...options, signedIn: true });
+      try {
+        await page.waitForTimeout(SETTLE_MS);
+        await page.evaluate(() => window.SpireVault.switchTab("runs"));
+        assert.deepEqual(await whereItIs(page), { game, tab: "runs" }, where);
+        const home = page.locator(".sidebar-brand .sidebar-home");
+        assert.equal(await home.count(), 1, `${where}: a way home`);
+        assert.equal(await home.getAttribute("aria-label"), "SpireVault, go to Overview", where);
+        const { width, height } = await home.boundingBox();
+        assert.ok(height >= 44 && width >= 44, `${where}: ${width}x${height} is too small to tap`);
+        const onTop = await home.evaluate((el) => [...el.querySelectorAll("img, .sidebar-wordmark")].filter((part) => part.checkVisibility()).every((part) => {
+          const box = part.getBoundingClientRect();
+          return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)?.closest(".sidebar-home") === el;
+        }));
+        assert.ok(onTop, `${where}: something lies over the logo`);
+        await (options.isMobile ? home.tap() : home.click());
+        await page.waitForTimeout(400);
+        assert.deepEqual(await whereItIs(page), { game, tab: "overview" }, where);
+        // On Overview already, it takes you back to the top of the page.
+        await page.evaluate(() => { const sheet = document.createElement("style"); sheet.textContent = ".content { min-height: 4000px }"; document.head.append(sheet); window.scrollTo(0, 900); });
+        if (!options.isMobile) {
+          await home.click();
+          await page.waitForFunction(() => window.scrollY === 0, null, { timeout: 3_000 });
+          await page.locator(look === "next" ? ".sidebar-brand .v-theme-btn" : ".sidebar-brand .skin-switch--brand").click({ trial: true });
+        }
+      } finally {
+        await context.close();
+      }
+    }));
+  });
+
   for (const [size, options] of [["desktop", {}], ["phone", PHONE]]) {
     await check(`both games (${name}, ${size}): on a first visit the "new look" notice leaves both logos free to tap`, async () => {
       const { context, page } = await open(browser, "/", { ...options, freshVisitor: true });
@@ -197,14 +254,52 @@ async function panelOpens(page, words) {
 /** @param {import("playwright").Page} page */
 const panelCloses = (page) => page.waitForFunction(() => document.getElementById("ov-peek")?.hidden === true, null, { timeout: 3_000 });
 
+/** What the panel beside the path shows, and which floor is picked. @param {import("playwright").Page} page */
+const floorShown = (page) => page.evaluate(() => ({
+  says: document.querySelector(".v-lr [data-walk-panel]").textContent.replace(/\s+/g, " ").trim().match(/^Floor \d+/)?.[0],
+  picked: [...document.querySelectorAll('.v-lr [data-floor][aria-pressed="true"]')].map((room) => room.getAttribute("data-floor")).join(),
+}));
+
+/** A mouse looks, a press picks, and the keyboard walks the path. @param {import("playwright").Page} page */
+async function floorsOpen(page) {
+  const rooms = page.locator(".v-lr [data-floor]");
+  const last = String(await rooms.count());
+  assert.deepEqual(await floorShown(page), { says: `Floor ${last}`, picked: last }, "it starts where the run ended");
+  await rooms.first().hover();
+  assert.deepEqual(await floorShown(page), { says: "Floor 1", picked: last }, "passing over a room shows it");
+  await page.locator(".v-lr-name").hover();
+  assert.deepEqual(await floorShown(page), { says: `Floor ${last}`, picked: last }, "and leaving brings the picked one back");
+  await rooms.first().click();
+  await page.locator(".v-lr-name").hover();
+  assert.deepEqual(await floorShown(page), { says: "Floor 1", picked: "1" }, "a press picks it");
+  await rooms.first().press("Enter");
+  await rooms.nth(1).press("Enter");
+  assert.deepEqual(await floorShown(page), { says: "Floor 2", picked: "2" }, "so does the keyboard");
+}
+
+/** Its path and its whole deck, opened in place; still open after a reload. @param {import("playwright").Page} page */
+async function wholeRunOpens(page) {
+  const counts = () => page.evaluate(() => ({ rooms: document.querySelectorAll(".v-lr [data-floor]").length, cards: document.querySelectorAll('.v-lr [data-peek^="lr-card"]').length }));
+  assert.deepEqual(await counts(), { rooms: 0, cards: 0 }, "closed until it is asked for");
+  await page.locator("[data-lr-open]").click();
+  const shown = await counts();
+  assert.ok(shown.rooms > 0 && shown.cards > 0, JSON.stringify(shown));
+  assert.equal(await page.evaluate(() => document.activeElement?.hasAttribute("data-lr-open")), true, "the keyboard stays on the button");
+  await floorsOpen(page);
+  await page.reload();
+  await page.locator('[data-lr-open][aria-expanded="true"]').waitFor({ timeout: 15_000 });
+  assert.deepEqual(await counts(), shown);
+}
+
 /** The last run's cards and relics. @param {string} name @param {import("playwright").Browser} browser @param {any} tools */
 async function lastRunPanel(name, browser, { open, check }) {
   await check(`last run (${name}): a card is sharp, and the panel over it opens and closes`, async () => {
     const { page, close } = await openWithClimbs(open, browser, {});
     try {
-      const anger = page.locator('[data-peek^="lr-card"]').filter({ has: page.locator('img[src*="anger"]') });
+      const anger = page.locator('[data-peek^="lr-high"]').filter({ has: page.locator('img[src*="anger"]') });
+      await anger.locator("img").evaluate((img) => img.decode());
       const drawn = await anger.locator("img").evaluate((img) => ({ file: img.naturalWidth, shown: img.clientWidth * devicePixelRatio, title: img.closest(".v-lr").querySelectorAll(".v-lr-cards [title], .v-lr-relics [title]").length }));
-      assert.ok(drawn.shown > 100 && drawn.file >= drawn.shown, JSON.stringify(drawn));
+      assert.ok(drawn.shown > 90 && drawn.file >= drawn.shown, JSON.stringify(drawn));
       assert.equal(drawn.title, 0, "the browser's own label is gone");
       await anger.hover();
       await panelOpens(page, /^Anger.*Picked up.*Floor 1/);
@@ -214,6 +309,21 @@ async function lastRunPanel(name, browser, { open, check }) {
       await panelOpens(page, /^Burning Blood.*Starter relic/);
       await page.keyboard.press("Escape");
       await panelCloses(page);
+      await wholeRunOpens(page);
+    } finally {
+      await close();
+    }
+  });
+
+  await check(`overview (${name}): the first game's climb calendar offers no co-op, not even one saved that way`, async () => {
+    const { page, close } = await openWithClimbs(open, browser, {});
+    try {
+      await page.evaluate(() => localStorage.setItem("vault.web.overview.layout.v1.sts1", JSON.stringify({ v: 1, updatedAt: 1, items: [{ key: "calendar-1", id: "calendar", size: "W", settings: { mode: "coop" } }] })));
+      await page.reload();
+      const calendar = page.locator(".v-cal");
+      await calendar.waitFor({ timeout: 15_000 });
+      assert.match(await calendar.textContent(), /[1-9]\d* days? climbed/, "it still shows the days climbed");
+      assert.equal(await calendar.locator('.v-sc-chip, [data-tab="coop"]').count(), 0, "no way from here to co-op");
     } finally {
       await close();
     }

@@ -5,8 +5,8 @@
 // page's buttons, where the link can also be stopped.
 // =========================================================================
 
-import { createRunLink, myRunLinks, removeRunLink, runLinkUrl } from "./run-links.js?v=14";
-import { shareHtml } from "./run-page-view.js?v=14";
+import { createRunLink, myRunLinks, removeRunLink, runLinkUrl } from "./run-links.js?v=24";
+import { shareHtml } from "./run-page-view.js?v=24";
 
 /** Drawing the picture waits on art; without it the link still works. */
 const PICTURE_TIMEOUT_MS = 6_000;

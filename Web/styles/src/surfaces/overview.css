@@ -253,7 +253,7 @@
 }
 .v-char:hover {
   box-shadow: var(--v-shadow-sm);
-  transform: translateY(-6px) rotate(-1.2deg);
+  transform: translateY(-4px);
 }
 /* The portrait plate grows to fill the banner, so five banners always fill
    their panel however tall the neighbouring panel is. */
@@ -357,16 +357,16 @@
 }
 .v-char-bar {
   width: 100%;
-  height: 7px;
+  height: 8px;
   margin-top: 6px;
   overflow: hidden;
   border-radius: var(--v-radius-pill);
-  background: var(--v-well);
+  background: color-mix(in srgb, var(--v-text) 18%, var(--v-bg-deep));
 }
+/* Cut straight, so a low rate reads as the start of a bar and not as a dot. */
 .v-char-bar i {
   display: block;
   height: 100%;
-  border-radius: inherit;
   background: var(--v-char);
   transform-origin: 0 50%;
 }
@@ -383,28 +383,45 @@
   opacity: 0.6;
 }
 
-/* "🔥 9 in a row": the climber's current win streak, on its own line under
-   the record, tinted with the win colour as the hand's Win streak card is.
-   A banner without a streak keeps the line empty (.is-empty) whenever a
-   neighbour has one, so the bars stay level. */
+/* The best streak it ever had; the one it is on now sits on the portrait. */
+.v-char-streaks {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 100%;
+}
+.v-char-streaks:empty {
+  display: none;
+}
+.v-char-best {
+  margin-top: 4px;
+  color: var(--v-text-2);
+  font: 700 12px / 1.3 var(--v-font-text);
+  white-space: nowrap;
+}
+.v-char-best b {
+  color: var(--v-text);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* "🔥 9 in a row": the climber's current win streak, pinned on the corner of
+   the portrait, so a banner without one has no hole in its lines. */
 .v-char-streak {
+  position: absolute;
+  top: 7px;
+  left: 7px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 3px;
-  max-width: calc(100% + 2 * var(--char-bleed, 6px));
-  min-height: 20px;
-  margin: 3px calc(-1 * var(--char-bleed, 6px)) 0;
-  padding: 0 7px 0 5px;
+  min-height: 22px;
+  padding: 0 8px 0 5px;
   border-radius: var(--v-radius-pill);
-  background: color-mix(in srgb, var(--v-win) 16%, transparent);
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--v-win) 45%, transparent);
+  background: var(--v-ink);
   color: var(--v-win);
   font: 800 11px / 1 var(--v-font-text);
   white-space: nowrap;
-}
-.v-char-streak.is-empty {
-  visibility: hidden;
 }
 /* The flame burns warm (gold into red); the count keeps the win colour. */
 .v-char-streak svg {
@@ -423,7 +440,8 @@
    1180–1300px windows) the tag keeps the flame and count; the tooltip and
    the banner's label still say "in a row". */
 @container v-char (max-width: 75.98px) {
-  .v-char-streak-unit {
+  .v-char-streak-unit,
+  .v-char-best-unit {
     display: none;
   }
   .v-char-streak b {
@@ -600,15 +618,19 @@
   .v-char-wr {
     grid-row: 1 / span 3;
   }
-  .v-char-streak {
+  .v-char-streaks {
+    flex-flow: row wrap;
     grid-row: 3;
     grid-column: 2;
     justify-self: start;
-    max-width: 100%;
-    margin: 4px 0 0;
+    gap: 2px 10px;
+    margin-top: 4px;
   }
-  .v-char-streak.is-empty {
-    display: none;
+  .v-char-streak {
+    position: static;
+  }
+  .v-char-best {
+    margin: 0;
   }
   .v-chars-filters {
     flex: 1 1 100%;

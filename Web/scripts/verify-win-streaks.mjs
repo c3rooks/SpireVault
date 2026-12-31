@@ -92,9 +92,23 @@ check("it keeps its place when a new run comes in, and follows one climber", () 
   assert.equal(placeOf([], { climber: "all", runId: null }).index, -1);
 });
 
+/** A run as script.js's runGlance hands it over. @param {string} text what every word of it says */
+function glanceOf(text) {
+  const item = { title: text, icon: text, label: text, src: text, large: text, sub: text, say: text, key: text, id: text };
+  const card = { ...item, tag: text, line: text, rows: [{ label: text, value: text }], floor: 3, enchant: { label: text, src: text }, count: 2, rank: 1 };
+  const deck = [card, card];
+  return {
+    id: text, charKey: text, charName: text, face: { src: null, isInked: false, iconHtml: "" }, mode: text, date: text, fate: text, result: text, resultLabel: text,
+    board: { game: 2, vitals: [{ kind: "heart", label: text, value: text }], belt: [item, null], relics: Array.from({ length: 9 }, () => item), acts: [{ act: 1, name: text, rooms: [{ floor: 1, src: text, label: text, end: "loss" }] }],
+      floors: [{ floor: 1, room: text, name: text, kind: text, icon: text, foes: [{ id: text, label: text, src: text, width: 1, height: 1 }], facts: { turns: 1, hp: 1, maxHp: 2, lost: 0, healed: 0, gold: 1, goldUp: 1, goldDown: 0 },
+        cards: [{ ...card, mark: "took" }], items: [{ ...item, mark: "got" }], rows: [{ label: text, value: text }] }] },
+    cards: deck, page: { deck, stacks: deck, relics: [item], belt: [item, null], lost: [], floors: [] },
+  };
+}
+
 check("whoever follows one climber can always get back to everyone", () => {
   const face = { src: null, isInked: false, iconHtml: "" };
-  const run = { id: "1", charKey: "silent", charName: "Silent", face, mode: "", date: "", fate: "", facts: [], relics: [], moreRelics: 0, cards: [], result: "win", resultLabel: "Victory" };
+  const run = glanceOf("silent");
   const chips = (climber) => lastRunHtml({ run, index: 0, total: 1, climber, climbers: [{ key: "silent", name: "Silent", face }] }, { order: 0, key: "lastRun" });
   assert.ok(chips("silent").includes('data-lr-climber="all"'), "the only known climber played, with a modded one's runs behind the filter");
   assert.ok(!chips("all").includes("data-lr-climber"), "nothing to choose between");
@@ -103,10 +117,28 @@ check("whoever follows one climber can always get back to everyone", () => {
 check("text from a run is escaped", () => {
   const bad = "<img src=x onerror=alert(1)>";
   const face = { src: null, isInked: false, iconHtml: "" };
-  const run = { id: bad, charKey: bad, charName: bad, face, mode: bad, date: bad, fate: bad, facts: [bad], relics: [{ title: bad, icon: bad }], moreRelics: 0, cards: [{ label: bad, src: bad }], result: bad, resultLabel: bad };
-  const html = lastRunHtml({ run, index: 0, total: 2, climber: "all", climbers: [{ key: bad, name: bad, face }, { key: "x", name: "x", face }] }, { order: 0, key: "lastRun" });
+  const run = glanceOf(bad);
+  const html = lastRunHtml({ run, index: 0, total: 2, climber: "all", isOpen: true, climbers: [{ key: bad, name: bad, face }, { key: "x", name: "x", face }] }, { order: 0, key: "lastRun" });
   assert.ok(!html.includes("<img src=x"), "raw markup got through");
   assert.ok(!streakBoardHtml(winStreakBoard(line(bad, "WW")), look).includes("<img src=x"));
+});
+
+check("the whole run opens in place, and a narrow widget can show the rest of the relics", () => {
+  const html = (more) => lastRunHtml({ run: glanceOf("Anger"), index: 0, total: 2, climber: "all", climbers: [], ...more }, { order: 0, key: "lastRun" });
+  assert.match(html({}), /data-lr-open aria-expanded="false"[^>]*>Path and cards</);
+  assert.ok(!html({}).includes("rb-room"), "closed, it draws none of it");
+  assert.match(html({ isOpen: true }), /aria-expanded="true"[^>]*>Path and cards</);
+  assert.match(html({ isOpen: true }), /data-floor="1" aria-pressed="true"/);
+  assert.match(html({ isOpen: true }), /data-peek="lr-card:0"/);
+  assert.match(html({}), /data-lr-relics aria-label="Show 2 more relics">\+2</);
+  assert.ok(!html({ hasAllRelics: true }).includes("data-lr-relics"));
+});
+
+check("a card says its copies, its enchantment and why it is there", () => {
+  const html = lastRunHtml({ run: { ...glanceOf("x"), cards: [{ key: "dredge", label: "Dredge", src: "d.webp", large: "d.webp", sub: "Hardest hit in the deck", count: 3, rank: 1, enchant: { label: "Sharp", src: "s.webp" } }] }, index: 0, total: 1, climber: "all", climbers: [] }, { order: 0, key: "lastRun" });
+  assert.match(html, /aria-label="Dredge, enchanted with Sharp, Hardest hit in the deck, 3 copies"/);
+  assert.match(html, /rp-card-enchant/);
+  assert.match(html, />×3</);
 });
 
 if (!process.exitCode) console.log(`verify-win-streaks: all ${passed} checks passed`);

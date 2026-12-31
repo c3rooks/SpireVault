@@ -31,9 +31,6 @@ const TYPE_ICON = Object.freeze({ combat: "monster", elite: "elite", shop: "shop
 /** The icons in use and where they are. */
 export const RUN_HISTORY_ART = Object.freeze({ dir: DIR, icons: Object.freeze(new Set(Object.keys(ROOMS))), rooms: ROOMS, ancients: Object.freeze({}), bosses: BOSSES });
 
-/** Legend order of the room icons. */
-export const ROOM_ICON_ORDER = Object.freeze(["monster", "elite", "event", "unknown_monster", "unknown_shop", "unknown_treasure", "shop", "treasure", "boss_treasure", "rest_site", "boss"]);
-
 /** "gremlin_nob" -> "Gremlin Nob" @param {string} id */
 const titleCase = (id) => id.split("_").filter(Boolean).map((word) => word[0].toUpperCase() + word.slice(1)).join(" ");
 

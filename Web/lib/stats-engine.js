@@ -319,7 +319,7 @@ export async function extractRuns(parsed, context = {}) {
     // `immutable` for a year, so an unversioned URL here would pin whatever
     // parser a user first downloaded. This is the file that has to change the
     // day STS2 ships a new save schema. Bump on every parser edit.
-    const { parseSTS2Run } = await import("./sts2-run-parser.js?v=21");
+    const { parseSTS2Run } = await import("./sts2-run-parser.js?v=31");
     const r = parseSTS2Run(parsed, "drop.run", context);
     if (!r) return { ok: false, error: "File has STS2 run shape but couldn't be parsed." };
     return { ok: true, runs: [r] };
@@ -334,7 +334,7 @@ export async function extractRuns(parsed, context = {}) {
 
   // Runs of the first game keep everything their own save said.
   const isFirstGame = (run) => String(run?.id ?? "").startsWith("s1-");
-  const reread = arr.some(isFirstGame) ? (await import("./sts1-run-parser.js?v=14")).rereadSts1Run : normalizeRun;
+  const reread = arr.some(isFirstGame) ? (await import("./sts1-run-parser.js?v=24")).rereadSts1Run : normalizeRun;
   const runs = arr.map((run) => (isFirstGame(run) ? reread(run) : normalizeRun(run))).filter(Boolean);
   return { ok: true, runs };
 }

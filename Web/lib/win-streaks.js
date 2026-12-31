@@ -11,7 +11,7 @@
 // Checked by Web/scripts/verify-win-streaks.mjs.
 // =========================================================================
 
-import { MODE_LABELS, runMode, streakRuns } from "./stat-filters.js?v=20";
+import { MODE_LABELS, runMode, streakRuns } from "./stat-filters.js?v=30";
 
 const MODE_ORDER = Object.freeze(["standard", "blitz", "dread"]);
 

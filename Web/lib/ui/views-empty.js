@@ -10,7 +10,7 @@
 // The OS switch in the path card is radio inputs + CSS, so it needs no
 // handler of its own.
 
-import { IS_FIRST_GAME, THIS_GAME } from "../game.js?v=14";
+import { IS_FIRST_GAME, THIS_GAME } from "../game.js?v=27";
 import { esc } from "./html.js?v=1";
 
 /** @typedef {"mac"|"windows"|"linux"} OsKey */

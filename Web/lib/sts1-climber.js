@@ -5,7 +5,7 @@
 // of their newest run. Remembered on this device.
 // =========================================================================
 
-import { GAMES, gameKey } from "./game.js?v=14";
+import { GAMES, gameKey } from "./game.js?v=27";
 
 const STORAGE_CLIMBER = gameKey("vault.web.banner.climber", 1);
 const ROSTER = GAMES[1].roster;

@@ -211,6 +211,7 @@ export function toWire(run) {
     modifiers: modifiers.length ? modifiers : undefined,
     path: pathToWire(run),
     rooms: roomsToWire(run),
+    history: textOrNothing(run.history),
     partySize,
     // A party of one is the run's own character; only a co-op party is spelled out.
     party: partySize && partySize > 1 && Array.isArray(run.party)
@@ -431,9 +432,12 @@ function isFilled(value) {
 
 /** What one copy of a run may hold that the other lacks, because the client
  *  that wrote it was older or (sourceFile, log) because only a device that
- *  read the save knows it. The run's history (lib/run-log.js) is not sent:
- *  it would double every upload the server has to merge. */
-const DETAIL_FIELDS = Object.freeze(["cardPicks", "pathByAct", "modifiers", "party", "partySize", "gameMode", "wasAbandoned", "isCustom", "sourceFile", "log"]);
+ *  read the save knows it. The run's history goes as one short line
+ *  (`history`, lib/run-log-line.js); the text it is made from (`log`) stays:
+ *  as JSON inside JSON it would double every upload the server has to merge. */
+const DETAIL_FIELDS = Object.freeze(["cardPicks", "pathByAct", "modifiers", "party", "partySize", "gameMode", "wasAbandoned", "isCustom", "history", "sourceFile", "log"]);
+/** One player's side of a co-op run: never a teammate's under the local player's climber. */
+const ONE_SIDE_FIELDS = new Set(["cardPicks", "history", "log"]);
 
 /**
  * The run a device keeps when it and the Steam copy both hold one. The newer
@@ -450,8 +454,7 @@ export function bestOf(local, cloud) {
   const other = winner === cloud ? local : cloud;
   const filled = {};
   for (const field of DETAIL_FIELDS) {
-    // Card picks are one player's: never a teammate's under the local player's climber.
-    if ((field === "cardPicks" || field === "log") && !sameSide(winner, other)) continue;
+    if (ONE_SIDE_FIELDS.has(field) && !sameSide(winner, other)) continue;
     if (!isFilled(winner?.[field]) && isFilled(other?.[field])) filled[field] = other[field];
   }
   // A path that names its rooms comes from a reading of the save made since
@@ -477,12 +480,13 @@ export function hasRunsCopyLacks(localRuns, cloudRuns) {
  * `isCustom` is only ever true, so a record without it is either a
  * standard run or one written before 2026-11-22.
  * `hasRooms`: the path names rooms beyond their type (builds since 2026-11-27).
- * @typedef {{ hasPicks: boolean, hasPath: boolean, hasRooms: boolean, hasPartySize: boolean, hasSeat: boolean, isCustom: boolean }} RunDetail
+ * `hasHistory`: where each card came from and what every floor did (since 2026-12-31).
+ * @typedef {{ hasPicks: boolean, hasPath: boolean, hasRooms: boolean, hasHistory: boolean, hasPartySize: boolean, hasSeat: boolean, isCustom: boolean }} RunDetail
  */
 
 /** @param {any} run a loaded run @returns {RunDetail} */
 function detailOf(run) {
-  return { hasPicks: hasCardPicks(run), hasPath: hasPath(run), hasRooms: hasNamedRooms(run), hasPartySize: Number.isFinite(run?.partySize), hasSeat: hasSeat(run), isCustom: run?.isCustom === true };
+  return { hasPicks: hasCardPicks(run), hasPath: hasPath(run), hasRooms: hasNamedRooms(run), hasHistory: isFilled(run?.history), hasPartySize: Number.isFinite(run?.partySize), hasSeat: hasSeat(run), isCustom: run?.isCustom === true };
 }
 
 /**
@@ -492,7 +496,7 @@ function detailOf(run) {
  * @param {RunDetail} local @param {RunDetail} held
  */
 function hasMoreDetail(local, held) {
-  return (local.hasPicks && !held.hasPicks) || (local.hasPath && !held.hasPath) || (local.hasRooms && !held.hasRooms) || (local.hasPartySize && !held.hasPartySize)
+  return (local.hasPicks && !held.hasPicks) || (local.hasPath && !held.hasPath) || (local.hasRooms && !held.hasRooms) || (local.hasHistory && !held.hasHistory) || (local.hasPartySize && !held.hasPartySize)
     || (local.hasSeat && !held.hasSeat) || (local.isCustom && !held.isCustom);
 }
 
@@ -511,15 +515,18 @@ export function hasDetailCopyLacks(localRuns, cloudRuns) {
 
 // ---- sending only what the copy lacks ---------------------------------------------
 //
-// The server reads, merges and re-writes a player's whole copy on every
-// upload, so an upload costs it the copy's size plus the upload's. Sending
-// the whole library each time (as every build before 2026-11-18 did) roughly
-// doubles that for nothing once the copy has it all, and an upload that adds
-// nothing is still one write against the Worker's daily allowance.
+// The server merges an upload into the player's one stored copy, so an upload
+// costs it a little for the copy's size and more for every run it brings
+// (Backend/src/runs-text.ts). Sending the whole library each time (as every
+// build before 2026-11-18 did) is work for nothing once the copy has it all,
+// and an upload that adds nothing is still a write against the Worker's daily
+// allowance.
 
-/** Runs per upload request. A library larger than this goes up in several
- *  requests, one after another, so no single request has to parse it all. */
-export const UPLOAD_CHUNK_RUNS = 400;
+/** Runs per upload request. A larger library goes up in several, one after
+ *  another. The server has 10 ms for each: 100 runs with their histories take
+ *  it about as long as one run took before 2026-12-31, 400 half as long again
+ *  as it may use. It allows 24 requests a minute (Backend/src/index.ts). */
+export const UPLOAD_CHUNK_RUNS = 100;
 
 /**
  * @typedef {RunDetail & { end: number }} CopyEntry what the copy holds for one run
@@ -539,7 +546,7 @@ export function indexOfCopy(wireRuns) {
     const hasPicks = (typeof run.picks === "string" && run.picks.length > 0)
       || (Array.isArray(run.cardChoices) && run.cardChoices.length > 0);
     const hasRooms = Array.isArray(run.path) && run.path.some((act) => typeof act === "string" && act.length > 0);
-    index.set(run.id, { end: Date.parse(run.endedAt) || 0, hasPicks, hasPath: hasRooms, hasRooms: typeof run.rooms === "string" && run.rooms.length > 0, hasPartySize: Number.isFinite(run.partySize), hasSeat: hasSeat(run), isCustom: run.isCustom === true });
+    index.set(run.id, { end: Date.parse(run.endedAt) || 0, hasPicks, hasPath: hasRooms, hasRooms: typeof run.rooms === "string" && run.rooms.length > 0, hasHistory: isFilled(run.history), hasPartySize: Number.isFinite(run.partySize), hasSeat: hasSeat(run), isCustom: run.isCustom === true });
   }
   return index;
 }
@@ -578,6 +585,7 @@ export function indexAfterSend(index, sent) {
       hasPicks: Boolean(held?.hasPicks) || sentDetail.hasPicks,
       hasPath: Boolean(held?.hasPath) || sentDetail.hasPath,
       hasRooms: Boolean(held?.hasRooms) || sentDetail.hasRooms,
+      hasHistory: Boolean(held?.hasHistory) || sentDetail.hasHistory,
       hasPartySize: Boolean(held?.hasPartySize) || sentDetail.hasPartySize,
       // The upload stays on a tie, so the copy now says what was sent.
       hasSeat: sentDetail.hasSeat,

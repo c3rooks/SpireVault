@@ -14,6 +14,7 @@ import {
   startStatic, toastText, reload, plural, parseRecord, rawLabel,
 } from "./harness.mjs";
 import { charKey, floorsOf } from "./history.mjs";
+import { floorFitFaults, floorOpeningFaults, floorsThatDiffer } from "./floors.mjs";
 
 /**
  * @param {{
@@ -374,10 +375,10 @@ export async function coreChecks(ctx) {
           name: rd.querySelector(".v-rd-name")?.textContent.trim(),
           stamp: rd.querySelector(".v-rd-stamp")?.textContent.trim(),
           meta: rd.querySelector(".v-rd-meta")?.textContent.replace(/\s+/g, " "),
-          stats: Object.fromEntries([...rd.querySelectorAll(".v-rd-stats > div")].map((s) => [s.querySelector("dt").textContent, s.querySelector("dd").textContent])),
-          acts: rd.querySelectorAll(".v-act").length,
-          nodes: rd.querySelectorAll(".v-node").length,
-          relics: [...rd.querySelectorAll(".v-rd-relic")].map((r) => ({ label: r.querySelector(".v-rd-relic-name")?.textContent.trim(), img: !!r.querySelector("img:not([hidden])")?.naturalWidth })),
+          stats: Object.fromEntries([...rd.querySelectorAll(".rb-vital")].map((s) => [s.querySelector("dt").textContent, s.querySelector("dd").textContent])),
+          acts: rd.querySelectorAll(".rb-acts .rb-act").length,
+          nodes: rd.querySelectorAll(".rb-room").length,
+          relics: [...rd.querySelectorAll(".rb-relic")].map((r) => ({ label: r.getAttribute("aria-label").trim(), img: !!r.querySelector("img:not([hidden])")?.naturalWidth })),
           deck: [...rd.querySelectorAll(".v-rd-card")].map((c) => ({ label: c.querySelector(".v-sr")?.textContent.replace(/, \d+ copies$/, "").trim(), img: !!c.querySelector("img:not([hidden])")?.naturalWidth })),
           deckCount: rd.querySelector(".v-rd-sec-head .v-rd-count") && [...rd.querySelectorAll(".v-rd-sec")].find((s) => /Final deck/.test(s.textContent))?.querySelector(".v-rd-count")?.textContent,
           plate: !!rd.querySelector(".v-rd-plate img")?.naturalWidth,
@@ -391,7 +392,13 @@ export async function coreChecks(ctx) {
       expect(d.acts === target.json.map_point_history.length, `${label}: ${d.acts} acts drawn, file has ${target.json.map_point_history.length}`);
       expect(d.nodes === floorsOf(target), `${label}: ${d.nodes} path nodes, file has ${floorsOf(target)} rooms`);
       expect(d.stats.Floor === String(floorsOf(target)), `${label}: Floor stat ${d.stats.Floor}`);
-      expect(d.stats.Deck === String(p.deck.length) && d.deckCount === plural(p.deck.length, "card"), `${label}: deck says ${d.stats.Deck} / "${d.deckCount}", file has ${p.deck.length}`);
+      const badFloors = await floorsThatDiffer(page, target.json);
+      expect(badFloors.length === 0, `${label}: floors that do not say what the file says: ${badFloors.join("; ")}`);
+      const badOpening = await floorOpeningFaults(page);
+      expect(badOpening.length === 0, `${label}: ${badOpening.join("; ")}`);
+      const badFit = await floorFitFaults(page);
+      expect(badFit.length === 0, `${label}: ${badFit.join("; ")}`);
+      expect(d.deckCount === plural(p.deck.length, "card"), `${label}: deck says "${d.deckCount}", file has ${p.deck.length}`);
       expect(d.relics.length === p.relics.length, `${label}: ${d.relics.length} relics shown, file has ${p.relics.length}`);
       expect(d.plate, `${label}: character plate art missing`);
       expect(/run=/.test(d.url), `${label}: URL does not carry the open run`);

@@ -1,0 +1,393 @@
+/* run-board.css
+   A run in one glance (lib/run-board.js): the line along the top with the
+   relics, then a row of rooms for each act and the floor that is picked
+   (lib/run-floor.css). Dark in the classic look, as in the game's own Run
+   History; on paper in the new look's run page, as the game's own map. */
+
+:is(.rb, .rb-bar, .rb-relics) {
+  --rb-text: #f4eddc;
+  --rb-text-2: #b9aec8;
+  --rb-focus: #ffd257;
+  --rb-end: #ff6b76;
+  --rb-well: rgb(255 255 255 / 0.08);
+  --rb-pick: rgb(255 255 255 / 0.16);
+  --rb-trail: rgb(244 237 220 / 0.38);
+  --rb-good: #7fe08d;
+  --rb-bad: #ff8a93;
+  --rb-sheet: rgb(255 255 255 / 0.06);
+  --rb-sheet-edge: 1px solid rgb(255 255 255 / 0.14);
+  --rb-sheet-shadow: none;
+  --rb-over: #15101f;
+  --rb-over-edge: 1px solid rgb(255 255 255 / 0.22);
+  --rb-over-shadow: 0 18px 40px rgb(0 0 0 / 0.55);
+  --rb-title-font: inherit;
+  --rb-icon-ink: none;
+  --rb-name: 104px;
+  --rb-row: 40px;
+  --rb-cell: 40px;
+  --rb-icon: 32px;
+  color: var(--rb-text);
+}
+/* The new look's run page is a sheet of paper, and the run is drawn on it. */
+html[data-ui="next"] .v-rd-board :is(.rb, .rb-bar, .rb-relics) {
+  --rb-text: var(--v-on-paper);
+  --rb-text-2: var(--v-on-paper-2);
+  --rb-focus: var(--v-ink);
+  --rb-end: color-mix(in srgb, var(--v-loss) 72%, var(--v-on-paper));
+  --rb-well: color-mix(in srgb, var(--v-on-paper) 10%, transparent);
+  --rb-pick: color-mix(in srgb, var(--v-gold) 62%, transparent);
+  --rb-trail: color-mix(in srgb, var(--v-on-paper) 46%, transparent);
+  --rb-good: color-mix(in srgb, var(--v-win) 48%, var(--v-on-paper));
+  --rb-bad: color-mix(in srgb, var(--v-loss) 58%, var(--v-on-paper));
+  --rb-sheet: var(--v-paper-2);
+  --rb-sheet-edge: var(--v-outline);
+  --rb-sheet-shadow: 3px 3px 0 var(--v-ink);
+  --rb-over: var(--v-paper-2);
+  --rb-over-edge: 3px solid var(--v-ink);
+  --rb-over-shadow: 5px 5px 0 var(--v-ink);
+  --rb-title-font: var(--v-font-heading);
+  --rb-icon-ink: drop-shadow(0 0 1px var(--v-ink)) drop-shadow(0 1px 0 var(--v-ink));
+}
+html[data-ui="next"] .v-lr :is(.rb, .rb-bar, .rb-relics) {
+  --rb-text: var(--v-text);
+  --rb-text-2: var(--v-text-2);
+  --rb-focus: var(--v-title);
+  --rb-pick: color-mix(in srgb, var(--v-title) 34%, transparent);
+  --rb-good: var(--v-win);
+  --rb-bad: var(--v-loss);
+  --rb-end: var(--v-loss);
+  --rb-sheet: var(--v-surface-2);
+  --rb-sheet-edge: var(--v-outline);
+  --rb-over: var(--v-bg-deep);
+  --rb-over-edge: 3px solid var(--v-violet);
+  --rb-over-shadow: 5px 5px 0 var(--v-ink);
+  --rb-title-font: var(--v-font-heading);
+}
+.rb {
+  container: rb / inline-size;
+}
+/* A floor is open over the page: over the cards, the buttons and the next widget. */
+.rb:has(> .rb-walk[data-open]) {
+  position: relative;
+  z-index: 6;
+}
+html[data-ui="next"] .v-w:has(.rb-walk[data-open]) {
+  position: relative;
+  z-index: 6;
+}
+:is(.rb-vitals, .rb-vital dd, .rb-belt, .rb-act ol, .rb-act-name, .rb-relics) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rb-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---- The line along the top -------------------------------------------------- */
+.rb-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 22px;
+}
+.rb > .rb-bar {
+  margin-bottom: 14px;
+}
+.rb-vitals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 22px;
+}
+.rb-vital dd {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 1.0625rem;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.rb-vital img {
+  display: block;
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+.rb-belt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: var(--rb-well);
+}
+.rb-slot {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+}
+.rb-slot img {
+  display: block;
+  width: 24px;
+  height: 24px;
+  opacity: 0.55;
+}
+/* In the widget the belt follows the last of the numbers on their line. */
+.v-lr-bar {
+  gap: 8px 18px;
+}
+.v-lr-bar .rb-vitals {
+  display: contents;
+}
+
+/* ---- Rooms and relics ----------------------------------------------------------- */
+.rb-walk {
+  display: grid;
+  gap: 14px;
+}
+.rb-acts {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.rb-act {
+  display: grid;
+  grid-template-columns: var(--rb-name) minmax(0, 1fr);
+  align-items: start;
+}
+.rb-act-name {
+  color: var(--rb-text-2);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: var(--rb-row);
+}
+.rb-act ol,
+.rb-relics {
+  display: flex;
+  flex-wrap: wrap;
+}
+.rb-act li {
+  position: relative;
+}
+/* The dotted way from room to room, as on the game's map. */
+.rb-act li + li::before {
+  content: "";
+  position: absolute;
+  top: calc(50% - 1.5px);
+  left: calc((var(--rb-cell) - var(--rb-icon)) / -2 + 1px);
+  width: calc(var(--rb-cell) - var(--rb-icon) - 2px);
+  height: 3px;
+  background: radial-gradient(circle, var(--rb-trail) 1.5px, transparent 1.6px) 50% 50% / 6px 3px round;
+}
+.rb-room,
+.rb-relic,
+.rb-potion {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--rb-cell);
+  height: var(--rb-row);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.rb-potion {
+  width: 32px;
+  height: 32px;
+}
+:is(.rb-room, .rb-relic, .rb-potion) img {
+  display: block;
+  width: var(--rb-icon);
+  height: var(--rb-icon);
+  object-fit: contain;
+}
+.rb-room img {
+  transition: transform 140ms cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+:is(.rb-room, .rb-relic, .rb-potion, .rb-vital) img {
+  filter: var(--rb-icon-ink);
+}
+.rb-relic {
+  width: 40px;
+}
+.rb-relic img {
+  width: 34px;
+  height: 34px;
+}
+.rb-potion img {
+  width: 28px;
+  height: 28px;
+}
+:is(.rb-relic, .rb-potion).is-peeking {
+  background: var(--rb-well);
+}
+:is(.rb-room, .rb-relic, .rb-potion):focus-visible {
+  outline: 3px solid var(--rb-focus);
+  outline-offset: -3px;
+}
+/* The floor on show: a patch of color behind the icon, never a ring over it. */
+.rb-room:is([aria-pressed="true"], .is-open)::before {
+  content: "";
+  position: absolute;
+  inset: 0 calc((100% - var(--rb-icon)) / 2 - 4px);
+  border-radius: 9px;
+  background: var(--rb-pick);
+}
+.rb-room:is([aria-pressed="true"], .is-open) img {
+  position: relative;
+}
+@media (hover: hover) {
+  .rb-room:hover img {
+    transform: translateY(-3px) scale(1.12);
+  }
+}
+.rb-blank {
+  color: var(--rb-text-2);
+  font-weight: 800;
+}
+/* Where the run ended. */
+.rb-room[data-end]::after {
+  content: "";
+  position: absolute;
+  inset: auto calc(50% - 14px) 0;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--rb-end);
+}
+.rb-room[data-end="abandon"]::after {
+  background: var(--rb-text-2);
+}
+.rb-panel {
+  min-width: 0;
+}
+.rb-panel:focus {
+  outline: none;
+}
+/* Room to spare: the rooms spread out, as the game's do. */
+@container rb (width >= 720px) {
+  .rb-walk {
+    --rb-row: 46px;
+    --rb-cell: clamp(40px, (100cqi - var(--rb-name)) / var(--rb-most, 17), 58px);
+    --rb-icon: min(38px, var(--rb-cell) - 8px);
+  }
+  /* The floor opens over what is under the path, and nothing makes room for it. */
+  .rb-walk:not(.is-short) {
+    position: relative;
+  }
+  .rb-walk:not(.is-short) .rb-panel {
+    position: absolute;
+    top: calc(100% + 10px);
+    left: 0;
+    display: none;
+    width: max-content;
+    max-width: 100%;
+    transform: translateX(var(--rb-x, 0));
+  }
+  .rb-walk:not(.is-short) .rb-panel[data-side="over"] {
+    top: auto;
+    bottom: calc(100% + 10px);
+  }
+  .rb-walk[data-open] .rb-panel {
+    display: block;
+  }
+  /* Only looking: the pointer goes on to the next room, not into the floor. */
+  .rb-walk[data-open="look"] .rb-panel {
+    pointer-events: none;
+  }
+  .rb-walk:not(.is-short) .rb-room[aria-pressed="true"]:not(.is-open)::before {
+    content: none;
+  }
+  .rb-walk:not(.is-short) .rf {
+    --rb-sheet: var(--rb-over);
+    --rb-sheet-edge: var(--rb-over-edge);
+    --rb-sheet-shadow: var(--rb-over-shadow);
+  }
+  /* One short act: the floor stands beside it. */
+  .rb-walk.is-short {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 24px;
+    align-items: center;
+    --rb-cell: 48px;
+    --rb-beside: 200px;
+  }
+  /* Its place keeps one height whatever the floor holds, so no room moves out from
+     under the pointer and no card moves at all. A taller floor lies over the deck. */
+  .rb-walk.is-short .rb-panel {
+    position: relative;
+    z-index: 2;
+    height: var(--rb-beside);
+    container: rb-beside / inline-size;
+  }
+}
+
+/* A laptop's window: the rows close up, so the deck fits under them. */
+@media (max-height: 860px) and (min-width: 1000px) {
+  .rb .rb-walk {
+    --rb-row: 41px;
+  }
+  .rb-relic {
+    height: 36px;
+  }
+}
+
+@media (max-width: 720px) {
+  :is(.rb, .rb-bar, .rb-relics) {
+    --rb-row: 40px;
+    --rb-cell: 36px;
+    --rb-icon: 32px;
+  }
+  .rb-act {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rb-act li + li::before {
+    content: none;
+  }
+  .rb-act-name {
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+  .rb-acts {
+    gap: 6px;
+  }
+  .rb-bar,
+  .rb-vitals {
+    gap: 6px 16px;
+  }
+  :is(.rb-act ol, .rb-relics) {
+    margin-inline: -2px;
+  }
+}
+/* The widget on a phone: the first relics share one row with "+N". */
+@container v-w (width < 560px) {
+  .v-lr-relics:not([data-all]) .rb-relics {
+    flex: 1;
+    flex-wrap: nowrap;
+  }
+  .v-lr-relics:not([data-all]) li {
+    flex: 0 1 40px;
+    min-width: 0;
+  }
+  .v-lr-relics:not([data-all]) .rb-relic {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rb-room img {
+    transition: none;
+  }
+}

@@ -7,7 +7,7 @@
 // Shared by the run page and the Overview's widgets, in both looks.
 // =========================================================================
 
-import { hdCardSrc } from "./card-art-hd.js?v=16";
+import { hdCardSrc } from "./card-art-hd.js?v=26";
 
 /** @param {unknown} text */
 const esc = (text) => String(text ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -30,12 +30,20 @@ export function cardFaces(src) {
 }
 
 /**
+ * The address part of a card's <img>, for markup that needs its own classes.
+ * @param {{ src: string|null, large?: string|null }} card
+ * @returns {string} src="…" srcset="…"
+ */
+export function cardSources({ src, large }) {
+  return `src="${esc(src)}"${large && large !== src ? ` srcset="${esc(src)} 1x, ${esc(large)} 2x"` : ""}`;
+}
+
+/**
  * @param {{ src: string|null, large?: string|null }} card
  * @param {string} [alt]
  * @returns {string} "" when the card has no picture
  */
 export function cardImg({ src, large }, alt = "") {
   if (!src) return "";
-  const sharp = large && large !== src ? ` srcset="${esc(src)} 1x, ${esc(large)} 2x"` : "";
-  return `<img src="${esc(src)}"${sharp} alt="${esc(alt)}" width="205" height="256" loading="lazy" decoding="async">`;
+  return `<img ${cardSources({ src, large })} alt="${esc(alt)}" width="205" height="256" loading="lazy" decoding="async" draggable="false">`;
 }

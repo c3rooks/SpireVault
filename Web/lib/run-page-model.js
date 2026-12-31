@@ -11,21 +11,27 @@
 // Checked by Web/scripts/verify-run-page.mjs.
 // =========================================================================
 
-import { readRunLog } from "./run-log.js?v=14";
+import { floorEntry } from "./run-floor-model.js?v=8";
+import { readRunLog } from "./run-log.js?v=24";
+import { historyFromLine } from "./run-log-line.js?v=7";
 
 /**
  * @typedef {{ label: string, src: string|null }} Named
- * @typedef {{ card(id: string): string, cardArt(id: string): { src: string|null, large: string|null },
- *             isBasic(id: string): boolean, relic(id: string): Named, potion(id: string): Named, foe(id: string): string }} Names
+ * @typedef {import("./run-floor-model.js?v=8").Foe} Foe
+ * @typedef {import("./run-floor-model.js?v=8").FloorEntry} FloorEntry
+ * @typedef {import("./run-floor-model.js?v=8").FloorNode} FloorNode
+ * @typedef {{ card(id: string): string, cardArt(id: string, build: number): { src: string|null, large: string|null },
+ *             isBasic(id: string): boolean, relic(id: string): Named & { sub?: string, say?: string }, potion(id: string): Named,
+ *             enchant(id: string): Named|null, foe(id: string): Foe, foesIn(fight: string): readonly string[] }} Names
  * @typedef {{ label: string, value: string, items?: Named[], tone?: "good"|"bad" }} Row
- * @typedef {{ label: string, src: string|null, large: string|null, isUpgraded: boolean, isBasic: boolean, key: string,
- *             tag: string, rows: Row[], line: string, count?: number }} CardEntry
- * @typedef {{ floor: number, title: string, sub: string, rows: Row[] }} FloorEntry
+ * @typedef {{ label: string, src: string|null, large: string|null, id: string, level: number, build: number, isUpgraded: boolean, isBasic: boolean, key: string,
+ *             enchant: Named|null, tag: string, rows: Row[], line: string, count?: number, sub?: string }} CardEntry
+ * @typedef {{ title: string, icon: string|null, sub: string, say: string, rows: Row[] }} ItemEntry
  * @typedef {{ hasHistory: boolean, deck: CardEntry[], stacks: CardEntry[], lost: CardEntry[], floors: FloorEntry[],
+ *             relics: ItemEntry[], belt: Array<ItemEntry|null>|null, actNames: string[],
  *             end: { hp: number|null, maxHp: number|null, gold: number } | null }} RunPage
  */
 
-const MINUS = "\u2212";
 const SMALL_WORDS = new Set(["a", "an", "and", "in", "of", "on", "the", "to"]);
 /** Names the save spells without their apostrophe or hyphen. */
 const SPELLINGS = Object.freeze({
@@ -34,10 +40,6 @@ const SPELLINGS = Object.freeze({
   gamblers_brew: "Gambler's Brew",
   soldiers_stew: "Soldier's Stew",
   neows_fury: "Neow's Fury",
-});
-const REST_WORDS = Object.freeze({
-  heal: "Rested", smith: "Smithed", dig: "Dug", lift: "Lifted", hatch: "Hatched an egg", kindle: "Kindled",
-  cook: "Cooked", evolve: "Evolved", restore: "Restored", mend: "Mended a friend", recall: "Recalled", toke: "Smoked",
 });
 
 /** "souls_power" -> "Soul's Power" @param {string} id */
@@ -54,28 +56,26 @@ function onFloors(floors) {
   return `Floors ${floors.slice(0, -1).join(", ")} and ${floors[floors.length - 1]}`;
 }
 
-/** Repeats are said once: ["Strike", "Strike"] -> "Strike ×2". @param {string[]} labels */
-function tally(labels) {
-  const counts = new Map();
-  for (const label of labels) counts.set(label, (counts.get(label) ?? 0) + 1);
-  return [...counts].map(([label, n]) => (n > 1 ? `${label} ×${n}` : label)).join(", ");
-}
-
 /** @param {{ id: string, level: number }} card */
 const savedId = (card) => (card.level > 0 ? `${card.id}+${card.level}` : card.id);
 /** @param {string} label @param {number} level */
 const withLevel = (label, level) => (level > 1 ? `${label}+${level}` : level === 1 ? `${label}+` : label);
 
-/** @param {{ id: string, level: number }} card @param {Names} names */
+/** @param {{ id: string, level: number, build?: number, enchantment?: { id: string }|null }} card @param {Names} names */
 function face(card, names) {
-  const art = names.cardArt(savedId(card));
+  const build = card.build ?? 0;
+  const art = names.cardArt(savedId(card), build);
   return {
     label: withLevel(names.card(card.id), card.level),
     src: art.src,
     large: art.large,
+    id: card.id,
+    level: card.level,
+    build,
     isUpgraded: card.level > 0,
     isBasic: names.isBasic(card.id),
-    key: savedId(card),
+    enchant: card.enchantment ? names.enchant(card.enchantment.id) : null,
+    key: build ? `${savedId(card)}#${build}` : savedId(card),
   };
 }
 
@@ -93,26 +93,31 @@ function originRows(card, names) {
   return [{ label: "Picked up", value: `Floor ${card.floor}` }];
 }
 
-/** @param {import("./run-log.js?v=14").DeckCard} card @param {Names} names @returns {Row[]} */
+/** @param {import("./run-log.js?v=24").DeckCard} card @param {Names} names @returns {Row[]} */
 function deckRows(card, names) {
-  const rows = originRows(card, names);
-  if (card.level > 0) {
-    if (card.upgradedOn.length > 0) rows.push({ label: "Upgraded", value: onFloors(card.upgradedOn) });
-    else if (card.cameUpgraded) rows.push({ label: "Upgraded", value: "When you got it" });
-  }
+  /** What happened to it since, each with its floor. @type {Array<{ on: number, row: Row }>} */
+  const since = [];
+  if (card.level > 0 && card.upgradedOn.length > 0) since.push({ on: card.upgradedOn[0], row: { label: "Upgraded", value: onFloors(card.upgradedOn) } });
+  else if (card.level > 0 && card.cameUpgraded) since.push({ on: 0, row: { label: "Upgraded", value: "When you got it" } });
   if (card.enchantment) {
     const { id, floor } = card.enchantment;
-    rows.push({ label: "Enchanted", value: floor ? `${nameFromId(id)}, floor ${floor}` : nameFromId(id) });
+    since.push({ on: floor ?? Infinity, row: { label: "Enchanted", value: floor ? `${nameFromId(id)}, floor ${floor}` : nameFromId(id) } });
   }
-  return rows;
+  return [...originRows(card, names), ...since.sort((a, b) => a.on - b.on).map(({ row }) => row)];
 }
 
-/** @param {import("./run-log.js?v=14").LostCard} card @param {Names} names @returns {Row[]} */
+/** @param {import("./run-log.js?v=24").LostCard} card @param {Names} names @returns {Row[]} */
 function lostRows(card, names) {
   const end = card.how === "transformed"
     ? { label: card.into ? `Became ${names.card(card.into)}` : "Transformed", value: `Floor ${card.lostOn}` }
     : { label: "Removed", value: `Floor ${card.lostOn}` };
   return [...originRows(card, names), end];
+}
+
+/** @param {string} text "bash+1" @param {Names} names @returns {CardEntry} */
+function cardFromText(text, names) {
+  const [id, level] = text.split("+");
+  return { ...face({ id, level: level === undefined ? 0 : Number(level) || 1 }, names), tag: "", rows: [], line: "" };
 }
 
 /** A deck read without a history: only the choices say when a card was taken. @param {any} run @param {Names} names @returns {CardEntry[]} */
@@ -129,6 +134,14 @@ function plainDeck(run, names) {
   });
 }
 
+/** What a pile of copies says: once when they agree, copy by copy when they do not. @param {CardEntry[]} copies @returns {Row[]} */
+export function pileRows(copies) {
+  const lines = copies.map((copy) => copy.line).filter(Boolean);
+  if (new Set(lines).size <= 1) return copies[0].rows;
+  return [...lines.reduce((m, line) => m.set(line, (m.get(line) ?? 0) + 1), new Map())]
+    .map(([line, n]) => ({ label: n > 1 ? `${n} copies` : "1 copy", value: line }));
+}
+
 /** Copies of one card as a pile, basics last. @param {CardEntry[]} deck @returns {CardEntry[]} */
 function stacked(deck) {
   const piles = new Map();
@@ -136,80 +149,58 @@ function stacked(deck) {
   return [...piles.values()]
     .map((copies, order) => ({ copies, order }))
     .sort((a, b) => Number(a.copies[0].isBasic) - Number(b.copies[0].isBasic) || a.order - b.order)
-    .map(({ copies }) => {
-      if (copies.length === 1) return { ...copies[0], count: 1 };
-      const lines = copies.map((copy) => copy.line).filter(Boolean);
-      const isSame = new Set(lines).size <= 1;
-      const rows = isSame ? copies[0].rows : [...lines.reduce((m, line) => m.set(line, (m.get(line) ?? 0) + 1), new Map())]
-        .map(([line, n]) => ({ label: n > 1 ? `${n} copies` : "1 copy", value: line }));
-      return { ...copies[0], count: copies.length, tag: "", rows, line: "" };
-    });
+    .map(({ copies }) => (copies.length === 1
+      ? { ...copies[0], count: 1 }
+      : { ...copies[0], enchant: copies.find((copy) => copy.enchant)?.enchant ?? null, count: copies.length, tag: "", rows: pileRows(copies), line: "" }));
 }
 
-/** "+7, −3" @param {number} up @param {number} down */
-function change(up, down) {
-  return [up > 0 ? `+${up}` : "", down > 0 ? `${MINUS}${down}` : ""].filter(Boolean).join(", ");
+/** Each relic, with the floor it came from where one floor says so. @param {any} run @param {import("./run-log.js?v=24").FloorLog[]} floors @param {Names} names @returns {ItemEntry[]} */
+function relicEntries(run, floors, names) {
+  const gains = floors.flatMap((floor, i) => floor.relics.map((id) => ({ id, on: i + 1 })));
+  return (Array.isArray(run?.relics) ? run.relics : []).map((raw) => {
+    const id = String(raw);
+    const { label, src, sub = "", say = "" } = names.relic(id);
+    const from = gains.filter((gain) => gain.id === id.toLowerCase());
+    return { title: label, icon: src, sub, say, rows: from.length === 1 ? [{ label: "Picked up", value: onFloors([from[0].on]) }] : [] };
+  });
 }
 
-const FIGHT = /_(normal|elite|boss|weak|strong)$/;
+/** @param {Array<string|null>|null|undefined} belt @param {Names} names @returns {Array<ItemEntry|null>|null} */
+function beltEntries(belt, names) {
+  if (!belt) return null;
+  return belt.map((id) => {
+    if (id === null) return null;
+    const { label, src } = names.potion(id);
+    return { title: label, icon: src, sub: "Potion left in the belt", say: "", rows: [] };
+  });
+}
+
+/** @param {RunPage} page @param {number} floor @returns {FloorEntry|undefined} */
+export const floorOf = (page, floor) => page.floors.find((entry) => entry.floor === floor);
 
 /**
- * Everything one floor did.
- * @param {{ floor: number, typeLabel: string }} node @param {import("./run-log.js?v=14").FloorLog|undefined} log
- * @param {any[]} picks the card choices made there @param {Names} names @returns {FloorEntry}
+ * What one thing on the page has to say.
+ * @param {RunPage} page
+ * @param {string} key "card:3", "pile:0", "lost:1", "relic:4", "belt:0", and on a floor "took:12:0", "item:12:1"
+ * @returns {CardEntry|ItemEntry|null|undefined}
  */
-function floorEntry(node, log, picks, names) {
-  /** @type {Row[]} */
-  const rows = [];
-  const add = (label, value, extra = {}) => { if (value) rows.push({ label, value, ...extra }); };
-  const cards = (ids) => tally(ids.map((id) => names.card(id)));
-  const named = (label, ids, read) => { if (ids.length) add(label, tally(ids.map((id) => read(id).label)), { items: ids.map(read) }); };
-  if (log) {
-    const foes = log.foes.filter((id) => FIGHT.test(id)).map((id) => names.foe(id.replace(FIGHT, "")));
-    if (foes.length) add("Fight", [tally(foes), log.turns > 0 ? `${log.turns} turn${log.turns === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · "));
-    const events = log.foes.filter((id) => !FIGHT.test(id)).map(nameFromId).filter((name) => !node.typeLabel.includes(name));
-    add("Event", events.join(", "));
-    if (log.maxHp !== null) add("HP", [`${log.hp} / ${log.maxHp}`, wrap(change(log.healed, log.damage))].join(""), log.damage > 0 ? { tone: "bad" } : log.healed > 0 ? { tone: "good" } : {});
-    add("Max HP", change(log.maxHpGained, log.maxHpLost));
-    add("Gold", `${log.gold}${wrap(change(log.goldGained, log.goldSpent + log.goldLost))}`);
-  }
-  const taken = picks.filter((p) => p.picked).map((p) => String(p.picked));
-  const gained = log && log.gained.length ? log.gained : taken;
-  // Two rewards on one floor reach here as one choice, so a card can be in
-  // both lists: whatever was taken was not passed on.
-  const got = [...taken, ...(log ? log.gained : [])].map((id) => String(id).split("+")[0]);
-  const passed = picks.flatMap((p) => (Array.isArray(p.offered) ? p.offered : [])).filter((id) => !got.includes(String(id).split("+")[0]));
-  add("Cards", gained.length ? cards(gained) : picks.length ? "Skipped" : "");
-  if (passed.length) add("Passed on", tally(passed.map((id) => plusName(String(id), names))));
-  if (log) {
-    add("Upgraded", cards(log.upgraded));
-    add("Enchanted", log.enchanted.map(([card, enchant]) => `${names.card(card)} with ${nameFromId(enchant)}`).join(", "));
-    add("Removed", cards(log.removed));
-    add("Transformed", log.transformed.map(([from, to]) => `${names.card(from)} into ${names.card(to)}`).join(", "));
-    named("Relics", log.relics, names.relic);
-    named("Left behind", log.relicsSkipped, names.relic);
-    named("Lost relic", log.relicsLost, names.relic);
-    named("Potions", log.potions, names.potion);
-    named("Used", log.potionsUsed, names.potion);
-    add("Campfire", log.rest.map((id) => REST_WORDS[id] ?? nameFromId(id)).join(", "));
-  }
-  return { floor: node.floor, title: `Floor ${node.floor}`, sub: node.typeLabel, rows };
-}
-const wrap = (text) => (text ? ` (${text})` : "");
-/** @param {string} id "bash+1" @param {Names} names */
-function plusName(id, names) {
-  const [base, level] = id.split("+");
-  return withLevel(names.card(base), level === undefined ? 0 : Number(level) || 1);
+export function pageEntry(page, key) {
+  const [kind, at, i] = key.split(":");
+  const n = Number(at);
+  if (kind === "took") return floorOf(page, n)?.cards[Number(i)];
+  if (kind === "item") return floorOf(page, n)?.items[Number(i)];
+  return ({ card: page.deck, pile: page.stacks, lost: page.lost, relic: page.relics, belt: page.belt })[kind]?.[n];
 }
 
 /**
  * @param {any} run a loaded run
  * @param {Names} names
- * @param {Array<{ floor: number, typeLabel: string }>} nodes every room on the path, in order
+ * @param {FloorNode[]} nodes every room on the path, in order
  * @returns {RunPage}
  */
 export function runPage(run, names, nodes = []) {
-  const history = readRunLog(run?.log);
+  // A device that read the save has the history; the Steam copy has it as one line.
+  const history = readRunLog(run?.log) ?? historyFromLine(run?.history);
   const deck = history
     ? history.deck.map((card) => {
       const rows = deckRows(card, names);
@@ -221,14 +212,23 @@ export function runPage(run, names, nodes = []) {
     return { ...face(card, names), tag: `Lost floor ${card.lostOn}`, rows, line: lineOf(rows) };
   });
   const picks = Array.isArray(run?.cardPicks) ? run.cardPicks : [];
-  const floors = nodes.map((node) => floorEntry(node, history?.floors[node.floor - 1], picks.filter((p) => p?.floor === node.floor), names));
-  const last = history?.floors[history.floors.length - 1];
+  const logs = history?.floors ?? [];
+  // A very long history can be cut before the run's last floor (lib/run-log-line.js): how the climber ended is then not known.
+  const last = logs.length >= nodes.length ? logs[logs.length - 1] : undefined;
+  const endedOn = run?.won === true ? 0 : nodes[nodes.length - 1]?.floor ?? 0;
+  const card = (id) => cardFromText(id, names);
+  const floors = nodes.map((node) => floorEntry(node, logs[node.floor - 1], picks.filter((p) => p?.floor === node.floor), {
+    names, card, nameFromId, killer: node.floor === endedOn && run?.killedBy ? String(run.killedBy).toLowerCase() : null,
+  }));
   return {
     hasHistory: history !== null,
     deck,
     stacks: stacked(deck),
     lost,
     floors,
+    relics: relicEntries(run, logs, names),
+    belt: beltEntries(history?.belt, names),
+    actNames: history?.acts ?? [],
     end: last && last.maxHp !== null ? { hp: last.hp, maxHp: last.maxHp, gold: last.gold } : null,
   };
 }

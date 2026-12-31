@@ -10,7 +10,7 @@ export const CARD_ART_HD = Object.freeze({
   dir: "/assets/sts2/cards-hd-v1",
   width: 410,
   height: 512,
-  missing: Object.freeze(new Set(["colorless_madscience","colorless_madscience_plus","defect_geneticalgorithm","defect_geneticalgorithm_plus","defect_multi_cast","ironclad_grapple","ironclad_grapple_plus","ironclad_one_twopunch","necrobinder_friendship","necrobinder_friendship_plus","necrobinder_protector","necrobinder_protector_plus","necrobinder_squeeze","necrobinder_squeeze_plus","necrobinder_thescythe","necrobinder_thescythe_plus","necrobinder_unleash","necrobinder_unleash_plus","silent_flick_flack","silent_followthrough","silent_followthrough_plus","silent_precisecut","silent_precisecut_plus","silent_well_laidplans"])),
+  missing: Object.freeze(new Set(["ironclad_grapple","ironclad_grapple_plus","silent_followthrough","silent_followthrough_plus"])),
 });
 
 /**

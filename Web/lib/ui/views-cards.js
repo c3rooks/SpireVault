@@ -8,6 +8,7 @@
 // Most-skipped: one ledger (offered, picked, pick rate) — secondary, so no
 // podium.
 
+import { cardFaces, cardImg } from "../card-faces.js?v=20";
 import { esc, fixed, clamp } from "./html.js?v=1";
 import { toneKey, toneLegendHtml } from "./tone-legend.js?v=3";
 
@@ -18,7 +19,6 @@ import { toneKey, toneLegendHtml } from "./tone-legend.js?v=3";
  * @property {string} key
  * @property {string} label
  * @property {string|null} src           the 205x256 face (thumbnail size)
- * @property {string|null} [srcLarge]    the same face at twice the size, when there is one
  * @property {string|null} classKey      ironclad … necrobinder | colorless | curse | status | null
  * @property {number} picks
  * @property {number} wins
@@ -32,7 +32,6 @@ import { toneKey, toneLegendHtml } from "./tone-legend.js?v=3";
  * @property {string} key
  * @property {string} label
  * @property {string|null} src
- * @property {string|null} [srcLarge]
  * @property {string|null} classKey
  * @property {number} offered
  * @property {number} picks
@@ -98,13 +97,13 @@ function meter(pct, kind) {
  * screen, and players watched every card go soft-to-sharp a couple of
  * seconds after the tab opened. The large face is ~15KB more per row, and
  * rows load lazily.
- * @param {{ src: string|null, srcLarge?: string|null }} card
+ * @param {{ src: string|null }} card
  * @param {boolean} [isSkip]
  */
 function thumb(card, isSkip = false) {
-  const src = card.srcLarge || card.src;
+  const { src } = card;
   const art = src
-    ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async" draggable="false">`
+    ? cardImg(cardFaces(src))
     : `<span class="v-cd-thumb-glyph">${isSkip ? SKIP_GLYPH : CARD_GLYPH}</span>`;
   return `<span class="v-cd-thumb${src ? "" : " is-missing"}" aria-hidden="true">${art}${isSkip ? `<span class="v-cd-skip-badge">${SKIP_GLYPH}</span>` : ""}</span>`;
 }
@@ -137,9 +136,8 @@ function pickedLabel(card, rank, isLow) {
  */
 function podiumItem(card, rank, model) {
   const isLow = card.picks < model.lowSampleRuns;
-  // The podium shows the card large: the large face, when there is one.
   const art = card.src
-    ? `<img src="${esc(card.srcLarge || card.src)}" alt="" loading="lazy" decoding="async" draggable="false">`
+    ? cardImg(cardFaces(card.src))
     : `<span class="v-cd-top-glyph">${CARD_GLYPH}</span>`;
   const rate = card.pickRatePct == null
     ? ""

@@ -17,7 +17,7 @@
 // line) and its click handlers; only the markup is ours. The figures are the
 // game's sprites re-inked for this stage by scripts/build-stage-sprites.mjs.
 
-import { IS_FIRST_GAME } from "../game.js?v=14";
+import { IS_FIRST_GAME } from "../game.js?v=27";
 import { esc } from "./html.js?v=1";
 import { STAGE_ACTOR_ART } from "./stage-actors.js?v=2";
 import { heroHtml } from "./stage-hero.js?v=14";

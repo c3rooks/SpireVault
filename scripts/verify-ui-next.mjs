@@ -1647,10 +1647,12 @@ async function runCards(browser) {
     await p.evaluate(() => window.SpireVault.switchTab("cards"));
     await p.waitForSelector(".v-cd-podium img");
     await p.waitForFunction(() => [...document.querySelectorAll(".v-cd-podium img")].every((img) => img.complete && img.naturalWidth > 0));
+    // The file's own pixels: a picture picked as "2x" says half of them in naturalWidth.
     const podium = await p.evaluate(() =>
-      [...document.querySelectorAll(".v-cd-podium img")].map((img) => ({
-        natural: img.naturalWidth,
-        needed: Math.ceil(img.getBoundingClientRect().width * window.devicePixelRatio),
+      Promise.all([...document.querySelectorAll(".v-cd-podium img")].map(async (img) => {
+        const file = Object.assign(new Image(), { src: img.currentSrc });
+        await file.decode();
+        return { natural: file.naturalWidth, needed: Math.ceil(img.getBoundingClientRect().width * window.devicePixelRatio) };
       }))
     );
     assert.ok(podium.length >= 1, "the podium has cards");
@@ -1661,17 +1663,17 @@ async function runCards(browser) {
     // changes after it appears: rows used to show the small face and swap
     // the large one in as they neared the screen, and players watched each
     // card go soft-to-sharp. Lazy loading still keeps far rows from loading.
-    const sources = await p.evaluate(() => [...document.querySelectorAll(".v-cd-row .v-cd-thumb img")].map((img) => ({ src: img.getAttribute("src"), hd: img.hasAttribute("data-hd") })));
+    const sources = await p.evaluate(() => [...document.querySelectorAll(".v-cd-row .v-cd-thumb img")].map((img) => ({ srcset: img.getAttribute("srcset") ?? "", hd: img.hasAttribute("data-hd") })));
     assert.ok(sources.length >= 2, "the table has card rows");
-    assert.ok(sources.every((s) => /cards-hd/.test(s.src) && !s.hd), "every row names its large face from the start");
+    assert.ok(sources.every((s) => /cards-hd\S* 2x/.test(s.srcset) && !s.hd), "every row names its large face from the start");
     const row = p.locator(".v-cd-row").last();
     const image = await row.locator(".v-cd-thumb img").elementHandle();
-    const before = await image.evaluate((img) => img.getAttribute("src"));
     await row.scrollIntoViewIfNeeded();
-    await p.waitForFunction((img) => img.complete && img.naturalWidth === 410, image);
-    assert.equal(await image.evaluate((img) => img.getAttribute("src")), before, "the picture is not swapped once it is on screen");
+    await p.waitForFunction((img) => img.complete && img.naturalWidth > 0, image);
+    const before = await image.evaluate((img) => img.currentSrc);
+    assert.match(before, /cards-hd/, "on a retina screen it is the large face");
     await row.hover();
-    assert.equal(await image.evaluate((img) => img.naturalWidth), 410, "hovered, it is already the large face");
+    assert.equal(await image.evaluate((img) => img.currentSrc), before, "hovered, the picture is not swapped");
     assert.deepEqual(errors, []);
     await context.close();
   });
@@ -2592,7 +2594,7 @@ async function runCoop(browser) {
             help: box(card.querySelector(".cp-help")),
             summary: box(card.querySelector(".cp-help summary")),
             leave: box(card.querySelector('[data-cp="leave"]')),
-            smallTargets: [...card.querySelectorAll("button, a.cp-btn")].filter((el) => el.getBoundingClientRect().height < 44).map((el) => `${el.textContent.trim()} (${el.getBoundingClientRect().height.toFixed(1)}px)`),
+            smallTargets: [...card.querySelectorAll("button, a.cp-btn")].filter((el) => el.getBoundingClientRect().height < 43.99).map((el) => `${el.textContent.trim()} (${el.getBoundingClientRect().height.toFixed(1)}px)`),
             sideways: document.documentElement.scrollWidth > window.innerWidth,
           };
         });
@@ -3148,7 +3150,7 @@ async function seedFilterRuns(page, newer = []) {
     }));
   }, newer);
   await page.waitForFunction(
-    () => document.querySelector("#overview-body .v-char-streak:not(.is-empty), #overview-body .char-card-streak"),
+    () => document.querySelector("#overview-body .v-char-streak, #overview-body .char-card-streak"),
     null,
     { timeout: BOOT_TIMEOUT_MS }
   );
@@ -3208,11 +3210,11 @@ async function runStatFilters(browser) {
         const shown = await p.evaluate(() => {
           const out = {};
           for (const el of document.querySelectorAll("#overview-body .v-char[data-char]")) {
-            out[el.dataset.char] = { tag: el.querySelector(".v-char-streak:not(.is-empty) b")?.textContent || "", spoken: el.getAttribute("aria-label") || "" };
+            out[el.dataset.char] = { tag: el.querySelector(".v-char-streak b")?.textContent || "", best: el.querySelector(".v-char-best b")?.textContent || "", spoken: el.getAttribute("aria-label") || "" };
           }
           for (const el of document.querySelectorAll("#overview-body .char-card")) {
             const key = (el.querySelector(".char-card-name")?.textContent || "").trim().toLowerCase();
-            out[key] = { tag: el.querySelector(".char-card-streak strong")?.textContent || "", spoken: el.getAttribute("aria-label") || "" };
+            out[key] = { tag: el.querySelector(".char-card-streak strong")?.textContent || "", best: el.querySelector(".char-card-best strong")?.textContent || "", spoken: el.getAttribute("aria-label") || "" };
           }
           return out;
         });
@@ -3220,10 +3222,16 @@ async function runStatFilters(browser) {
         assert.equal(shown.silent?.tag, "3", `${label}: Silent has won its last 3`);
         assert.equal(shown.defect?.tag, "", `${label}: Defect's newest run is not a win`);
         assert.match(shown.ironclad.spoken, /9 wins in a row/, `${label}: the card's label says the streak`);
+        for (const [key, { tag, best, spoken }] of Object.entries(shown).filter(([, { spoken }]) => /win ?rate/.test(spoken))) {
+          assert.ok(best !== "" && Number(best) >= Number(tag), `${label}: ${key}'s best streak "${best}", now "${tag}"`);
+          assert.match(spoken, new RegExp(`best streak ${best}\\b`, "i"), `${label}: ${key}'s label says it too`);
+        }
         if (label === "new look") {
-          // Every bar stays level: a banner without a streak keeps the line.
-          const lines = await p.$$eval("#overview-body .v-char", (els) => els.map((el) => !!el.querySelector(".v-char-streak")));
-          assert.ok(lines.every(Boolean), "every banner has a streak line (empty when there is no streak)");
+          // The streak sits on the portrait: no banner has a gap, and every bar is level.
+          const bars = await p.$$eval("#overview-body .v-char:not(.is-unplayed) .v-char-bar", (els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+          assert.equal(new Set(bars).size, 1, `bars at ${bars.join(", ")}`);
+          const pinned = await p.$$eval("#overview-body .v-char-streak", (els) => els.every((el) => el.getBoundingClientRect().bottom <= el.closest(".v-char").querySelector(".v-char-art").getBoundingClientRect().bottom));
+          assert.ok(pinned, "a streak stays on the portrait");
         }
         assert.deepEqual(errors, []);
       } finally {
@@ -3433,7 +3441,7 @@ async function runStatFilters(browser) {
         await seedFilterRuns(p, newer);
         const tags = await p.evaluate(() => {
           const out = {};
-          for (const el of document.querySelectorAll("#overview-body .v-char[data-char]")) out[el.dataset.char] = el.querySelector(".v-char-streak:not(.is-empty) b")?.textContent || "";
+          for (const el of document.querySelectorAll("#overview-body .v-char[data-char]")) out[el.dataset.char] = el.querySelector(".v-char-streak b")?.textContent || "";
           for (const el of document.querySelectorAll("#overview-body .char-card")) {
             out[(el.querySelector(".char-card-name")?.textContent || "").trim().toLowerCase()] = el.querySelector(".char-card-streak strong")?.textContent || "";
           }

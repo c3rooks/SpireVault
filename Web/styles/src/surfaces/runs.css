@@ -830,7 +830,7 @@ body:has(#run-compare-modal:not([hidden])) .compare-bar {
 #run-detail-modal:has(.v-rd[data-char="watcher"]) { --v-char: var(--v-char-watcher); }
 #run-detail-modal:has(.v-rd[data-char=""]) .modal-head { background: var(--v-title); }
 #run-detail-modal .modal-run-detail {
-  width: min(940px, calc(100vw - 48px));
+  width: min(1120px, calc(100vw - 48px));
   max-width: none;
   max-height: calc(100dvh - 48px);
 }
@@ -855,33 +855,30 @@ body:has(#run-compare-modal:not([hidden])) .compare-bar {
 }
 .v-rd-hero {
   display: grid;
-  grid-template-columns: 112px minmax(0, 1fr) auto;
+  grid-template-columns: 84px minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: var(--v-space-5);
-  padding: var(--v-space-5) var(--rd-pad);
+  gap: var(--v-space-4);
+  padding: var(--v-space-3) var(--rd-pad) 0;
 }
 .v-rd-plate {
-  width: 112px;
-  height: 112px;
+  width: 84px;
+  height: 84px;
   border-radius: var(--v-radius-md);
   box-shadow: var(--v-shadow-sm);
 }
 .v-rd-plate img {
-  height: 128px;
-  margin-bottom: -12px;
+  height: 96px;
+  margin-bottom: -9px;
 }
 .v-rd-plate img.is-inked {
-  height: 96px;
+  height: 72px;
   max-width: 92%;
-  margin-bottom: 6px;
+  margin-bottom: 5px;
 }
 .v-rd-id {
   min-width: 0;
 }
 .v-rd-date {
-  margin: 0;
-  color: var(--v-on-paper-2);
-  font-size: var(--v-text-sm);
   font-weight: 700;
 }
 .v-rd-name {
@@ -889,10 +886,10 @@ body:has(#run-compare-modal:not([hidden])) .compare-bar {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 12px;
-  margin: 2px 0 4px;
+  margin: 0 0 2px;
   color: var(--v-on-paper);
   font-family: var(--v-font-display);
-  font-size: var(--v-text-3xl);
+  font-size: var(--v-text-2xl);
   font-weight: var(--v-display-weight);
   line-height: 1;
 }
@@ -910,11 +907,11 @@ body:has(#run-compare-modal:not([hidden])) .compare-bar {
 .v-rd-fate {
   margin: 0;
   color: var(--v-on-paper);
-  font-size: var(--v-text-lg);
+  font-size: var(--v-text-md);
   font-weight: 700;
 }
 .v-rd-meta {
-  margin: 4px 0 0;
+  margin: 2px 0 0;
   overflow-wrap: anywhere;
   color: var(--v-on-paper-2);
   font-size: var(--v-text-sm);
@@ -924,22 +921,18 @@ body:has(#run-compare-modal:not([hidden])) .compare-bar {
   color: var(--v-on-paper);
 }
 .v-rd-stamp {
+  grid-column: 4;
   margin-right: 6px;
-  padding: 4px 16px 3px;
-  border-width: 7px;
-  font-size: var(--v-text-2xl);
+  padding: 3px 14px 2px;
+  border-width: 6px;
+  font-size: var(--v-text-xl);
   letter-spacing: 0.12em;
 }
-
-/* Five plaques in one row. */
-.v-rd-stats {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: var(--v-space-2);
-  margin: 0;
-  padding: 0 var(--rd-pad) var(--v-space-5);
+/* The run in one glance (lib/run-board.css), drawn on the page itself. */
+.v-rd-board {
+  padding: var(--v-space-3) var(--rd-pad) var(--v-space-4);
 }
-.v-rd-stats div,
+
 .v-cmp-stats div {
   display: flex;
   flex-direction: column-reverse;
@@ -951,7 +944,6 @@ body:has(#run-compare-modal:not([hidden])) .compare-bar {
   background: var(--v-paper-2);
   text-align: center;
 }
-.v-rd-stats dt,
 .v-cmp-stats dt {
   color: var(--v-on-paper-2);
   font-size: var(--v-text-xs);
@@ -959,7 +951,6 @@ body:has(#run-compare-modal:not([hidden])) .compare-bar {
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
-.v-rd-stats dd,
 .v-cmp-stats dd {
   margin: 0;
   overflow: hidden;
@@ -975,15 +966,18 @@ body:has(#run-compare-modal:not([hidden])) .compare-bar {
 }
 
 .v-rd-sec {
-  padding: var(--v-space-5) var(--rd-pad);
+  padding: var(--v-space-4) var(--rd-pad) var(--v-space-5);
   border-top: 2px dashed color-mix(in srgb, var(--v-on-paper) 24%, transparent);
 }
 .v-rd-sec-head {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--v-space-3);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--v-space-2) var(--v-space-3);
   margin-bottom: var(--v-space-3);
+}
+.v-rd-sec-head .rp-switch {
+  margin-left: auto;
 }
 .v-rd-sec-head h4 {
   margin: 0;
@@ -1002,254 +996,7 @@ body:has(#run-compare-modal:not([hidden])) .compare-bar {
   font-weight: 800;
   white-space: nowrap;
 }
-.v-rd-note {
-  max-width: 64ch;
-  margin: -4px 0 var(--v-space-4);
-  color: var(--v-on-paper-2);
-  font-size: var(--v-text-sm);
-}
-.v-rd-note code {
-  font-weight: 700;
-}
-
-/* ---- The act path: map nodes on a dashed trail ------------------------------------ */
-.v-act + .v-act {
-  margin-top: var(--v-space-4);
-}
-.v-act-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-  margin-bottom: var(--v-space-3);
-}
-.v-act-num {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border: var(--v-outline);
-  border-radius: 50%;
-  background: var(--v-on-paper);
-  color: var(--v-paper);
-  font-family: var(--v-font-heading);
-  font-size: var(--v-text-md);
-  font-weight: 800;
-  line-height: 1;
-}
-.v-act-head h5 {
-  margin: 0;
-  color: var(--v-on-paper);
-  font-size: var(--v-text-md);
-  font-weight: 800;
-}
-.v-act-head h5 span {
-  color: var(--v-on-paper-2);
-  font-family: var(--v-font-heading);
-  font-size: var(--v-text-lg);
-}
-.v-act-sum {
-  margin-left: auto;
-  color: var(--v-on-paper-2);
-  font-size: 0.75rem;
-  font-weight: 700;
-}
-/* Nodes wrap into rows. Each node draws the dashed road from the one before
-   it; the trail clips its left edge so a node starting a new row has no
-   stub of road hanging off it. */
-.v-act-trail {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 10px 14px;
-  margin: 0;
-  padding: 12px 14px 12px 0;
-  list-style: none;
-  clip-path: inset(-60px -60px -60px 0);
-}
-.v-node {
-  --orb: 44px;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  width: var(--orb);
-}
-.v-node + .v-node::before {
-  content: "";
-  position: absolute;
-  top: calc(var(--orb) / 2 - 1px);
-  right: 100%;
-  width: 14px;
-  border-top: 2.5px dashed color-mix(in srgb, var(--v-on-paper) 55%, transparent);
-}
-/* A boss sits 6px higher, so the road into it starts 6px lower. */
-.v-node + .v-node.is-boss::before {
-  top: 27px;
-}
-.v-node.is-boss + .v-node::before {
-  top: 21px;
-}
-.v-node-orb {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: var(--orb);
-  height: var(--orb);
-  padding: 0;
-  color: var(--v-on-paper);
-  cursor: pointer;
-  border: var(--v-outline);
-  border-radius: 50%;
-  background: var(--v-paper-2);
-  box-shadow: 2px 2px 0 var(--v-ink);
-}
-.v-node-orb .path-node-icon {
-  width: 74%;
-  height: 74%;
-  filter: none;
-}
-.v-node--elite .v-node-orb {
-  background: color-mix(in srgb, var(--v-loss) 26%, var(--v-paper-2));
-}
-.v-node--rest .v-node-orb {
-  background: color-mix(in srgb, var(--v-accent) 26%, var(--v-paper-2));
-}
-.v-node--shop .v-node-orb,
-.v-node--chest .v-node-orb {
-  background: color-mix(in srgb, var(--v-gold) 24%, var(--v-paper-2));
-}
-.v-node.is-boss {
-  --orb: 56px;
-  margin-top: -6px;
-}
-.v-node.is-boss .v-node-orb {
-  background: color-mix(in srgb, var(--v-violet) 28%, var(--v-paper-2));
-  box-shadow: 3px 3px 0 var(--v-ink);
-}
-.v-node-floor {
-  color: var(--v-on-paper-2);
-  font-size: 0.75rem;
-  font-weight: 800;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-}
-/* Where the run ended. */
-.v-node.path-node--death,
-.v-node.path-node--win {
-  width: var(--orb);
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-}
-.v-node.path-node--death::after,
-.v-node.path-node--win::after {
-  content: none;
-}
-.v-node.path-node--death .v-node-orb {
-  background: color-mix(in srgb, var(--v-loss) 40%, var(--v-paper-2));
-  box-shadow: 0 0 0 3px var(--v-paper), 0 0 0 6px color-mix(in srgb, var(--v-loss) 60%, var(--v-on-paper));
-}
-.v-node.path-node--death.is-abandon .v-node-orb {
-  background: var(--v-paper-2);
-  box-shadow: 0 0 0 3px var(--v-paper), 0 0 0 5px var(--v-on-paper-2);
-}
-.v-node.path-node--win .v-node-orb {
-  background: color-mix(in srgb, var(--v-gold) 45%, var(--v-paper-2));
-  box-shadow: 0 0 0 3px var(--v-paper), 0 0 0 6px color-mix(in srgb, var(--v-gold) 70%, var(--v-on-paper));
-}
-.v-node.path-node--death .v-node-floor,
-.v-node.path-node--win .v-node-floor {
-  margin-top: 5px;
-  color: var(--v-on-paper);
-}
-.v-node-badge {
-  position: absolute;
-  top: -8px;
-  right: -10px;
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border: var(--v-outline);
-  border-radius: 50%;
-  background: var(--v-loss);
-  color: var(--v-ink);
-}
-.path-node--win .v-node-badge {
-  background: var(--v-gold);
-}
-.is-abandon .v-node-badge {
-  background: var(--v-paper);
-  color: var(--v-on-paper);
-}
-.v-node-badge svg {
-  width: 15px;
-  height: 15px;
-}
-.v-act-mark {
-  display: flex;
-  align-items: center;
-  align-self: flex-start;
-  min-height: var(--orb, 44px);
-  margin: 8px 0 0 4px;
-}
-.v-act-mark .v-stamp {
-  font-size: var(--v-text-md);
-}
-
-.v-rd-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 16px;
-  margin: var(--v-space-4) 0 0;
-  padding: 10px 12px;
-  border: 2px dashed color-mix(in srgb, var(--v-on-paper) 24%, transparent);
-  border-radius: var(--v-radius-sm);
-  list-style: none;
-  color: var(--v-on-paper-2);
-  font-size: 0.75rem;
-  font-weight: 700;
-}
-.v-rd-legend li {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.v-rd-legend .path-node-icon {
-  width: 22px;
-  height: 22px;
-  filter: none;
-}
-/* Room icons are <img>s of the game's own Run History icons
-   (lib/run-history-icons.js picks one per room). */
-.v-rd .path-node-icon {
-  display: block;
-  flex: none;
-  object-fit: contain;
-}
-
 /* ---- Relics shelf, deck, picks ------------------------------------------------------ */
-.v-rd-relics {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
-  gap: var(--v-space-3) var(--v-space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.v-rd-relic {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  text-align: center;
-}
-.v-rd-relic-orb,
 .v-cmp-relic {
   display: grid;
   place-items: center;
@@ -1260,21 +1007,10 @@ body:has(#run-compare-modal:not([hidden])) .compare-bar {
   background: var(--v-paper-2);
   box-shadow: 2px 2px 0 var(--v-ink);
 }
-.v-rd-relic-orb img,
 .v-cmp-relic img {
   width: 74%;
   height: 74%;
   object-fit: contain;
-}
-.v-rd-relic-name {
-  display: -webkit-box;
-  overflow: hidden;
-  color: var(--v-on-paper);
-  font-size: 0.75rem;
-  font-weight: 700;
-  line-height: 1.25;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
 }
 .v-rd-fallback,
 .v-rd-card-fallback {
@@ -1283,13 +1019,6 @@ body:has(#run-compare-modal:not([hidden])) .compare-bar {
   color: var(--v-on-paper);
   font-weight: 800;
   text-transform: uppercase;
-}
-.v-node-orb:focus-visible {
-  outline: 3px solid var(--v-ink);
-  outline-offset: 3px;
-}
-.v-node-orb.is-peeking {
-  background: var(--v-gold);
 }
 .v-rd-card-fallback {
   width: 100%;
@@ -1375,6 +1104,22 @@ body:has(#run-compare-modal:not([hidden])) .compare-bar {
 .v-rd-copy.is-flashed {
   background: var(--v-win);
   color: var(--v-ink);
+}
+
+/* A laptop's window: less around the page and between its parts, so a whole run still fits. */
+@media (max-height: 860px) and (min-width: 1000px) {
+  #run-detail-modal .modal-run-detail {
+    max-height: calc(100dvh - 16px);
+  }
+  .v-rd-actions {
+    padding-block: var(--v-space-2);
+  }
+  .v-rd-board {
+    padding-bottom: var(--v-space-3);
+  }
+  .v-rd-sec {
+    padding-top: var(--v-space-3);
+  }
 }
 
 /* ==========================================================================
@@ -1830,22 +1575,19 @@ body:has(#run-compare-modal:not([hidden])) .compare-bar {
     padding: var(--v-space-4);
   }
   .v-rd-hero {
-    grid-template-columns: 84px minmax(0, 1fr);
-    gap: var(--v-space-3) var(--v-space-4);
-    padding-block: var(--v-space-4);
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: var(--v-space-3);
+    padding-block: var(--v-space-3) 0;
   }
   .v-rd-plate {
-    width: 84px;
-    height: 84px;
-  }
-  .v-rd-plate img.is-inked {
+    width: 72px;
     height: 72px;
   }
-  .v-rd-name {
-    font-size: var(--v-text-2xl);
+  .v-rd-plate img.is-inked {
+    height: 62px;
   }
-  .v-rd-fate {
-    font-size: var(--v-text-md);
+  .v-rd-board {
+    padding-block: var(--v-space-3) var(--v-space-4);
   }
   .v-rd-stamp {
     grid-column: 1 / -1;
@@ -1853,47 +1595,8 @@ body:has(#run-compare-modal:not([hidden])) .compare-bar {
     margin: 0 0 0 4px;
     font-size: var(--v-text-xl);
   }
-  /* 3 + 2, no orphan. */
-  .v-rd-stats {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-  .v-rd-stats div {
-    grid-column: span 2;
-  }
-  .v-rd-stats div:nth-child(n + 4) {
-    grid-column: span 3;
-  }
-  .v-rd-stats dt,
   .v-cmp-stats dt {
     font-size: 0.75rem;
-  }
-  .v-rd-stats dd {
-    font-size: var(--v-text-xl);
-  }
-  .v-act-sum {
-    flex-basis: 100%;
-    margin-left: 44px;
-  }
-  .v-act-trail {
-    gap: 10px 10px;
-  }
-  .v-node {
-    --orb: 40px;
-  }
-  .v-node + .v-node::before {
-    width: 10px;
-  }
-  .v-node.is-boss {
-    --orb: 50px;
-  }
-  .v-node + .v-node.is-boss::before {
-    top: 25px;
-  }
-  .v-node.is-boss + .v-node::before {
-    top: 19px;
-  }
-  .v-rd-relics {
-    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
   }
   .v-rd-picks {
     grid-template-columns: minmax(0, 1fr);
@@ -1945,13 +1648,8 @@ body:has(#run-compare-modal:not([hidden])) .compare-bar {
   .v-run-btn--link,
   .run-preview-asc,
   .run-preview-hint,
-  .v-rd-stats dt,
   .v-cmp-stats dt,
   .v-rd-count,
-  .v-act-sum,
-  .v-node-floor,
-  .v-rd-legend,
-  .v-rd-relic-name,
   .v-rd-pick-floor,
   .v-cmp-sec h4,
   .v-cmp-shared-block h4,

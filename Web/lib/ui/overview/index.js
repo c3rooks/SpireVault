@@ -6,15 +6,16 @@
 // Arrange state lives on `.v-ov[data-arrange]`, never on <html>: a root class
 // or attribute change makes lib/ui/stage.js re-fit every header.
 
-import { CATALOG, cellHtml } from "./registry.js?v=17";
-import { loadLayout, saveLayout } from "./store.js?v=17";
-import { createPeek } from "../../card-peek.js?v=10";
-import { handleLastRunPress, lastRunPeek } from "./last-run.js?v=14";
-import { pickPeek } from "./widgets-showcase.js?v=10";
+import { CATALOG, cellHtml } from "./registry.js?v=30";
+import { loadLayout, saveLayout } from "./store.js?v=30";
+import { createPeek } from "../../card-peek.js?v=20";
+import { createWalk } from "../../run-walk.js?v=8";
+import { handleLastRunPress, lastRunFloor, lastRunPeek } from "./last-run.js?v=27";
+import { pickPeek } from "./widgets-showcase.js?v=21";
 import { configure } from "./layout.js?v=1";
 
-export { WIDGETS, CATALOG, DEFAULT_ENTRIES, defaultLayout, renderOverview, cellHtml } from "./registry.js?v=17";
-export { loadLayout, saveLayout, STORAGE_KEY } from "./store.js?v=17";
+export { WIDGETS, CATALOG, DEFAULT_ENTRIES, defaultLayout, renderOverview, cellHtml } from "./registry.js?v=30";
+export { loadLayout, saveLayout, STORAGE_KEY } from "./store.js?v=30";
 
 /**
  * @typedef {Object} OverviewDeps  what script.js lends the editor
@@ -83,7 +84,7 @@ function onLastRunPress(target) {
 function onClick(event) {
   const target = event.target instanceof Element ? event.target : null;
   if (!target) return;
-  if (target.closest("[data-lr-step], [data-lr-climber]") && onLastRunPress(target)) return;
+  if (target.closest("[data-lr-step], [data-lr-climber], [data-lr-open], [data-lr-relics]") && onLastRunPress(target)) return;
   const setting = target.closest("[data-ov-set]");
   if (setting) {
     event.preventDefault();
@@ -127,7 +128,9 @@ export function initOverview(overviewDeps) {
   deps = overviewDeps;
   document.addEventListener("click", onClick);
   const body = deps.body();
-  if (body) createPeek({ area: body, host: document.body, id: "ov-peek", isStrip: true, entryFor: (key) => (arranging ? null : lastRunPeek(key) ?? pickPeek(key)) });
+  if (!body) return;
+  const peek = createPeek({ area: body, host: document.body, id: "ov-peek", isStrip: true, entryFor: (key) => (arranging ? null : lastRunPeek(key) ?? pickPeek(key)) });
+  createWalk({ area: body, drawFloor: (floor) => (arranging ? "" : lastRunFloor(floor)), onDraw: peek.hide });
 }
 
 /**
@@ -140,7 +143,7 @@ export async function openArrange(options = {}) {
   const lent = deps;
   arranging = true;
   try {
-    const editor = await import("./edit.js?v=18");
+    const editor = await import("./edit.js?v=31");
     editor.enterArrange({
       ...lent,
       pickKey: options.pickKey,

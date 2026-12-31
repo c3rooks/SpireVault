@@ -147,6 +147,10 @@
   object-position: 50% 30%;
   filter: none;
 }
+:root[data-game="1"] .v-lr-plate img { object-position: 88% 50%; }
+:root[data-game="1"] .v-lr[data-char="silent"] .v-lr-plate img { object-position: 100% 50%; }
+:root[data-game="1"] .v-lr[data-char="defect"] .v-lr-plate img { object-position: 92% 50%; }
+:root[data-game="1"] .v-lr[data-char="watcher"] .v-lr-plate img { object-position: 62% 50%; }
 :root[data-game="1"] .v-cb-plate img { object-position: 74% 8%; }
 :root[data-game="1"] .v-cb[data-char="silent"] .v-cb-plate img { object-position: 88% 30%; }
 :root[data-game="1"] .v-cb[data-char="defect"] .v-cb-plate img { object-position: 82% 34%; }

@@ -112,6 +112,7 @@ preflight:
 	@# what the run page says about it, and the page a shared link serves.
 	@node scripts/verify-run-log.mjs || { echo "✘ run history check failed"; exit 1; }
 	@node scripts/verify-run-page.mjs || { echo "✘ run page check failed"; exit 1; }
+	@node scripts/verify-run-highlights.mjs || { echo "✘ run highlights and board check failed"; exit 1; }
 	@node scripts/verify-run-link-page.mjs || { echo "✘ shared run page check failed"; exit 1; }
 	@# The first Slay the Spire: its saves read right, its runs and settings
 	@# stay apart from Slay the Spire 2's, and the logos lead to each other.

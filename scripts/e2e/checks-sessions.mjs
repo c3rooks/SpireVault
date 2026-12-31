@@ -343,7 +343,7 @@ export async function sessionChecks(ctx) {
         const rd = document.querySelector("#run-detail-body .v-rd");
         return {
           char: rd.dataset.char,
-          relics: [...rd.querySelectorAll(".v-rd-relic")].map((r) => ({ label: r.querySelector(".v-rd-relic-name")?.textContent.trim() || "", img: !!r.querySelector("img:not([hidden])")?.naturalWidth })),
+          relics: [...rd.querySelectorAll(".rb-relic")].map((r) => ({ label: r.getAttribute("aria-label").trim(), img: !!r.querySelector("img:not([hidden])")?.naturalWidth })),
           cards: [...rd.querySelectorAll(".v-rd-card")].map((c) => ({ label: (c.querySelector(".v-sr")?.textContent || "").replace(/, \d+ copies$/, "").replace(/\+$/, "").trim(), img: !!c.querySelector("img:not([hidden])")?.naturalWidth })),
         };
       });

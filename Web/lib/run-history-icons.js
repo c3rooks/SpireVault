@@ -17,8 +17,6 @@ export const RUN_HISTORY_ART = Object.freeze({
 const TYPE_ICON = Object.freeze({ combat: "monster", elite: "elite", shop: "shop", rest: "rest_site", event: "event", chest: "treasure", boss: "boss", unknown: "event" });
 /** A "?" room's icon -> the room it turned out to be. */
 const UNKNOWN_HELD = Object.freeze({ unknown_monster: "monster", unknown_elite: "elite", unknown_shop: "shop", unknown_treasure: "treasure" });
-/** Legend order of the plain room icons; Ancients and bosses follow in path order. */
-export const ROOM_ICON_ORDER = Object.freeze(["monster", "elite", "event", "unknown_monster", "unknown_elite", "unknown_shop", "unknown_treasure", "shop", "treasure", "rest_site", "ancient", "boss"]);
 
 const titleCase = (id) => id.split("_").filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
 

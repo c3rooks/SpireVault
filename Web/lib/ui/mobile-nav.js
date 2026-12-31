@@ -12,6 +12,7 @@
 // The CSS for all of this is gated on `.sidebar-nav[data-v-mnav]`, which only
 // this module sets, so until it runs phones keep the old scrolling strip.
 
+import { hasTab } from "../game.js?v=27";
 import { esc } from "./html.js?v=1";
 import { reduced } from "./motion.js?v=2";
 import { THEMES, getTheme, getThemePreference, lookSwitchHtml, onThemeChange, setTheme, themeSwatchesHtml } from "./theme.js?v=19";
@@ -24,7 +25,7 @@ const BAR_TABS = Object.freeze(["overview", "characters", "runs", "coop"]);
 const SHEET_GROUPS = Object.freeze([
   Object.freeze({ id: "stats", label: "Stats", tabs: Object.freeze(["ascensions", "relics", "cards"]) }),
   // Run Coach (data-tab="beta") opens from its card in Settings, the row below.
-  Object.freeze({ id: "community", label: "Community", tabs: Object.freeze(["highlights", "news"]) }),
+  Object.freeze({ id: "community", label: "Community", tabs: Object.freeze(["highlights", "news"].filter((tab) => hasTab(tab))) }),
 ]);
 const SHEET_TABS = Object.freeze([...SHEET_GROUPS.flatMap((group) => group.tabs), "settings"]);
 /** A bar slot is ~60–70px on a phone; "Recent Runs" does not fit. */

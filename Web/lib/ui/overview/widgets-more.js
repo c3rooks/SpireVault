@@ -5,7 +5,7 @@
 // instead of showing a misleading number.
 // Styles: styles/src/surfaces/overview-widgets.css.
 
-import { THIS_GAME } from "../../game.js?v=14";
+import { THIS_GAME } from "../../game.js?v=27";
 import { esc, fixed } from "../html.js?v=1";
 
 const DAY_MS = 86_400_000;

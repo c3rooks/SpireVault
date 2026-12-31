@@ -1,0 +1,424 @@
+/* run-floor.css
+   One floor of a run (lib/run-floor.js): the enemies on a tinted ground, how
+   the fight went, and the cards that were on offer. Colors come from the board
+   it stands on (lib/run-board.css, --rb-*). */
+
+:is(.rf, .rf-last) {
+  --rf-ground: #4b3a7c;
+}
+.rf {
+  display: flex;
+  align-items: stretch;
+  min-height: 164px;
+  overflow: hidden;
+  border: var(--rb-sheet-edge);
+  border-radius: 12px;
+  background: var(--rb-sheet);
+  box-shadow: var(--rb-sheet-shadow);
+  color: var(--rb-text);
+}
+/* Each kind of room has its own light. */
+:is(.rf, .rf-last)[data-kind="elite"] { --rf-ground: #8c2f45; }
+:is(.rf, .rf-last)[data-kind="boss"] { --rf-ground: #a03a26; }
+:is(.rf, .rf-last)[data-kind="rest"] { --rf-ground: #a8521d; }
+:is(.rf, .rf-last)[data-kind="shop"] { --rf-ground: #2c6b4c; }
+:is(.rf, .rf-last)[data-kind="chest"] { --rf-ground: #8a6414; }
+:is(.rf, .rf-last)[data-kind="event"] { --rf-ground: #22627c; }
+:is(.rf, .rf-last)[data-kind="ancient"] { --rf-ground: #2b4c96; }
+
+/* ---- Who stood there --------------------------------------------------------------- */
+.rf-scene {
+  --rf-foe: 160px;
+  position: relative;
+  display: flex;
+  flex: 1 1 212px;
+  max-width: 400px;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 10px 8px 12px;
+  border-right: var(--rb-sheet-edge);
+  background:
+    radial-gradient(56% 15% at 50% calc(100% - 16px), rgb(0 0 0 / 0.42) 0 60%, transparent 100%),
+    radial-gradient(80% 70% at 50% 40%, rgb(255 255 255 / 0.22), transparent 100%),
+    var(--rf-ground);
+}
+/* Equal shares of the ground, each within its file's 320 px on a 2x screen. */
+.rf-scene img {
+  display: block;
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  max-width: var(--rf-foe);
+  height: 140px;
+  object-fit: contain;
+  object-position: 50% 100%;
+}
+.rf-scene[data-foes] img + img {
+  margin-left: -8px;
+}
+.rf-scene .rf-icon {
+  flex: none;
+  align-self: center;
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+}
+/* The first game's room icons are 144 px files: sharp up to here. */
+.rf-scene .rf-icon[src*="/sts1/"] {
+  width: 72px;
+  height: 72px;
+}
+
+/* ---- How it went --------------------------------------------------------------------- */
+.rf-text {
+  display: flex;
+  flex: 2 1 236px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px 18px;
+}
+.rf-where,
+.rf-name,
+.rf-facts,
+.rf-facts dd,
+.rf-cards,
+.rf-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rf-where {
+  color: var(--rb-text-2);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+.rf-where b {
+  color: var(--rb-text);
+  font-weight: 800;
+}
+.rf-where span::before {
+  content: "· ";
+}
+.rf-name {
+  margin-top: -6px;
+  color: var(--rb-text);
+  font-family: var(--rb-title-font);
+  font-size: 1.375rem;
+  font-weight: 800;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.rf-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.rf-facts > div {
+  display: flex;
+  gap: 6px;
+}
+.rf-facts dt {
+  color: var(--rb-text-2);
+}
+.rf-facts b {
+  font-weight: 800;
+}
+.rf-facts i {
+  font-style: normal;
+  font-weight: 800;
+}
+.rf-facts [data-tone="good"] { color: var(--rb-good); }
+.rf-facts [data-tone="bad"] { color: var(--rb-bad); }
+.rf-facts > .rf-health {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+.rf-health dd {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
+  gap: 4px 10px;
+}
+/* HP as the game draws it: what is left, then what this floor took. */
+.rf-bar {
+  flex: 0 1 auto;
+  width: 148px;
+  min-width: 72px;
+  height: 12px;
+  border: 2px solid #1a1026;
+  border-radius: 7px;
+  background: linear-gradient(90deg, #e0333f 0 var(--now), #ffb84d var(--now) var(--was), #3a2740 var(--was));
+}
+
+/* ---- What it gave ----------------------------------------------------------------------- */
+.rf-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.rf-items button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.rf-items img {
+  display: block;
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  filter: var(--rb-icon-ink);
+}
+.rf-items small {
+  color: var(--rb-text-2);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.rf-items li:is([data-mark="left"], [data-mark="lost"]) img {
+  opacity: 0.55;
+}
+.rf-cards {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-content: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 12px 14px 10px 0;
+}
+.rf-cards button {
+  position: relative;
+  display: grid;
+  gap: 3px;
+  width: 86px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--rb-text-2);
+  font: inherit;
+  cursor: pointer;
+}
+.rf-cards.is-many button {
+  width: 70px;
+}
+.rf-mark {
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+}
+.rf-cards li:not([data-mark="passed"], [data-mark="removed"]) .rf-mark {
+  color: var(--rb-text);
+  font-weight: 800;
+}
+.rf-cards li:is([data-mark="passed"], [data-mark="removed"]) .rp-card-face {
+  opacity: 0.55;
+}
+.rf-cards button:is(:hover, .is-peeking) .rp-card-face {
+  opacity: 1;
+}
+:is(.rf-cards, .rf-items) button:focus-visible {
+  outline: 3px solid var(--rb-focus);
+  outline-offset: 2px;
+}
+
+/* ---- Over the page: low and wide, so little of the deck is covered ----------------------- */
+@container rb (width >= 720px) {
+  /* A width, not a flex-basis: the panel is as wide as its content, and a basis isn't counted. */
+  .rb-walk:not(.is-short) .rf-scene {
+    flex: 0 1 auto;
+    min-width: 0;
+    width: 210px;
+  }
+  .rb-walk:not(.is-short) .rf-scene[data-foes="2"] {
+    width: 290px;
+  }
+  .rb-walk:not(.is-short) .rf-scene:is([data-foes="3"], [data-foes="4"], [data-foes="5"]) {
+    width: 370px;
+  }
+  /* Short of room, the picture gives way before the words do. */
+  .rb-walk:not(.is-short) .rf-text {
+    flex: 1 1 auto;
+    min-width: 262px;
+  }
+  .rb-walk:not(.is-short) .rf-cards {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+  }
+  /* A shop has seven: one row of them. */
+  .rb-walk:not(.is-short) .rf-cards.is-many {
+    display: grid;
+    grid-template-columns: repeat(7, 62px);
+    gap: 6px;
+  }
+  .rb-walk:not(.is-short) .rf-cards.is-many button {
+    width: 62px;
+  }
+}
+
+/* ---- Beside a short path (its place is as tall as --rb-beside, lib/run-board.css) -------- */
+@container rb-beside (width > 0px) {
+  .rf {
+    min-height: var(--rb-beside);
+  }
+  .rf-scene {
+    flex: 1 1 210px;
+    min-width: 0;
+  }
+  .rf-text {
+    flex: 1 1 240px;
+    min-width: 240px;
+  }
+  .rf-cards {
+    flex: none;
+    flex-wrap: nowrap;
+  }
+}
+/* Eight rooms an act leave less: the enemy keeps its height, the cards go under the words. */
+@container rb-beside (width < 700px) {
+  .rf {
+    display: grid;
+    grid-template-columns: 196px minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+  .rf-scene {
+    grid-row: 1 / -1;
+  }
+  .rf-text {
+    grid-column: 2;
+    gap: 7px;
+    min-width: 0;
+    padding: 12px 16px 8px;
+  }
+  .rf:not(:has(.rf-cards)) .rf-text {
+    grid-row: 1 / -1;
+  }
+  .rf-cards {
+    grid-column: 2;
+    align-content: start;
+    padding: 0 16px 10px;
+  }
+  .rf-cards button {
+    width: 64px;
+  }
+  /* A shop or a gift of many: all in one row. The picture was only the room's icon. */
+  .rf:has(.is-many) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rf:has(.is-many) .rf-scene {
+    display: none;
+  }
+  .rf:has(.is-many) :is(.rf-text, .rf-cards) {
+    grid-column: 1;
+  }
+  .rf-cards.is-many {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .rf-cards.is-many button {
+    width: 60px;
+  }
+}
+
+/* ---- Beside the run's name (lib/run-board.js lastFightHtml) ------------------------------ */
+.rf-last {
+  overflow: hidden;
+  border: var(--v-outline);
+  border-radius: var(--v-radius-md);
+  box-shadow: var(--v-shadow-sm);
+}
+.rf-last .rf-scene {
+  --rf-foe: 150px;
+  gap: 4px;
+  min-width: 190px;
+  max-width: 320px;
+  height: 80px;
+  padding: 5px 14px 6px;
+  border: 0;
+}
+.rf-last .rf-scene img {
+  flex: 0 1 auto;
+  width: auto;
+  height: 100%;
+}
+@media (max-width: 900px) {
+  /* The floor under the path shows them, larger. */
+  .rf-last {
+    display: none;
+  }
+}
+
+/* ---- Narrow ------------------------------------------------------------------------------ */
+@container rb (width < 720px) {
+  .rf {
+    flex-wrap: wrap;
+  }
+  .rf-scene {
+    flex: 0 0 40%;
+    min-width: 0;
+    min-height: 124px;
+  }
+  .rf-scene img {
+    height: 112px;
+  }
+  .rf-scene .rf-icon {
+    width: 72px;
+    height: 72px;
+  }
+  .rf-text {
+    flex: 1 1 0;
+    padding: 12px 14px;
+  }
+  .rf-cards {
+    flex: 1 0 100%;
+    padding: 10px 12px;
+    border-top: var(--rb-sheet-edge);
+  }
+}
+/* On a phone they stand across the top, as large as on a desktop. */
+@container rb (width < 520px) {
+  .rf {
+    flex-direction: column;
+    flex-wrap: nowrap;
+  }
+  .rf-scene {
+    flex: 0 0 136px;
+    min-height: 0;
+    max-width: none;
+    padding-block: 8px 10px;
+    border-right: 0;
+    border-bottom: var(--rb-sheet-edge);
+  }
+  .rf-scene img {
+    height: 116px;
+  }
+  .rf-text {
+    flex: none;
+    padding: 10px 12px 12px;
+  }
+  .rf-cards {
+    flex: none;
+    justify-content: center;
+  }
+}

@@ -50,7 +50,8 @@
  */
 
 import { idText, localSeat, sameId } from "./run-owner.js?v=1";
-import { writeRunLog } from "./run-log.js?v=14";
+import { writeRunLog } from "./run-log.js?v=24";
+import { logToLine } from "./run-log-line.js?v=7";
 
 // "fool" is The Fool, the STS2 public-beta character (v0.113.0). It is
 // not on the main branch yet, so only beta players' saves carry it.
@@ -345,7 +346,11 @@ export function parseSTS2Run(obj, sourceName = "unknown.run", context = {}) {
     deck: player.deck,
     points: (Array.isArray(obj.map_point_history) ? obj.map_point_history : []).flatMap((act) => (Array.isArray(act) ? act : [])),
     statsOf: (point) => (point && typeof point === "object" ? statsOf(point, player, seat.index, isCoop) : null),
+    belt: { slots: player.max_potion_slot_count, potions: player.potions },
+    acts: obj.acts,
   });
+  // The same in one short line, which is what the Steam copy carries.
+  const history = logToLine(log);
 
   // Live "current state" snapshot. Two valid sources:
   //
@@ -414,6 +419,7 @@ export function parseSTS2Run(obj, sourceName = "unknown.run", context = {}) {
     // other record is what it always was.
     ...(isCustom ? { isCustom: true } : {}),
     ...(log ? { log } : {}),
+    ...(history ? { history } : {}),
     modifiers,
     inProgress,
     currentHp,

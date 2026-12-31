@@ -13,13 +13,13 @@
 //   Co-op (presence + canned-message invite system + Steam deep-links)
 // =========================================================================
 
-import { GAMES, GAME, IS_FIRST_GAME, THIS_GAME, gameKey, gameOfRun, hasTab, otherGame, chosenGame, rememberGame, showGame, canSwitchGame } from "/lib/game.js?v=14";
-import { gameOfFiles } from "/lib/linked-saves.js?v=11";
-import { isSts1Save, parseSts1Run } from "/lib/sts1-run-parser.js?v=14";
-import * as Stats from "/lib/stats-engine.js?v=26";
+import { GAMES, GAME, IS_FIRST_GAME, THIS_GAME, gameKey, gameOfRun, countedAs, hasTab, otherGame, chosenGame, rememberGame, showGame, canSwitchGame } from "/lib/game.js?v=27";
+import { gameOfFiles } from "/lib/linked-saves.js?v=24";
+import { isSts1Save, parseSts1Run } from "/lib/sts1-run-parser.js?v=24";
+import * as Stats from "/lib/stats-engine.js?v=36";
 import * as RunOwner from "/lib/run-owner.js?v=1";
-import * as Filters from "/lib/stat-filters.js?v=20";
-import * as HistoryStore from "/lib/history-store.js?v=22";
+import * as Filters from "/lib/stat-filters.js?v=30";
+import * as HistoryStore from "/lib/history-store.js?v=35";
 import * as InviteAPI from "/lib/invites.js?v=4";
 import * as HighlightsAPI from "/lib/highlights.js?v=1";
 import * as AscInfoTwo from "/lib/ascension-info.js?v=3";
@@ -29,25 +29,32 @@ import * as RelicInfoTwo from "/lib/relic-info.js?v=4";
 import * as OverlayEngine from "/lib/overlay-engine.js?v=1";
 import * as SyncBridge from "/lib/sync-bridge.js?v=18";
 import * as LiveRun from "/lib/live-run.js?v=4";
-import * as CloudWire from "/lib/cloud-run-wire.js?v=19";
-import * as RoomIconsTwo from "/lib/run-history-icons.js?v=1";
+import * as CloudWire from "/lib/cloud-run-wire.js?v=26";
+import * as RoomIconsTwo from "/lib/run-history-icons.js?v=11";
 import * as InfoOne from "/lib/sts1-info.js?v=13";
-import * as RoomIconsOne from "/lib/sts1-rooms.js?v=13";
+import * as RoomIconsOne from "/lib/sts1-rooms.js?v=23";
+import * as FoesTwo from "/lib/foes.js?v=8";
+import * as FoesOne from "/lib/sts1-foes.js?v=8";
 import * as FirstEmpty from "/lib/sts1-empty.js?v=13";
-import { bannerClimber, climberButtonsHtml, pickBannerClimber } from "/lib/sts1-climber.js?v=13";
-import * as RunLinks from "/lib/run-links.js?v=14";
-import * as RunPageModel from "/lib/run-page-model.js?v=14";
-import { cardFaces } from "/lib/card-faces.js?v=10";
-import * as RunPageView from "/lib/run-page-view.js?v=14";
-import { winStreakBoard, streakBoardHtml } from "/lib/win-streaks.js?v=13";
-import { createRunPage, savedDeckView } from "/lib/run-page.js?v=13";
-import { createRunSharing } from "/lib/run-share.js?v=13";
+import { bannerClimber, climberButtonsHtml, pickBannerClimber } from "/lib/sts1-climber.js?v=26";
+import * as RunLinks from "/lib/run-links.js?v=24";
+import * as RunPageModel from "/lib/run-page-model.js?v=24";
+import { cardFaces } from "/lib/card-faces.js?v=20";
+import * as RunPageView from "/lib/run-page-view.js?v=24";
+import * as RunBoardModel from "/lib/run-board-model.js?v=11";
+import * as RunBoard from "/lib/run-board.js?v=11";
+import { kindOf, runHighlights } from "/lib/run-highlights.js?v=11";
+import { enchantment } from "/lib/enchantments.js?v=11";
+import { winStreakBoard, streakBoardHtml } from "/lib/win-streaks.js?v=23";
+import { createRunPage, savedDeckView } from "/lib/run-page.js?v=23";
+import { createRunSharing } from "/lib/run-share.js?v=23";
 
 // The words and room icons of the game on this page (lib/game.js).
 const AscInfo = IS_FIRST_GAME ? InfoOne : AscInfoTwo;
 const CharInfo = IS_FIRST_GAME ? InfoOne : CharInfoTwo;
 const RelicInfo = IS_FIRST_GAME ? InfoOne : RelicInfoTwo;
 const RoomIcons = IS_FIRST_GAME ? RoomIconsOne : RoomIconsTwo;
+const Foes = IS_FIRST_GAME ? FoesOne : FoesTwo;
 
 // Co-op is one-tap Play (lib/coop-play.js). The Play module is loaded on demand, for signed-in players only: it draws
 // the inked climbers from /lib/ui/, and signed-out visitors (classic look by
@@ -120,7 +127,7 @@ const STS2_APP_ID = "2868840";
  * on an old client — instruct hard refresh. If it DOES match, the
  * bug is real and we can stop chasing cache ghosts.
  */
-const VAULT_BUILD = "v287-first-game-line";
+const VAULT_BUILD = "v300-one-glance";
 
 /** True on wrangler pages dev / local loopback — not production hostnames. */
 function isLocalDevHost() {
@@ -1201,8 +1208,10 @@ const CLASS_PREFIXES = new Set([
  *  and /assets/* is cached for a year; a new query string is a new cache
  *  entry, so this is what delivers the redrawn images to returning visitors.
  *  v2 (2026-11-14): every shipped face redrawn from the installed game
- *  (v0.113.0), so the cards say what they do now. */
-const CARD_ART_VERSION = 2;
+ *  (v0.113.0), so the cards say what they do now.
+ *  v3 (2026-12-31): twenty that the renderer could not draw before, among
+ *  them Mad Science, which was cut off at both sides. */
+const CARD_ART_VERSION = 3;
 const cardArtUrl = (slug) => `${ASSET_BASE}/cards/${slug}.webp?v=${CARD_ART_VERSION}`;
 
 function cardImageSrc(id) {
@@ -1545,7 +1554,7 @@ let otherGameRuns = Object.freeze([]);
  *  below happens once per tab session, never in a loop. */
 const UI_RETRY_KEY = "vault.web.ui.retry";
 const uiReady = IS_UI_NEXT
-  ? import("/lib/ui/index.js?v=38")
+  ? import("/lib/ui/index.js?v=51")
       .then((mod) => {
         mod.bootUI({
           stageTabs: STAGE_TABS,
@@ -2549,7 +2558,7 @@ function sendBeacon(reason, detail) {
   if (isLocalDevHost()) return;
   try {
     const payload = JSON.stringify({
-      reason,
+      reason: countedAs(reason),
       detail: String(detail || "").slice(0, 280),
     });
     if (navigator.sendBeacon) {
@@ -3573,7 +3582,8 @@ function syncTabUrl(tab) {
       if (u.pathname === "/overlay") u.pathname = "/";
       if (tab === "overview") u.searchParams.delete("tab");
       else u.searchParams.set("tab", tab);
-      if (tab !== "news") u.hash = "";
+      // A link to one highlight keeps its name: the feed looks for it once it has loaded.
+      if (tab !== "news" && !(tab === "highlights" && u.hash.startsWith("#h-"))) u.hash = "";
     }
     history.replaceState(null, "", `${u.pathname}${u.search}${u.hash}`);
   } catch {
@@ -3644,7 +3654,7 @@ function markClassicSettingsButton(tab) {
 
 function switchTab(tab) {
   if (!tab) tab = "coop";
-  // Co-op and Run Coach belong to Slay the Spire 2: turn to its side.
+  // Co-op, Highlights and Run Coach belong to Slay the Spire 2: turn to its side.
   if (!hasTab(tab)) { showGame(otherGame(), tab); return; }
   // Overlay is hidden in production. Redirect any deep-link to overview.
   if (tab === "overlay" && !OVERLAY_NAV_VISIBLE) tab = "overview";
@@ -4052,6 +4062,18 @@ function renderBannerClimbers(slots) {
   const html = climberButtonsHtml(climber, prettifyCharacterName);
   slots.forEach((slot) => { if (slot.innerHTML !== html) slot.innerHTML = html; });
 }
+
+// The SpireVault logo and name go home: Overview, on the game this page shows,
+// from the top. On someone's shared run the link opens the app instead.
+const $home = document.querySelector(".sidebar-home");
+// For a new tab, which would otherwise open the side looked at last.
+if (canSwitchGame()) $home?.setAttribute("href", `/?game=${GAME}&tab=overview`);
+$home?.addEventListener("click", (event) => {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || RunLinks.isSharedRunPath(window.location.pathname)) return;
+  event.preventDefault();
+  switchTab("overview");
+  window.scrollTo(0, 0);
+});
 
 // The two logos are links to each game's side, so they work before (and
 // without) this script. With it, the other game opens on the same tab.
@@ -4864,8 +4886,8 @@ const HIGHLIGHTS_POLL_MS = 30_000;
 /** Fetch the global feed. Auth is optional — guests see the same posts,
  *  just without the "you reacted" indicator. */
 async function pullHighlights() {
-  // Signed-out visitors cannot open Highlights: no feed, no badge, no fetch.
-  if (isTabLocked("highlights")) return;
+  // Signed-out visitors and the first game have no Highlights: no feed, no badge, no fetch.
+  if (isTabLocked("highlights") || !hasTab("highlights")) return;
   try {
     const token = session?.sessionToken ?? null;
     const r = await HighlightsAPI.fetchFeed(API_BASE, token);
@@ -6317,6 +6339,8 @@ function buildHighlightPayload(run, caption) {
   return {
     caption: caption || undefined,
     run: {
+      // Says which game it is from; the server takes Slay the Spire 2's only.
+      id: run.id,
       character: run.character ?? "",
       ascension: run.ascension ?? 0,
       floorReached: run.floorReached ?? 0,
@@ -7276,11 +7300,13 @@ function triggerFilePicker() {
  * Bump when lib/sts2-run-parser.js starts reading something new from the
  * saves. Runs are cached already parsed, so a linked folder whose files did
  * not change would otherwise keep the old reading until the next new run.
+ * 6: the history in one line for the Steam copy.
+ * 5: every enemy of every fight.
  * 4: the first game's shop buys, cards and potions told apart by id.
  * 2: each room's game key (bosses, Ancients, "?" rooms) for the act path
  *    icons, and Rest Sites read as rests (they came through as unknown).
  */
-const RUN_PARSE_REVISION = 4;
+const RUN_PARSE_REVISION = 6;
 
 /** Stable fingerprint of a `.run` tree so the background loop skips work when nothing changed. */
 function fingerprintFromFiles(files) {
@@ -8588,7 +8614,9 @@ async function shelveOtherGame(runs, { silent, alone }) {
     if (!silent) toast(`Found ${count}, but this browser couldn't save them.`);
     return false;
   }
-  sendBeacon("ingest-other-game", `game=${game} runs=${runs.length} alone=${alone ? 1 : 0}`);
+  // Under its own name when these files were all the player chose, so the import
+  // funnel can tell them from an import that went nowhere.
+  sendBeacon(!silent && alone ? "ingest-other-game" : "ingest-other-game-auto", `game=${game} runs=${runs.length} alone=${alone ? 1 : 0}`);
   if (silent) return true;
   if (alone) {
     toast(`Loaded ${count}. Opening ${title}…`);
@@ -8852,6 +8880,7 @@ async function commitParsedRuns(runs, sourceName, { silent, fileCount = 1, stayO
   } else if (!stayOnTab) {
     switchTab("overview");
   }
+  renderToolbarEmptyPill();
   // Update the sidebar's "new run" red dot. If the user is currently
   // *on* the Recent Runs tab, the dot stays cleared because the act
   // of being on the tab counts as having seen everything.
@@ -9212,7 +9241,7 @@ const CloudRuns = (() => {
   async function sendRuns(runs, fp) {
     // Only what the copy lacks. The server re-writes the whole copy on every
     // upload, so a request that adds nothing is skipped outright, and a
-    // large library goes up a few hundred runs at a time, one request after
+    // large library goes up a hundred runs at a time, one request after
     // another (the server's merge is read-then-write, never two at once).
     // One account from first request to last: the requests are seconds
     // apart, and a sign-out or another sign-in in between must not send
@@ -9988,7 +10017,7 @@ function renderHeadCrests(report) {
           const lift = Math.abs(i - (n - 1) / 2) * 7;
           return `
             <div class="crest-fan-card" style="transform: rotate(${rot.toFixed(1)}deg) translateY(${lift.toFixed(1)}px)" title="${esc(cardLabel(b.key))} — picked ${b.runs}×">
-              <img src="${cardImageSrc(b.key)}" alt="${esc(cardLabel(b.key))}" loading="lazy" decoding="async" />
+              <img src="${esc(cardFaces(cardImageSrc(b.key)).src)}" alt="${esc(cardLabel(b.key))}" loading="lazy" decoding="async" />
             </div>`;
         }).join("")}
       </div>`;
@@ -10167,7 +10196,7 @@ function renderDemoBanner() {
 let cachedKnownSchemas = null;
 async function loadKnownSchemas() {
   if (cachedKnownSchemas) return cachedKnownSchemas;
-  const mod = await import("./lib/sts2-run-parser.js?v=21");
+  const mod = await import("./lib/sts2-run-parser.js?v=31");
   cachedKnownSchemas = mod.KNOWN_SCHEMA_VERSIONS || new Set();
   return cachedKnownSchemas;
 }
@@ -10196,7 +10225,7 @@ let liveRunParser = null;
 
 /** Hands lib/live-run.js the app's own names, art and run windows, so the strip matches the rest of the app. */
 function startLiveRun() {
-  void import("./lib/sts2-run-parser.js?v=21").then((mod) => { liveRunParser = mod.parseSTS2Run; });
+  void import("./lib/sts2-run-parser.js?v=31").then((mod) => { liveRunParser = mod.parseSTS2Run; });
   const words = (id) => String(id || "").toLowerCase().split("_").map((w) => (w ? w[0].toUpperCase() + w.slice(1) : "")).join(" ");
   LiveRun.start({
     parse: (raw, ownerIds) => (liveRunParser ? liveRunParser(raw, "current_run.save", { ownerIds }) : null),
@@ -11645,6 +11674,7 @@ function renderOverview(report) {
   const charCards = renderCharCards(rosterBuckets(chars.report.byCharacter), {
     expandable: false,
     streaks: chars.streaks,
+    bests: chars.bests,
     streakScope: charLabel,
     emptyText: charLabel ? "No runs" : "No runs yet",
   });
@@ -11897,8 +11927,9 @@ function buildFloorData(runs) {
 }
 
 /** One banner per roster character, then any other characters in the data.
- *  `streaks`: current win streak per character (Filters.winStreaksByCharacter). */
-function buildCharacterRows(report, streaks = new Map()) {
+ *  `streaks`: the win streak each climber is on (Filters.winStreaksByCharacter);
+ *  `bests`: the longest each ever had. */
+function buildCharacterRows(report, streaks = new Map(), bests = new Map()) {
   const byKey = new Map((report.byCharacter || []).map((b) => [String(b.key).toLowerCase(), b]));
   const extras = [...byKey.keys()].filter((key) => !CREST_ROSTER.includes(key));
   return [...CREST_ROSTER, ...extras].map((key) => {
@@ -11918,6 +11949,7 @@ function buildCharacterRows(report, streaks = new Map()) {
       isPortraitInked: !!inked,
       iconHtml: charIcon(charTheme(key).icon),
       streak: shownStreak(streaks, key),
+      best: bests.get(key),
     };
   });
 }
@@ -11926,6 +11958,13 @@ function buildCharacterRows(report, streaks = new Map()) {
 function climberFace(key) {
   const inked = UI ? UI.Stage.actorArt(key) : null;
   return { src: inked ? inked.src : characterFaceSrc(key), isInked: !!inked, iconHtml: charIcon(charTheme(key).icon) };
+}
+
+/** The large plate of the Last run widget: the first game has a painting to fill it. */
+function climberPlate(key) {
+  const face = climberFace(key);
+  if (!IS_FIRST_GAME || !face.src) return face;
+  return { ...face, src: `${ASSET_BASE}/paintings/${key}.webp`, isPainting: true };
 }
 
 /** Best and current win streaks, climber by mode; both looks use this table. */
@@ -11939,8 +11978,7 @@ function renderWinStreaks(runs) {
   });
 }
 
-/** How many of a run's relics and cards the Last run widget shows. */
-const GLANCE_RELICS = 7;
+/** How many cards stand for a run in the Last run widget. */
 const GLANCE_CARDS = 4;
 
 /** A relic's picture, and what the panel over it says. @param {string} id */
@@ -11949,36 +11987,27 @@ function relicGlance(id) {
   // The words are kept under the picture's own name, whatever the save calls it.
   const info = RelicInfo.relicInfoFor(id) || RelicInfo.relicInfoFor(/\/([^/?]+)\.webp/.exec(icon || "")?.[1]);
   const rarity = info?.rarity ? `${info.rarity[0].toUpperCase()}${info.rarity.slice(1)} relic` : "Relic";
-  return { title: relicLabel(id), icon, sub: rarity, say: info?.effect || "" };
+  return { label: relicLabel(id), src: icon, sub: rarity, say: info?.effect || "" };
 }
 
 /** One run at a glance, for the Overview's Last run widget. */
 function runGlance(run) {
   const { charKey, charName } = runArtNext(run.character);
   const page = RunPageModel.runPage(run, RUN_PAGE_NAMES, runPathNodes(run));
-  const relicIds = Array.isArray(run.relics) ? run.relics : [];
-  const relics = relicIds.map(relicGlance).filter((relic) => relic.icon).slice(0, GLANCE_RELICS);
-  const time = Number.isFinite(run.playTimeSeconds) && run.playTimeSeconds > 0 && run.won !== true ? formatPlayTime(run.playTimeSeconds) : "";
   const result = runResultNext(run);
   const when = run.endedAt || run.startedAt;
   return {
     id: String(run.id),
     charKey,
     charName,
-    face: climberFace(charKey),
+    face: climberPlate(charKey),
     mode: runAscText(run),
     date: when ? formatRunDate(when) : "Date unknown",
     fate: runFateNext(run),
-    facts: [
-      time,
-      page.deck.length > 0 ? `${page.deck.length} cards` : "",
-      relicIds.length > 0 ? pluralRuns(relicIds.length, "relic") : "",
-      page.end ? `${page.end.gold} gold` : "",
-    ].filter(Boolean),
-    relics,
-    moreRelics: relicIds.length - relics.length,
-    // The newest cards that are not from the starting deck.
-    cards: page.deck.filter((card) => !card.isBasic && card.src).slice(-GLANCE_CARDS),
+    board: runBoard(run, page),
+    // Which few cards made the run what it was, in the order they came.
+    cards: runHighlights(page, GAME, GLANCE_CARDS),
+    page,
     result,
     resultLabel: { win: "Victory", loss: "Defeat", abandon: "Abandoned" }[result],
   };
@@ -12016,7 +12045,7 @@ function overviewHelpers() {
     characterPanel: (report) => {
       const chars = characterSection(report);
       return {
-        characters: buildCharacterRows(chars.report, chars.streaks),
+        characters: buildCharacterRows(chars.report, chars.streaks, chars.bests),
         characterFilter: buildCharacterFilterModel(chars.filter, chars.runs.length),
       };
     },
@@ -13018,8 +13047,9 @@ function formatRelative(ts) {
  *  reinforced on pointer devices. */
 function renderCharCards(buckets, opts = {}) {
   const expandable = !!opts.expandable;
-  // Overview passes each climber's current win streak; the Characters tab does not.
+  // Overview passes each climber's current and best win streaks; the Characters tab does not.
   const streaks = opts.streaks || new Map();
+  const bests = opts.bests || new Map();
   // The filter the streak counts within ("Standard A10"), named in its tooltip.
   const streakScope = opts.streakScope ? ` (${opts.streakScope})` : "";
   const emptyText = opts.emptyText || "No runs yet";
@@ -13048,7 +13078,8 @@ function renderCharCards(buckets, opts = {}) {
         const streakPill = streak > 0
           ? `<span class="char-card-streak" title="${esc(name)}: ${streak} wins in a row${esc(streakScope)}" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" fill="currentColor" d="M12.6 1.6c.5 3.5 3.5 5.4 5 8.3 1.5 2.9 1.4 6.5-.9 8.9a7 7 0 0 1-11.3-2c-1-2.7-.2-5.6 1.9-7.6.1 1.9.9 3.2 2.1 3.8-.6-4.5.6-8.4 3.2-11.4zM12.2 12.4c-1 1.3-1.9 2.5-1.9 4.1a2.3 2.3 0 0 0 4.6.1c0-1.6-1.2-2.8-2.7-4.2z"/></svg><strong>${streak}</strong> in a row</span>`
           : "";
-        const spokenStreak = streak > 0 ? ` ${streak} wins in a row${esc(streakScope)}.` : "";
+        const best = played ? bests.get(c.key) : undefined;
+        const spokenStreak = `${streak > 0 ? ` ${streak} wins in a row${esc(streakScope)}.` : ""}${best === undefined ? "" : ` Best streak ${best}.`}`;
         return `
           <div class="${cardClass}${played ? "" : " is-unplayed"}" style="--char-color:${theme.color}"
                role="button" tabindex="0"
@@ -13061,6 +13092,7 @@ function renderCharCards(buckets, opts = {}) {
             </div>
             <div class="char-card-name">${esc(name)}</div>
             <div class="char-card-record">${played ? `${c.wins} win${c.wins === 1 ? "" : "s"} &middot; ${lossCount} loss${lossCount === 1 ? "" : "es"}` : esc(emptyText)}</div>
+            ${best === undefined ? (opts.bests ? '<div class="char-card-best" aria-hidden="true">&nbsp;</div>' : "") : `<div class="char-card-best" title="${esc(name)}: best streak ${best}${esc(streakScope)}">Best streak <strong>${best}</strong></div>`}
             <div class="char-card-wr">
               <strong class="char-card-pct">${played ? `${wr}%` : "&mdash;"}</strong>
               <span class="char-card-pct-label">Winrate</span>
@@ -13100,7 +13132,7 @@ function writeAwarded(set) {
 const MILESTONE_CATALOG = [
   { key: "runs.1",      reached: (m) => m.total >= 1,    title: "First run logged", body: "Welcome to SpireVault. Your run history is now tracked.", icon: "🎉" },
   { key: "runs.10",     reached: (m) => m.total >= 10,   title: "10 runs",          body: "You're warmed up. Keep climbing.", icon: "📈" },
-  { key: "daily.first", reached: (m) => m.anyDaily,      title: "Daily climber",    body: "First daily run logged. Daily seeds appear with a special badge in Highlights.", icon: "🌅" },
+  { key: "daily.first", reached: (m) => m.anyDaily,      title: "Daily climber",    body: IS_FIRST_GAME ? "First daily run logged." : "First daily run logged. Daily seeds appear with a special badge in Highlights.", icon: "🌅" },
   { key: "runs.25",     reached: (m) => m.total >= 25,   title: "25 runs logged",   body: "Patterns starting to show. Check the Cards tab.", icon: "🃏" },
   { key: "runs.50",     reached: (m) => m.total >= 50,   title: "50 runs",          body: "Half a hundred climbs. Your stats are getting trustworthy.", icon: "🏔️" },
   { key: "char.first-clear", perCharacter: true },
@@ -13110,7 +13142,7 @@ const MILESTONE_CATALOG = [
   { key: "runs.100",    reached: (m) => m.total >= 100,  title: "100 runs!",        body: "You've officially put time into the Spire.", icon: "💯" },
   { key: "wins.10",     reached: (m) => m.wins >= 10,    title: "10 victories",     body: "Double-digit wins. Try the Ascensions tab to push harder.", icon: "🌟" },
   { key: "streak.5",    reached: (m) => m.streak >= 5,   title: "5-win streak",     body: "Five consecutive wins. You found something.", icon: "🔥" },
-  { key: "runs.250",    reached: (m) => m.total >= 250,  title: "250 runs",         body: "Veteran territory. Time to share a Highlight?", icon: "⚔️" },
+  { key: "runs.250",    reached: (m) => m.total >= 250,  title: "250 runs",         body: IS_FIRST_GAME ? "Veteran territory. Time to share a run?" : "Veteran territory. Time to share a Highlight?", icon: "⚔️" },
   { key: "wins.25",     reached: (m) => m.wins >= 25,    title: "25 victories",     body: "Quarter-century. Your build crafting is on point.", icon: "💎" },
   { key: "runs.500",    reached: (m) => m.total >= 500,  title: "500 runs",         body: "Five hundred climbs. The Spire knows your name.", icon: "👑" },
   { key: "streak.10",   reached: (m) => m.streak >= 10,  title: "10-win streak!",   body: "Ten in a row. That's not luck — that's mastery.", icon: "🔥" },
@@ -14358,18 +14390,12 @@ function historyHasCardOffers(runs) {
   return runs.some((r) => (r.cardPicks || []).some((p) => Array.isArray(p.offered) && p.offered.length > 0));
 }
 
-/** New look: the double-size face for a card image URL, where the new look
- *  shows a card large (lib/card-art-hd.js). The URL itself when there is
- *  no large face, or outside the new look. */
-function largeCardImageSrc(src) {
-  return UI && UI.CardArt ? UI.CardArt.hdCardSrc(src) : src;
-}
 
 function renderCardsNext(report) {
   const hasOffers = historyHasCardOffers(parsedRuns);
   const identity = (b) => {
     const src = cardImageSrc(b.key);
-    return { key: b.key, label: cardLabel(b.key), src, srcLarge: largeCardImageSrc(src), classKey: cardClassKey(b.key, src) };
+    return { key: b.key, label: cardLabel(b.key), src, classKey: cardClassKey(b.key, src) };
   };
   const picked = (report.topPickedCards || []).map((b) => ({
     ...identity(b),
@@ -14407,7 +14433,7 @@ function renderCards(report) {
   const cardThumb = (id, kind) => {
     const src = cardImageSrc(id);
     if (src) {
-      return `<div class="card-row-art card-row-art-${kind}"><img src="${src}" alt="${esc(cardLabel(id))}" loading="lazy" decoding="async" /></div>`;
+      return `<div class="card-row-art card-row-art-${kind}"><img src="${esc(cardFaces(src).src)}" alt="${esc(cardLabel(id))}" loading="lazy" decoding="async" /></div>`;
     }
     const fallback = kind === "skipped"
       ? `<svg viewBox="0 0 16 16" fill="currentColor"><rect x="3" y="2" width="10" height="12" rx="1.5"/><path d="M5 6l6 6M11 6l-6 6" stroke="rgba(0,0,0,0.6)" stroke-width="1.5" stroke-linecap="round"/></svg>`
@@ -15085,9 +15111,7 @@ function formatRunDate(d) {
 
 function formatPlayTimeStrict(s) {
   if (!Number.isFinite(s) || s <= 0) return "";
-  const m = Math.floor(s / 60);
-  const sec = Math.floor(s % 60);
-  return `${m}:${String(sec).padStart(2, "0")}`;
+  return RunBoardModel.gameClock(s);
 }
 
 function formatDate(d) {
@@ -15991,26 +16015,36 @@ function wireRunDetailModal() {
   });
 }
 
+/** Mad Science is whatever was built out of it: nine cards, each with its own face. @param {string} id "mad_science+1" @param {number} build 1 to 9, 0 when the save does not say */
+function madScienceFaces(id, build) {
+  if (build < 1 || !/^mad_science(\+|$)/.test(String(id))) return null;
+  const file = `${ASSET_BASE}/mad-science-v1/${build}${String(id).includes("+") ? "_plus" : ""}`;
+  return { src: `${file}.webp`, large: `${file}_hd.webp` };
+}
+
 /** Names and art for the run page (lib/run-page-model.js). */
 const RUN_PAGE_NAMES = Object.freeze({
   card: (id) => cardLabel(id),
-  cardArt: (id) => {
-    return cardFaces(cardImageSrc(id) || cardImageSrc(String(id).split("+")[0]));
-  },
+  cardArt: (id, build) => madScienceFaces(id, build) ?? cardFaces(cardImageSrc(id) || cardImageSrc(String(id).split("+")[0])),
   isBasic: (id) => isBasicCard(id),
-  relic: (id) => ({ label: relicLabel(id), src: relicImageSrc(id) }),
+  relic: (id) => relicGlance(id),
+  enchant: (id) => enchantment(id),
   potion: (id) => {
     const slug = String(id).replace(/_/g, "");
     return { label: RunPageModel.nameFromId(id), src: assetManifest.potions.has(slug) ? `${ASSET_BASE}/potions/${slug}.webp` : null };
   },
-  foe: (id) => assetLabels.bosses[id] || assetLabels.bosses[id.replace(/_/g, "")] || RunPageModel.nameFromId(id),
+  foe: (id) => Foes.foe(id) ?? { id, label: RunPageModel.nameFromId(id), src: null, width: 0, height: 0 },
+  foesIn: (fight) => Foes.foesIn(fight),
 });
 
 /** Every room on a run's path, in order, by the game's name for it. */
 function runPathNodes(run) {
   return (Array.isArray(run.pathByAct) ? run.pathByAct : [])
     .flatMap((act) => (Array.isArray(act?.nodes) ? act.nodes : []))
-    .map((node) => ({ floor: node.floor, typeLabel: RoomIcons.roomArt(node).label }));
+    .map((node) => {
+      const { label, src } = RoomIcons.roomArt(node);
+      return { floor: node.floor, type: node.type, room: node.room, typeLabel: label, src };
+    });
 }
 
 /** @type {ReturnType<typeof createRunPage> | null} */
@@ -16343,7 +16377,7 @@ function renderCompare(runs) {
           return `
             <li class="run-compare-card${upgraded ? " is-upgraded" : ""}" title="${esc(name)}${upgraded ? " (upgraded)" : ""}">
               ${src
-                ? `<img src="${esc(src)}" alt="${esc(name)}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex'"><span class="run-compare-card-fb" style="display:none">${esc(name.slice(0, 2))}</span>`
+                ? `<img src="${esc(cardFaces(src).src)}" alt="${esc(name)}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex'"><span class="run-compare-card-fb" style="display:none">${esc(name.slice(0, 2))}</span>`
                 : `<span class="run-compare-card-fb">${esc(name.slice(0, 2))}</span>`}
             </li>`;
         }).join("")}</ul>`
@@ -16419,7 +16453,7 @@ function renderCompare(runs) {
                 return `
                   <li class="run-compare-card is-shared" title="${esc(name)}">
                     ${src
-                      ? `<img src="${esc(src)}" alt="${esc(name)}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex'"><span class="run-compare-card-fb" style="display:none">${esc(name.slice(0, 2))}</span>`
+                      ? `<img src="${esc(cardFaces(src).src)}" alt="${esc(name)}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex'"><span class="run-compare-card-fb" style="display:none">${esc(name.slice(0, 2))}</span>`
                       : `<span class="run-compare-card-fb">${esc(name.slice(0, 2))}</span>`}
                   </li>`;
               }).join("")}
@@ -16474,7 +16508,7 @@ function renderCompareNext(runs) {
         .slice(0, NEXT_COMPARE_CARDS)
         .map((id) => {
           const base = String(id).split("+")[0];
-          return { label: cardLabel(base), src: cardImageSrc(id) || cardImageSrc(base), upgraded: String(id).includes("+") };
+          return { label: cardLabel(base), ...cardFaces(cardImageSrc(id) || cardImageSrc(base)), upgraded: String(id).includes("+") };
         }),
       killedBy: result === "loss" && r.killedBy ? bossLabel(r.killedBy) : "",
     };
@@ -16482,7 +16516,7 @@ function renderCompareNext(runs) {
   return UI.RunsView.compareHtml({
     columns,
     sharedRelics: sharedRelics.slice(0, NEXT_SHARED_RELICS).map((id) => ({ label: relicLabel(id), src: relicImageSrc(id) })),
-    sharedCards: sharedCards.slice(0, NEXT_SHARED_CARDS).map((id) => ({ label: cardLabel(id), src: cardImageSrc(id) })),
+    sharedCards: sharedCards.slice(0, NEXT_SHARED_CARDS).map((id) => ({ label: cardLabel(id), ...cardFaces(cardImageSrc(id)) })),
     sharedRelicTotal: sharedRelics.length,
     sharedCardTotal: sharedCards.length,
   });
@@ -16553,7 +16587,7 @@ async function copyRunLink(run, button) {
  */
 async function drawRunPicture(run) {
   await Promise.all([assetsReady, uiReady]);
-  const ShareCard = UI ? UI.ShareCard : await import("/lib/ui/share-card.js?v=16");
+  const ShareCard = UI ? UI.ShareCard : await import("/lib/ui/share-card.js?v=23");
   const model = shareCardModel(run, ShareCard.SHARE_CARD_LIMITS);
   const palette = ShareCard.readSharePalette();
   const large = document.createElement("canvas");
@@ -16612,7 +16646,7 @@ const runFileName = (r) => (r.sourceFile && r.sourceFile !== "drop.run" ? String
 
 /**
  * @param {any} r
- * @param {import("/lib/run-page-model.js?v=14").RunPage} page
+ * @param {import("/lib/run-page-model.js?v=24").RunPage} page
  * @param {{ isShared: boolean }} options someone else's run, opened from its link
  */
 function renderRunDetail(r, page, options) {
@@ -16624,8 +16658,6 @@ function renderRunDetail(r, page, options) {
   const dateStr = r.endedAt
     ? formatRunDate(r.endedAt)
     : (r.startedAt ? formatRunDate(r.startedAt) : "—");
-  const durStr = formatPlayTime(r.playTimeSeconds);
-  const relicCount = Array.isArray(r.relics) ? r.relics.length : 0;
   const pickCount = Array.isArray(r.cardPicks) ? r.cardPicks.length : 0;
 
   const portrait = (() => {
@@ -16651,54 +16683,18 @@ function renderRunDetail(r, page, options) {
       <span class="run-detail-outcome ${outcomeClass}">${outcomeText}</span>
     </div>`;
 
-  const statsHTML = `
-    <div class="run-detail-stats">
-      ${runVitals(r, page).map((stat) => `
-      <div class="run-detail-stat">
-        <span class="run-detail-stat-label">${esc(stat.label)}</span>
-        <span class="run-detail-stat-value">${esc(stat.value)}</span>
-      </div>`).join("")}
-    </div>`;
+  const boardHTML = `<div class="run-detail-board">${RunBoard.boardHtml(runBoard(r, page))}</div>`;
 
-  // ── Act Timeline ────────────────────────────────────────────────
-  // Honest path visualization. Renders the linear sequence of nodes
-  // the player visited per act. We DO NOT fabricate the full STS map
-  // — the .run file only contains nodes the player actually walked
-  // through, not the unvisited branches of the random map. So we
-  // show "the road you took", not "the map of the dungeon". The
-  // user explicitly asked for this honesty.
-  const pathHTML = renderActTimeline(r);
-
-  const relicsHTML = relicCount > 0
-    ? `
-      <div class="run-detail-section">
-        <div class="run-detail-section-head">
-          <h3 class="run-detail-section-title">Relics</h3>
-          <span class="run-detail-section-count">${relicCount}</span>
-        </div>
-        <div class="run-detail-grid">
-          ${r.relics.map((id) => {
-            const src = relicImageSrc(id);
-            const label = relicLabel(id);
-            return `
-              <div class="run-detail-relic" title="${esc(label)}">
-                ${src ? `<img src="${esc(src)}" alt="${esc(label)}" loading="lazy" decoding="async">` : `<svg viewBox="0 0 24 24" width="48" height="48" fill="${theme.color}"><path d="M12 1.5l1.5 5L18.5 8 14 11l1.5 5L12 13l-3.5 3L10 11 5.5 8l5-1.5z"/></svg>`}
-                <span class="run-detail-relic-name">${esc(label)}</span>
-              </div>`;
-          }).join("")}
-        </div>
-      </div>`
-    : "";
-
-  const section = (title, count, html) => (html ? `
+  const section = (title, count, html, tools = "") => (html ? `
       <div class="run-detail-section">
         <div class="run-detail-section-head">
           <h3 class="run-detail-section-title">${title}</h3>
           <span class="run-detail-section-count">${esc(count)}</span>
+          ${tools}
         </div>
         ${html}
       </div>` : "");
-  const deckHTML = section("Final deck", RunPageView.deckCount(page), RunPageView.deckHtml(page, savedDeckView()))
+  const deckHTML = section("Final deck", RunPageView.deckCount(page), RunPageView.deckHtml(page, savedDeckView()), RunPageView.deckSwitchHtml(savedDeckView()))
     + section("Lost along the way", RunPageView.lostCount(page), RunPageView.lostHtml(page));
 
   const picksHTML = pickCount > 0
@@ -16726,7 +16722,6 @@ function renderRunDetail(r, page, options) {
 
   const actionsHTML = `
     <div class="run-detail-actions">
-      <div class="rp rp-share" data-run-share aria-live="polite"${options.isShared ? "" : " hidden"}>${options.isShared ? RunPageView.sharedPitchHtml(THIS_GAME.title) : ""}</div>
       ${options.isShared ? '<button class="btn-primary" type="button" data-rp-shared="own">See your own runs</button>' : `
       <button class="btn-primary btn-icon-text" type="button" data-action="share-from-detail">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -16743,81 +16738,29 @@ function renderRunDetail(r, page, options) {
         </svg>
         <span>Copy link</span>
       </button>
+      <div class="rp rp-share" data-run-share aria-live="polite"${options.isShared ? "" : " hidden"}>${options.isShared ? RunPageView.sharedPitchHtml(THIS_GAME.title) : ""}</div>
       <button class="btn-ghost btn-icon-text" type="button" data-action="close-detail">
         Close
       </button>
     </div>`;
 
-  return heroHTML + statsHTML + pathHTML + relicsHTML + deckHTML + picksHTML + actionsHTML;
+  return heroHTML + boardHTML + deckHTML + picksHTML + actionsHTML;
 }
 
 // ---- Run detail, new UI (lib/ui/views-runs.js) -----------------------------
-const NEXT_ACT_NAMES = IS_FIRST_GAME
-  ? { 1: "Exordium", 2: "The City", 3: "The Beyond", 4: "The Ending" }
-  : { 1: "The Crawl", 2: "The Climb", 3: "The Final Push" };
-const NEXT_ACT_NUMERALS = ["I", "II", "III", "IV", "V", "VI"];
-const NEXT_NODE_NAMES = {
-  combat: ["Enemy", "enemies"], elite: ["Elite", "elites"], shop: ["Merchant", "merchants"],
-  rest: ["Rest", "rests"], event: ["Unknown", "unknowns"], chest: ["Treasure", "treasures"],
-  ancient: ["Ancient", "ancients"], boss: ["Boss", "bosses"], unknown: ["Unknown", "unknowns"],
-};
-const NEXT_NODE_ORDER = ["combat", "elite", "shop", "rest", "event", "chest", "ancient", "boss"];
 const NEXT_PICKS_MAX = 60;
 const NEXT_BASIC_CARDS = new Set(["strike", "defend"]);
 
-/** Rooms of one act counted by kind: "5 enemies · 2 elites · 1 ancient · 1 boss". */
-function roomCountSummary(nodes, separator) {
-  const counts = {};
-  nodes.forEach((n) => { const kind = RoomIcons.roomArt(n).kind; counts[kind] = (counts[kind] || 0) + 1; });
-  return NEXT_NODE_ORDER
-    .filter((kind) => counts[kind])
-    .map((kind) => `${counts[kind]} ${counts[kind] === 1 ? NEXT_NODE_NAMES[kind][0].toLowerCase() : NEXT_NODE_NAMES[kind][1]}`)
-    .join(separator);
-}
-
-/**
- * One legend entry per room icon the run's path uses: plain rooms in the
- * map legend's order, then its Ancients and bosses as they came.
- * @returns {{ src: string, label: string }[]}
- */
-function roomLegend(acts) {
-  const seen = new Map();
-  acts.forEach((act) => (act.nodes || []).forEach((n) => {
-    const art = RoomIcons.roomArt(n);
-    if (!seen.has(art.key)) seen.set(art.key, art);
-  }));
-  const plain = RoomIcons.ROOM_ICON_ORDER;
-  const rank = (art) => (art.kind === "boss" ? plain.length + 1 : art.kind === "ancient" ? plain.length : Math.max(0, plain.indexOf(art.key)));
-  return [...seen.values()]
-    .map((art, order) => ({ art, order }))
-    .sort((a, b) => rank(a.art) - rank(b.art) || a.order - b.order)
-    .map(({ art }) => ({ src: art.src, label: art.label }));
-}
-
-/** The road taken, act by act, with the run's end marked on its last room. */
-function buildActPathNext(r) {
-  const acts = (Array.isArray(r.pathByAct) ? r.pathByAct : []).filter((a) => a && Array.isArray(a.nodes) && a.nodes.length);
-  const endMark = r.won === true ? "win" : r.wasAbandoned === true ? "abandon" : "death";
-  return acts.map((act, actIndex) => {
-    const isLastAct = actIndex === acts.length - 1;
-    const actNum = Number(act.act) || actIndex + 1;
-    return {
-      act: actNum,
-      numeral: NEXT_ACT_NUMERALS[actNum - 1] || String(actNum),
-      name: NEXT_ACT_NAMES[actNum] || "Beyond",
-      summary: roomCountSummary(act.nodes, " · "),
-      nodes: act.nodes.map((n, i) => {
-        const art = RoomIcons.roomArt(n);
-        return {
-          floor: n.floor,
-          type: NEXT_NODE_NAMES[n.type] ? n.type : "unknown",
-          typeLabel: art.label,
-          icon: art.src,
-          mark: isLastAct && i === act.nodes.length - 1 ? endMark : "",
-        };
-      }),
-    };
-  });
+/** The run in one glance, as the game's own Run History lays it out: both looks and the Last run widget. @param {any} run @param {import("/lib/run-page-model.js?v=24").RunPage} page */
+function runBoard(run, page) {
+  return {
+    game: GAME,
+    vitals: RunBoardModel.boardVitals(run, page.end),
+    belt: page.belt,
+    acts: RunBoardModel.boardActs(run.pathByAct, { game: GAME, actNames: page.actNames, result: runResultNext(run), roomArt: RoomIcons.roomArt }),
+    relics: page.relics,
+    floors: page.floors,
+  };
 }
 
 /** A climber's own Strike or Defend. @param {string} raw "strike_ironclad+1" */
@@ -16860,22 +16803,9 @@ function runFateNext(r) {
   return r.killedBy ? `Slain by ${bossLabel(r.killedBy)}${floor}` : `Fell${floor}`;
 }
 
-/** The numbers along the top, in the order of the game's own Run History: HP and gold where the save tells them. */
-function runVitals(r, page) {
-  const floor = { label: "Floor", value: Number.isFinite(r.floorReached) ? String(r.floorReached) : "—" };
-  const time = { label: "Time", value: formatPlayTime(r.playTimeSeconds) };
-  const relics = { label: "Relics", value: String(Array.isArray(r.relics) ? r.relics.length : 0) };
-  if (!page.end) {
-    return [floor, time, { label: "Deck", value: String(page.deck.length) }, relics, { label: "Choices", value: String(Array.isArray(r.cardPicks) ? r.cardPicks.length : 0) }];
-  }
-  return [{ label: "HP", value: `${page.end.hp}/${page.end.maxHp}` }, { label: "Gold", value: String(page.end.gold) }, floor, time, relics];
-}
-
 function renderRunDetailNext(r, page, { isShared }) {
-  const relics = Array.isArray(r.relics) ? r.relics : [];
   const picks = Array.isArray(r.cardPicks) ? r.cardPicks : [];
   const date = r.endedAt || r.startedAt;
-  const acts = buildActPathNext(r);
   return UI.RunsView.runDetailHtml({
     ...runArtNext(r.character),
     result: runResultNext(r),
@@ -16887,12 +16817,10 @@ function renderRunDetailNext(r, page, { isShared }) {
     fate: runFateNext(r),
     isShared,
     noteHtml: isShared ? RunPageView.sharedPitchHtml(THIS_GAME.title) : "",
-    stats: runVitals(r, page),
-    acts,
-    roomCount: acts.reduce((n, a) => n + a.nodes.length, 0),
-    legend: roomLegend(Array.isArray(r.pathByAct) ? r.pathByAct : []),
-    relics: relics.map((id) => ({ label: relicLabel(id), src: relicImageSrc(id) })),
+    lastFightHtml: RunBoard.lastFightHtml(page),
+    boardHtml: RunBoard.boardHtml(runBoard(r, page)),
     deckHtml: RunPageView.deckHtml(page, savedDeckView()),
+    deckSwitchHtml: RunPageView.deckSwitchHtml(savedDeckView()),
     deckCount: RunPageView.deckCount(page),
     lostHtml: RunPageView.lostHtml(page),
     lostCount: RunPageView.lostCount(page),
@@ -16906,121 +16834,6 @@ function renderRunDetailNext(r, page, { isShared }) {
     }),
     pickCount: picks.length,
   });
-}
-
-/**
- * Render the act-by-act path the player walked.
- *
- * Honest about scope:
- *   - We DO have the linear sequence of nodes visited per act.
- *   - We DO NOT have the unvisited branches of the random map.
- *   - So we render the actual road taken with the in-game STS2 node
- *     icons — no fake DAG branching.
- *
- * UX:
- *   - Each act is a collapsible `<details>` element that opens by
- *     default. Players who finished a long run can fold the early
- *     acts and focus on where they died.
- *   - Bottom legend explains every icon so the row reads at a
- *     glance even if the user has never seen the in-game map.
- *   - Death node highlighted with a red ring; victory with gold.
- *
- * Icons are the game's own Run History room icons (lib/run-history-icons.js):
- * each boss, each Ancient, and the "?" rooms that turned into a fight, a
- * shop or a chest, as the save records them.
- */
-function renderActTimeline(r) {
-  const path = Array.isArray(r.pathByAct) ? r.pathByAct : [];
-  if (!path.length || !path.some((a) => a.nodes && a.nodes.length)) {
-    return ""; // No path data on this run (older parser, partial save, etc.)
-  }
-  // STS2 has THREE acts in Early Access. There is no separate
-  // "Act 4 / Architect" zone — the Architect is the act 3 boss
-  // encounter, not its own area. Anything beyond act 3 (e.g. a
-  // future Mega Crit content patch) renders with a generic label
-  // until we ship explicit support.
-  const actLabel = (n) => {
-    if (n === 1) return "Act 1 — The Crawl";
-    if (n === 2) return "Act 2 — The Climb";
-    if (n === 3) return "Act 3 — The Final Push";
-    return `Act ${n}`;
-  };
-  // Death/victory marker placement
-  let deathFloor = null;
-  if (!r.won) {
-    const lastAct = path[path.length - 1];
-    const lastNode = lastAct?.nodes?.[lastAct.nodes.length - 1];
-    if (lastNode) deathFloor = lastNode.floor;
-  }
-
-  // Per-act room count summary so the closed-state of each <details>
-  // tells you what you'd see if you opened it ("9 enemies · 2 elites · 1 boss").
-  // No-break spaces keep each count with its noun, and each "·" with the
-  // item before it, so a wrapped line never starts with a dot.
-  const summarize = (nodes) => roomCountSummary(nodes, "\u00a0· ");
-
-  // Legend: every icon used in the timeline, captioned. Renders at
-  // the bottom of the map view so a first-time user can decode the
-  // strip immediately.
-  const legend = roomLegend(path);
-
-  return `
-    <div class="run-detail-section run-detail-path-section">
-      <div class="run-detail-section-head">
-        <h3 class="run-detail-section-title">The path, act by act</h3>
-        <span class="run-detail-section-count">${path.reduce((n, a) => n + (a.nodes?.length || 0), 0)}&nbsp;nodes</span>
-      </div>
-      <p class="run-detail-section-sub muted small">
-        Every room on the way up. Pick one to see what happened&nbsp;there.
-      </p>
-      ${path.map((act, idx) => {
-        if (!act.nodes || !act.nodes.length) return "";
-        const summary = summarize(act.nodes);
-        // Every act starts open: each room is a button now, and a closed
-        // act hid that. The DIED HERE / VICTORY flag marks the last one.
-        const isFinalAct = idx === path.length - 1;
-        const hasDeath = !r.won && isFinalAct;
-        const hasVictory = r.won && isFinalAct;
-        return `
-          <details class="path-act" open>
-            <summary class="path-act-summary">
-              <span class="path-act-chevron" aria-hidden="true">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-              </span>
-              <span class="path-act-label">${esc(actLabel(act.act))}</span>
-              <span class="path-act-meta">${esc(summary)}</span>
-              ${hasDeath ? '<span class="path-act-flag path-act-flag--death">DIED HERE</span>' : ""}
-              ${hasVictory ? '<span class="path-act-flag path-act-flag--win">VICTORY</span>' : ""}
-            </summary>
-            <div class="path-act-strip">
-              ${act.nodes.map((n, i) => {
-                const isDeath = n.floor === deathFloor;
-                const isWin = r.won && i === act.nodes.length - 1 && act === path[path.length - 1];
-                const cls = `path-node path-node--${esc(n.type)}${isDeath ? " path-node--death" : ""}${isWin ? " path-node--win" : ""}`;
-                const art = RoomIcons.roomArt(n);
-                return `
-                  <button type="button" class="${cls}" data-peek="floor:${n.floor}" aria-label="Floor ${n.floor}, ${esc(art.label)}${isDeath ? ", died here" : ""}${isWin ? ", victory" : ""}">
-                    <img class="path-node-icon" data-node-type="${esc(n.type)}" src="${esc(art.src)}" alt="" width="32" height="32" decoding="async" aria-hidden="true">
-                    <span class="path-node-floor">${n.floor}</span>
-                  </button>
-                  ${i < act.nodes.length - 1 ? '<span class="path-connector" aria-hidden="true"></span>' : ""}`;
-              }).join("")}
-            </div>
-          </details>`;
-      }).join("")}
-
-      <div class="path-legend" aria-label="Map icon legend">
-        <span class="path-legend-title">Legend</span>
-        <div class="path-legend-grid">
-          ${legend.map((l) => `
-            <div class="path-legend-item">
-              <img class="path-node-icon path-legend-icon" src="${esc(l.src)}" alt="" width="22" height="22" decoding="async" aria-hidden="true">
-              <span class="path-legend-label">${esc(l.label)}</span>
-            </div>
-          `).join("")}
-        </div>
-      </div>
-    </div>`;
 }
 
 // =========================================================================
@@ -17074,6 +16887,7 @@ function characterSection(report) {
     runs,
     report: isFiltered ? Stats.summarize(runs) : report,
     streaks: Filters.winStreaksByCharacter(runs),
+    bests: Filters.bestStreaksByCharacter(runs),
   };
 }
 
@@ -17564,14 +17378,17 @@ function paintShareCard(run) {
   void preloadAndRedrawShareCard(run);
 }
 
-/** The cards worth showing on the new share card: highlightCards' order
- *  (upgrades first), with every Strike and Defend moved to the back. A
- *  `.run` file names the basics per character (STRIKE_FOOL, DEFEND_R…), so
- *  this goes by the card's name rather than a list of ids. */
-function showcaseCards(run) {
-  const isBasic = (id) => (IS_FIRST_GAME ? isBasicCard(id) : /^(strike|defend)\b/i.test(cardLabel(id)));
-  const cards = highlightCards(run);
-  return [...cards.filter((id) => !isBasic(id)), ...cards.filter(isBasic)];
+/** The cards on the new share card: the ones that made the run what it was,
+ *  as they were picked up, then others where there is room, basics last.
+ *  @param {any} run @param {number} limit @returns {{ kinds: number, cards: ReadonlyArray<{ id: string, label: string, src: string|null }> }} */
+function showcaseCards(run, limit) {
+  const page = RunPageModel.runPage(run, RUN_PAGE_NAMES);
+  const made = runHighlights(page, GAME, limit);
+  const kinds = [...new Map([...page.stacks].reverse().map((card) => [kindOf(card), card])).values()].reverse();
+  const others = kinds.filter((card) => !made.some((one) => kindOf(one) === kindOf(card)));
+  // Drawn at about 275px wide: the large faces, where there are any.
+  const cards = [...made, ...others].slice(0, limit).map(({ key, label, large }) => ({ id: key, label, src: large }));
+  return { kinds: kinds.length, cards };
 }
 
 /** What the new share card shows for `run`
@@ -17594,7 +17411,7 @@ function shareCardModel(run, limits) {
   if (run.seed) facts.push({ label: "Seed", value: String(run.seed).slice(0, 14) });
 
   const relicIds = Array.isArray(run.relics) ? run.relics : [];
-  const cardIds = showcaseCards(run);
+  const { kinds, cards } = showcaseCards(run, limits.cards);
   return {
     characterKey: String(run.character || "").trim().toLowerCase(),
     gameTitle: THIS_GAME.title,
@@ -17605,10 +17422,9 @@ function shareCardModel(run, limits) {
     facts,
     relics: relicIds.slice(0, limits.relics).map((id) => ({ id, label: relicLabel(id), src: relicImageSrc(id) })),
     relicTotal: relicIds.length,
-    // Drawn at about 275px wide: the large faces, where there are any.
-    cards: cardIds.slice(0, limits.cards).map((id) => ({ id, label: cardLabel(id), src: largeCardImageSrc(cardImageSrc(id)) })),
+    cards,
     deckSize: Array.isArray(run.deckAtEnd) ? run.deckAtEnd.length : 0,
-    cardKinds: cardIds.length,
+    cardKinds: kinds,
     roomKey: `${run.seed || ""}|${run.character || ""}|${date ? date.getTime() : ""}`,
   };
 }
@@ -17764,7 +17580,7 @@ function buildShareMarkdown(run) {
     `${outcome} — **${charName}** · ${asc} · ${floor} · ${dur}`,
     `**Relics (${(run.relics || []).length}):** ${relics || "(none)"}`,
     `**Deck (${(run.deckAtEnd || []).length}):** ${cards || "(none)"}`,
-    `_via SpireVault — github.com/c3rooks/SpireVault_`,
+    `_${THIS_GAME.title} run, via SpireVault: github.com/c3rooks/SpireVault_`,
   ].join("\n");
 }
 

@@ -54,6 +54,20 @@ await check("a page is Slay the Spire 2 unless it says otherwise", async () => {
   assert.deepEqual([one.GAME, one.IS_FIRST_GAME, one.THIS_GAME.title, one.THIS_GAME.maxAscension, one.otherGame()], [1, true, "Slay the Spire", 20, 2]);
 });
 
+await check("Co-op, Highlights and Run Coach are Slay the Spire 2's tabs", async () => {
+  const { hasTab } = await fresh("game.js");
+  for (const tab of ["coop", "highlights", "beta", "overlay"]) assert.deepEqual([hasTab(tab, 1), hasTab(tab, 2)], [false, true], tab);
+  for (const tab of ["overview", "runs", "news", "settings"]) assert.equal(hasTab(tab, 1), true, tab);
+});
+
+await check("an import on the first game's side is counted apart from Slay the Spire 2's", async () => {
+  const { countedAs } = await fresh("game.js");
+  assert.equal(countedAs("ingest-runs-committed", 1), "sts1-ingest-runs-committed");
+  assert.equal(countedAs("ingest-runs-committed", 2), "ingest-runs-committed");
+  assert.equal(countedAs("oauth-nonce-missing", 1), "oauth-nonce-missing", "only imports have a game");
+  assert.ok(countedAs("ingest-folder-input-picked", 1).length <= 40, "the server cuts a name at 40");
+});
+
 await check("each game has its own climbers", async () => {
   const { GAMES } = await fresh("game.js");
   assert.ok(GAMES[1].roster.includes("watcher") && !GAMES[2].roster.includes("watcher"));

@@ -56,8 +56,14 @@ await check("a win, a fall and a run given up each say so", () => {
 });
 
 await check("the facts line reads like a person wrote it", () => {
-  assert.equal(runEmbed(link()).description, "48 floors · 30:31 · 2 cards · 2 relics · Seed ABC123. Open it for the path, the deck and every card's floor.");
-  assert.ok(runEmbed(link({ won: false, killedBy: "phantasmal_gardeners" })).description.startsWith("Slain by Phantasmal Gardeners · 30:31"));
+  assert.equal(runEmbed(link()).description, "Slay the Spire 2 · 48 floors · 30:31 · 2 cards · 2 relics · Seed ABC123. Open it for the path, the deck and every card's floor.");
+  assert.ok(runEmbed(link({ won: false, killedBy: "phantasmal_gardeners" })).description.startsWith("Slay the Spire 2 · Slain by Phantasmal Gardeners · 30:31"));
+});
+
+await check("a preview names its game: the Silent, the Ironclad and the Defect climb in both", () => {
+  const silent = (id) => runEmbed(link({ id, character: "silent" })).description.split(" · ")[0];
+  assert.equal(silent("s1-3a9f48fe-35e3"), "Slay the Spire");
+  assert.equal(silent("sts2-1766224800"), "Slay the Spire 2");
 });
 
 await check("the page carries the run's own preview, and stays out of search engines", async () => {
