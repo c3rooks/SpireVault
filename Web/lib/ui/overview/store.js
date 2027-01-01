@@ -7,7 +7,7 @@
 
 import { gameKey } from "../../game.js?v=27";
 import { sanitize, sameArrangement } from "./layout.js?v=5";
-import { CATALOG, defaultLayout } from "./registry.js?v=36";
+import { CATALOG, defaultLayout } from "./registry.js?v=38";
 
 export const STORAGE_KEY = gameKey("vault.web.overview.layout.v1");
 

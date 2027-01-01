@@ -8,10 +8,10 @@
 // Pure: model in, HTML out. Styles: lib/run-floor.css (rf-*).
 // =========================================================================
 
-import { cardFace } from "./run-page-view.js?v=29";
+import { cardFace } from "./run-page-view.js?v=33";
 
-/** @typedef {import("./run-floor-model.js?v=10").FloorEntry} FloorEntry */
-/** @typedef {import("./run-floor-model.js?v=10").Foe} Foe */
+/** @typedef {import("./run-floor-model.js?v=13").FloorEntry} FloorEntry */
+/** @typedef {import("./run-floor-model.js?v=13").Foe} Foe */
 
 const MINUS = "\u2212";
 /** What became of the cards, once over each group of them, and of an item, beside its name. */
@@ -57,7 +57,7 @@ function sceneHtml(floor) {
 /** @param {number} up @param {number} down */
 const changeHtml = (up, down) => [up > 0 ? ` <i data-tone="good">+${up}</i>` : "", down > 0 ? ` <i data-tone="bad">${MINUS}${down}</i>` : ""].join("");
 
-/** HP as the bar the game draws under a body, with what the floor took from it. @param {import("./run-floor-model.js?v=10").FloorFacts} facts */
+/** HP as the bar the game draws under a body, with what the floor took from it. @param {import("./run-floor-model.js?v=13").FloorFacts} facts */
 function healthHtml({ hp, maxHp, lost, healed }) {
   if (hp === null || !maxHp) return "";
   const part = (n) => `${Math.round((Math.max(0, Math.min(maxHp, n)) / maxHp) * 1000) / 10}%`;
@@ -75,7 +75,7 @@ function factsHtml({ facts, rows }) {
   return health || more ? `<dl class="rf-facts">${health}${more}</dl>` : "";
 }
 
-/** One card of the floor; what became of it stands over its group. @param {import("./run-floor-model.js?v=10").FloorCard} card @param {string} key */
+/** One card of the floor; what became of it stands over its group. @param {import("./run-floor-model.js?v=13").FloorCard} card @param {string} key */
 function cardHtml(card, key) {
   const says = [card.label, card.count > 1 ? `${card.count} copies` : "", card.sub].filter(Boolean).join(", ");
   const copies = card.count > 1 ? `<span class="rp-card-count" aria-hidden="true">×${card.count}</span>` : "";

@@ -16144,6 +16144,11 @@
     max-width: none;
     max-height: calc(100dvh - 48px);
   }
+  @media (min-width: 1000px) {
+    #run-detail-modal .modal-run-detail {
+      max-height: calc(100dvh - var(--rp-top) - 24px);
+    }
+  }
   #run-compare-modal .modal-run-compare {
     width: min(1180px, calc(100vw - 48px));
     max-width: none;
@@ -16416,7 +16421,7 @@
       padding-bottom: var(--v-space-3);
     }
     .v-rd-sec {
-      padding-top: var(--v-space-3);
+      padding-block: var(--v-space-3);
     }
   }
   .v-cmp {

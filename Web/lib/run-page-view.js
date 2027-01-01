@@ -1,7 +1,7 @@
 // run-page-view.js
 // =========================================================================
-// The parts of the run page both looks share: the deck in pickup order (or
-// in piles), the cards lost along the way, the panel that opens over a card
+// The parts of the run page both looks share: the deck in pickup order, in
+// piles, or the cards it lost on the way, the panel that opens over a card
 // or a floor, the older/newer arrows and the strip that says a link was made.
 // Pure: model in, HTML out. Styles: lib/run-page.css (rp-*).
 // =========================================================================
@@ -12,8 +12,9 @@ import { cardImg } from "./card-faces.js?v=20";
 const esc = (text) => String(text ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-/** @typedef {import("./run-page-model.js?v=26").CardEntry} CardEntry */
-/** @typedef {"order"|"piles"} DeckView */
+/** @typedef {import("./run-page-model.js?v=30").CardEntry} CardEntry */
+/** @typedef {import("./run-page-model.js?v=30").LostEntry} LostEntry */
+/** @typedef {"order"|"piles"|"lost"} DeckView */
 
 /** The card's picture with what was put on it: the enchantment's own icon where the game has it. @param {CardEntry} card */
 export function cardFace(card) {
@@ -22,12 +23,12 @@ export function cardFace(card) {
   return `${cardImg(card)}${mark}`;
 }
 
-/** @param {CardEntry} card @param {string} peek @param {string} extra class names */
-function cardTile(card, peek, extra = "") {
+/** @param {CardEntry} card @param {string} peek */
+function cardTile(card, peek) {
   const copies = card.count && card.count > 1 ? card.count : 0;
   const spoken = [card.label, copies ? `${copies} copies` : "", card.line || card.rows.map((r) => `${r.label.toLowerCase()} ${r.value}`).join(" · ")].filter(Boolean).join(", ");
   return `
-    <li class="rp-card${copies ? " is-pile" : ""}${extra}">
+    <li class="rp-card${copies ? " is-pile" : ""}">
       <button class="rp-card-btn" type="button" data-peek="${esc(peek)}" aria-label="${esc(spoken)}">
         <span class="rp-card-face">${cardFace(card)}</span>
         ${copies ? `<span class="rp-card-count" aria-hidden="true">×${copies}</span>` : ""}
@@ -35,22 +36,40 @@ function cardTile(card, peek, extra = "") {
     </li>`;
 }
 
+/** A lost card with its words beside it: which one, when it left, and what it became. @param {LostEntry} card @param {string} peek */
+function lostTile(card, peek) {
+  const spoken = [card.label, card.count > 1 ? `${card.count} copies` : "", `lost on ${card.leftOn.toLowerCase()}`, card.became].filter(Boolean).join(", ");
+  return `
+    <li>
+      <button class="rp-lost-btn" type="button" data-peek="${esc(peek)}" aria-label="${esc(spoken)}">
+        <span class="rp-card-face">${cardFace(card)}</span>
+        <span class="rp-lost-say"><b>${esc(card.label)}${card.count > 1 ? ` ×${card.count}` : ""}</b><span>${esc(card.leftOn)}</span>${card.became ? `<span>${esc(card.became)}</span>` : ""}</span>
+      </button>
+    </li>`;
+}
+
 /**
  * The list alone, so the switch can swap it.
- * @param {import("./run-page-model.js?v=26").RunPage} page @param {DeckView} view @param {string} [peek] what the panels' keys start with
+ * @param {import("./run-page-model.js?v=30").RunPage} page @param {DeckView} view @param {string} [peek] what the panels' keys start with
  */
 export function deckListHtml(page, view, peek = "") {
+  if (view === "lost") return `<ul class="rp-lost">${page.lostStacks.map((card, i) => lostTile(card, `${peek}lost:${i}`)).join("")}</ul>`;
   const cards = view === "piles" ? page.stacks : page.deck;
   return `<ul class="rp-deck" data-rp-deck="${view}">${cards.map((card, i) => cardTile(card, `${peek}${view === "piles" ? "pile" : "card"}:${i}`)).join("")}</ul>`;
 }
 
-/** Pickup order or piles, for the deck's own heading. @param {DeckView} view */
-export function deckSwitchHtml(view) {
+/** What the list is called over it, and how many cards are in it. @param {import("./run-page-model.js?v=30").RunPage} page @param {DeckView} view */
+export const deckHead = (page, view) => (view === "lost"
+  ? { title: "Lost", count: plural(page.lost.length, "card") }
+  : { title: "Final deck", count: plural(page.deck.length, "card") });
+
+/** Pickup order, piles, or what left the deck, for the deck's own heading. @param {import("./run-page-model.js?v=30").RunPage} page @param {DeckView} view */
+export function deckSwitchHtml(page, view) {
   const tab = (id, label) => `<button type="button" data-rp-view="${id}" aria-pressed="${view === id}">${label}</button>`;
-  return `<div class="rp rp-switch" role="group" aria-label="Show the deck">${tab("order", "Pickup order")}${tab("piles", "Stacked")}</div>`;
+  return `<div class="rp rp-switch" role="group" aria-label="Show the deck">${tab("order", "Pickup order")}${tab("piles", "Stacked")}${page.lost.length > 0 ? tab("lost", "Lost") : ""}</div>`;
 }
 
-/** @param {import("./run-page-model.js?v=26").RunPage} page @param {DeckView} view */
+/** @param {import("./run-page-model.js?v=30").RunPage} page @param {DeckView} view */
 export function deckHtml(page, view) {
   if (!page.deck.length) return "";
   return `
@@ -60,18 +79,7 @@ export function deckHtml(page, view) {
     </div>`;
 }
 
-/** @param {import("./run-page-model.js?v=26").RunPage} page */
-export function lostHtml(page) {
-  if (!page.lost.length) return "";
-  return `<div class="rp"><ul class="rp-deck rp-deck--lost">${page.lost.map((card, i) => cardTile(card, `lost:${i}`, " is-lost")).join("")}</ul></div>`;
-}
-
-/** @param {import("./run-page-model.js?v=26").RunPage} page */
-export const deckCount = (page) => plural(page.deck.length, "card");
-/** @param {import("./run-page-model.js?v=26").RunPage} page */
-export const lostCount = (page) => plural(page.lost.length, "card");
-
-/** @param {import("./run-page-model.js?v=26").Row} row */
+/** @param {import("./run-page-model.js?v=30").Row} row */
 function rowHtml(row) {
   const items = (row.items ?? []).filter((item) => item.src);
   const icons = items.length ? `<span class="rp-peek-icons">${items.map((item) => `<img src="${esc(item.src)}" alt="" width="26" height="26" decoding="async">`).join("")}</span>` : "";
@@ -84,7 +92,8 @@ const SAID_ALREADY = new Set(["took", "passed", "upgraded", "removed"]);
 /** What there is to say of a card whose picture is under the pointer: never its name or the picture again. @param {any} card @returns {string} "" for nothing */
 function besideCardHtml(card) {
   const sub = SAID_ALREADY.has(card.mark) ? "" : card.sub;
-  const rows = card.rows?.length ? `<dl>${card.rows.map(rowHtml).join("")}</dl>` : "";
+  const unsaid = card.aside ?? card.rows;
+  const rows = unsaid?.length ? `<dl>${unsaid.map(rowHtml).join("")}</dl>` : "";
   return sub || rows ? `<div class="rp-peek-text is-beside-card">${sub ? `<p class="rp-peek-sub">${esc(sub)}</p>` : ""}${rows}</div>` : "";
 }
 

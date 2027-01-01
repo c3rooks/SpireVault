@@ -38,16 +38,16 @@ import * as FoesOne from "/lib/sts1-foes.js?v=8";
 import * as FirstEmpty from "/lib/sts1-empty.js?v=13";
 import { bannerClimber, climberButtonsHtml, pickBannerClimber } from "/lib/sts1-climber.js?v=26";
 import * as RunLinks from "/lib/run-links.js?v=24";
-import * as RunPageModel from "/lib/run-page-model.js?v=26";
+import * as RunPageModel from "/lib/run-page-model.js?v=30";
 import { cardFaces } from "/lib/card-faces.js?v=20";
-import * as RunPageView from "/lib/run-page-view.js?v=29";
-import * as RunBoardModel from "/lib/run-board-model.js?v=16";
-import * as RunBoard from "/lib/run-board.js?v=16";
-import { kindOf, runHighlights } from "/lib/run-highlights.js?v=16";
+import * as RunPageView from "/lib/run-page-view.js?v=33";
+import * as RunBoardModel from "/lib/run-board-model.js?v=19";
+import * as RunBoard from "/lib/run-board.js?v=18";
+import { kindOf, runHighlights } from "/lib/run-highlights.js?v=19";
 import { enchantment } from "/lib/enchantments.js?v=11";
 import { winStreakBoard, streakBoardHtml } from "/lib/win-streaks.js?v=23";
-import { createRunPage, savedDeckView } from "/lib/run-page.js?v=28";
-import { createRunSharing } from "/lib/run-share.js?v=28";
+import { createRunPage, savedDeckView } from "/lib/run-page.js?v=32";
+import { createRunSharing } from "/lib/run-share.js?v=31";
 
 // The words and room icons of the game on this page (lib/game.js).
 const AscInfo = IS_FIRST_GAME ? InfoOne : AscInfoTwo;
@@ -127,7 +127,7 @@ const STS2_APP_ID = "2868840";
  * on an old client — instruct hard refresh. If it DOES match, the
  * bug is real and we can stop chasing cache ghosts.
  */
-const VAULT_BUILD = "v306-boss-drawings";
+const VAULT_BUILD = "v307-one-screen-run";
 
 /** True on wrangler pages dev / local loopback — not production hostnames. */
 function isLocalDevHost() {
@@ -1036,6 +1036,8 @@ let cardFacts = {};
 let assetManifestLoaded = false;
 /** Settles once names and art are known (or could not be loaded). */
 let assetsReady = Promise.resolve();
+/** How long a run opened from the address waits for them. */
+const NAMES_WAIT_MS = 5000;
 
 async function loadAssetManifest() {
   if (assetManifestLoaded) return;
@@ -1560,7 +1562,7 @@ let otherGameRuns = Object.freeze([]);
  *  below happens once per tab session, never in a loop. */
 const UI_RETRY_KEY = "vault.web.ui.retry";
 const uiReady = IS_UI_NEXT
-  ? import("/lib/ui/index.js?v=57")
+  ? import("/lib/ui/index.js?v=60")
       .then((mod) => {
         mod.bootUI({
           stageTabs: STAGE_TABS,
@@ -2953,11 +2955,14 @@ async function boot() {
       target?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
   }
+  // Names and art, best effort: without them cards are drawn as words. Asked
+  // for before the two calls below, which wait for them.
+  assetsReady = loadAssetManifest();
   // Deep-link to a specific run via `?run=<id>`. Cold-boot opens the
   // detail modal as soon as the in-memory parsedRuns set contains it.
   // Late ingest is also handled — see the openDeepLinkedRunIfPresent
   // call inside commitParsedRuns.
-  reopenRunFromAddress();
+  void reopenRunFromAddress();
   // app.spirevault.app/r/<id>: a run someone shared.
   if (SHARED_RUN_PATH) void openSharedRun();
 
@@ -3166,11 +3171,6 @@ async function boot() {
   wireStatFilters();
   wireCompareUI();
 
-  // Load asset manifest in parallel with the message catalog. Both are
-  // best-effort: failures degrade gracefully (no card art / no preset
-  // notes) without blocking the rest of the boot sequence.
-  assetsReady = loadAssetManifest();
-
   const runBootSlowPath = async () => {
   vaultDevBootStep("slow");
 
@@ -3309,7 +3309,7 @@ async function boot() {
   currentRun = null;
 
   renderActiveTab();
-  reopenRunFromAddress();
+  void reopenRunFromAddress();
   // Initial paint of the "new run" sidebar dot — silent if no runs
   // are loaded yet, lights up if the cached/cloud data already
   // includes runs the user hasn't seen since their last visit.
@@ -8898,7 +8898,7 @@ async function commitParsedRuns(runs, sourceName, { silent, fileCount = 1, stayO
   // Late deep-link resolution: if the URL points at `?run=<id>` and
   // we now have that run in memory (because it just ingested), open
   // its modal. Idempotent if already open — won't flicker.
-  reopenRunFromAddress();
+  void reopenRunFromAddress();
   // Victory celebration overlay — fires when 1–3 new wins land (covers a
   // fresh run completing mid-session or a quick back-to-back). Skipped
   // for demo data and bulk first-time imports.
@@ -9111,7 +9111,7 @@ async function hydrateFromCloudIfAvailable() {
       toast(`Synced ${cloudOnly} run${cloudOnly === 1 ? "" : "s"} from your other device.`);
     }
     renderActiveTab();
-    reopenRunFromAddress();
+    void reopenRunFromAddress();
     // Cloud-merged runs from another device are by definition newer-
     // than-anything-local for that id, so light the sidebar dot if
     // the user isn't already on the Recent Runs tab.
@@ -16129,9 +16129,10 @@ function openRunDetailModal(run, opts = {}) {
   document.getElementById("run-detail-title").textContent = isShared ? "A run someone shared" : isDemoMode ? "A sample run" : "Run details";
   $body.innerHTML = renderRunDetail(run, page, { isShared });
   $body.scrollTop = 0;
+  // On the screen before it is measured.
+  $modal.hidden = false;
   runPageUi ??= createRunPage({ modal: $modal, body: $body, nav: document.getElementById("run-detail-nav"), onStep: stepRun });
   runPageUi.show(page, { index: openRunList.indexOf(run), total: openRunList.length });
-  $modal.hidden = false;
   document.body.style.overflow = "hidden";
   if (isShared) return;
   const $share = $body.querySelector("[data-run-share]");
@@ -16644,8 +16645,15 @@ const RUN_PICTURE_MAX_BYTES = 380_000;
  *  was started from, once this browser has it. Called wherever runs arrive:
  *  from this browser's own copy, from the Steam copy and from the save
  *  folder. Does nothing when that run is already open. */
-function reopenRunFromAddress() {
-  try { openDeepLinkedRunIfPresent(); } catch (e) { console.warn("could not reopen the run", e); }
+async function reopenRunFromAddress() {
+  try {
+    // A run drawn before these are in stays that way: the wrong look, and
+    // cards without their names and pictures. Words are better than nothing
+    // when the names never come.
+    const waited = new Promise((resolve) => { setTimeout(resolve, NAMES_WAIT_MS); });
+    await Promise.all([Promise.race([assetsReady, waited]), uiReady]);
+    openDeepLinkedRunIfPresent();
+  } catch (e) { console.warn("could not reopen the run", e); }
 }
 
 function openDeepLinkedRunIfPresent() {
@@ -16674,7 +16682,7 @@ const runFileName = (r) => (r.sourceFile && r.sourceFile !== "drop.run" ? String
 
 /**
  * @param {any} r
- * @param {import("/lib/run-page-model.js?v=26").RunPage} page
+ * @param {import("/lib/run-page-model.js?v=30").RunPage} page
  * @param {{ isShared: boolean }} options someone else's run, opened from its link
  */
 function renderRunDetail(r, page, options) {
@@ -16686,7 +16694,8 @@ function renderRunDetail(r, page, options) {
   const dateStr = r.endedAt
     ? formatRunDate(r.endedAt)
     : (r.startedAt ? formatRunDate(r.startedAt) : "—");
-  const pickCount = Array.isArray(r.cardPicks) ? r.cardPicks.length : 0;
+  // The rooms on the path show what was taken and passed: only the rest is listed.
+  const picks = RunPageModel.picksOffPath(page, Array.isArray(r.cardPicks) ? r.cardPicks : []);
 
   const portrait = (() => {
     const src = characterFaceSrc(r.character);
@@ -16713,26 +16722,25 @@ function renderRunDetail(r, page, options) {
 
   const boardHTML = `<div class="run-detail-board">${RunBoard.boardHtml(runBoard(r, page))}</div>`;
 
-  const section = (title, count, html, tools = "") => (html ? `
+  const deckHead = RunPageView.deckHead(page, savedDeckView());
+  const deckHTML = page.deck.length > 0 ? `
       <div class="run-detail-section">
         <div class="run-detail-section-head">
-          <h3 class="run-detail-section-title">${title}</h3>
-          <span class="run-detail-section-count">${esc(count)}</span>
-          ${tools}
+          <h3 class="run-detail-section-title" data-rp-deck-title>${esc(deckHead.title)}</h3>
+          <span class="run-detail-section-count" data-rp-deck-count>${esc(deckHead.count)}</span>
+          ${RunPageView.deckSwitchHtml(page, savedDeckView())}
         </div>
-        ${html}
-      </div>` : "");
-  const deckHTML = section("Final deck", RunPageView.deckCount(page), RunPageView.deckHtml(page, savedDeckView()), RunPageView.deckSwitchHtml(savedDeckView()))
-    + section("Lost along the way", RunPageView.lostCount(page), RunPageView.lostHtml(page));
+        ${RunPageView.deckHtml(page, savedDeckView())}
+      </div>` : "";
 
-  const picksHTML = pickCount > 0
+  const picksHTML = picks.length > 0
     ? `
       <div class="run-detail-section">
         <div class="run-detail-section-head">
           <h3 class="run-detail-section-title">Card picks by floor</h3>
-          <span class="run-detail-section-count">${pickCount} choice${pickCount === 1 ? "" : "s"}</span>
+          <span class="run-detail-section-count">${picks.length} choice${picks.length === 1 ? "" : "s"}</span>
         </div>
-        ${r.cardPicks.slice(0, 60).map((p) => {
+        ${picks.slice(0, 60).map((p) => {
           const offered = (p.offered || []).map((c) => cardLabel(c));
           const picked = p.picked ? cardLabel(p.picked) : null;
           const skipped = offered.filter((c) => c !== picked);
@@ -16779,7 +16787,7 @@ function renderRunDetail(r, page, options) {
 const NEXT_PICKS_MAX = 60;
 const NEXT_BASIC_CARDS = new Set(["strike", "defend"]);
 
-/** The run in one glance, as the game's own Run History lays it out: both looks and the Last run widget. @param {any} run @param {import("/lib/run-page-model.js?v=26").RunPage} page */
+/** The run in one glance, as the game's own Run History lays it out: both looks and the Last run widget. @param {any} run @param {import("/lib/run-page-model.js?v=30").RunPage} page */
 function runBoard(run, page) {
   return {
     game: GAME,
@@ -16832,7 +16840,8 @@ function runFateNext(r) {
 }
 
 function renderRunDetailNext(r, page, { isShared }) {
-  const picks = Array.isArray(r.cardPicks) ? r.cardPicks : [];
+  // The rooms on the path show what was taken and passed: only the rest is listed.
+  const picks = RunPageModel.picksOffPath(page, Array.isArray(r.cardPicks) ? r.cardPicks : []);
   const date = r.endedAt || r.startedAt;
   return UI.RunsView.runDetailHtml({
     ...runArtNext(r.character),
@@ -16848,10 +16857,8 @@ function renderRunDetailNext(r, page, { isShared }) {
     lastFightHtml: RunBoard.lastFightHtml(page),
     boardHtml: RunBoard.boardHtml(runBoard(r, page)),
     deckHtml: RunPageView.deckHtml(page, savedDeckView()),
-    deckSwitchHtml: RunPageView.deckSwitchHtml(savedDeckView()),
-    deckCount: RunPageView.deckCount(page),
-    lostHtml: RunPageView.lostHtml(page),
-    lostCount: RunPageView.lostCount(page),
+    deckSwitchHtml: RunPageView.deckSwitchHtml(page, savedDeckView()),
+    deckHead: RunPageView.deckHead(page, savedDeckView()),
     picks: picks.slice(0, NEXT_PICKS_MAX).map((p) => {
       const picked = p.picked ? cardLabel(p.picked) : null;
       return {

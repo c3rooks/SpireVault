@@ -19,13 +19,13 @@ const STARTED_AT = 1_777_000_000;
 /** On a narrower card not even the picture can be made out. */
 const SMALLEST_CARD = 44;
 
-const card = (/** @type {string} */ id) => ({ id: `CARD.${id}` });
+export const card = (/** @type {string} */ id) => ({ id: `CARD.${id}` });
 const offer = (/** @type {string[]} */ took, /** @type {string[]} */ passed) => [
   ...took.map((id) => ({ card: card(id), was_picked: true })), ...passed.map((id) => ({ card: card(id), was_picked: false })),
 ];
 
 /** One floor as the game writes it. @param {string} type @param {string} model @param {{ foes?: string[], stats?: object }} [more] */
-const floor = (type, model, { foes = [], stats = {} } = {}) => ({
+export const floor = (type, model, { foes = [], stats = {} } = {}) => ({
   map_point_type: type,
   rooms: [{ model_id: model, room_type: type, monster_ids: foes.map((id) => `MONSTER.${id}`), turns_taken: foes.length ? 4 : 0 }],
   player_stats: [{ current_hp: 46, max_hp: 80, current_gold: 112, damage_taken: foes.length ? 26 : 0, hp_healed: 6, card_choices: [], relic_choices: [], ...stats }],
@@ -42,7 +42,7 @@ const ELITE = floor("elite", "ENCOUNTER.PHROG_PARASITE_ELITE", { foes: ["PHROG_P
 const REST = floor("rest_site", "NONE.NONE", { stats: { upgraded_cards: [card("BASH")], rest_site_choices: ["SMITH"] } });
 
 /** @param {number} n how many runs came before it @param {object[][]} acts */
-const blitz = (n, acts) => ({
+export const blitz = (n, acts) => ({
   schema_version: 9, build_id: "v0.113.0", game_mode: "blitz", platform_type: "steam", seed: `SHORT${n}`, start_time: STARTED_AT + n * 3600, run_time: 900, ascension: 4, modifiers: [],
   win: false, was_abandoned: false, killed_by_encounter: "ENCOUNTER.PHROG_PARASITE_ELITE", killed_by_event: "NONE.NONE", acts: ["ACT.OVERGROWTH", "ACT.HIVE", "ACT.GLORY"].slice(0, acts.length), map_point_history: acts,
   players: [{ id: 1, character: "CHARACTER.IRONCLAD", max_potion_slot_count: 3, potions: [], relics: [{ id: "RELIC.BURNING_BLOOD", floor_added_to_deck: 1 }],
@@ -54,12 +54,12 @@ const RUNS = Object.freeze([
   blitz(2, [[NEOW, SLIMES, PAIR, SHOP, ELITE]]),
 ]);
 
-/** A folder of the runs, as the game lays it out. @returns {{ pick: string, remove: () => void }} */
-function shortRunFolder() {
+/** A folder of these runs, as the game lays it out. @param {ReadonlyArray<{ start_time: number }>} runs @returns {{ pick: string, remove: () => void }} */
+export function runFolder(runs) {
   const root = mkdtempSync(join(tmpdir(), "short-runs-"));
   const pick = join(root, "history");
   mkdirSync(pick);
-  for (const run of RUNS) writeFileSync(join(pick, `${run.start_time}.run`), JSON.stringify(run));
+  for (const run of runs) writeFileSync(join(pick, `${run.start_time}.run`), JSON.stringify(run));
   return { pick, remove: () => rmSync(root, { recursive: true, force: true }) };
 }
 
@@ -110,7 +110,7 @@ function openPanel() {
 
 /** @param {import("playwright").Browser} browser @param {{ open: Function, check: Function }} tools */
 export async function runShortRuns(browser, { open, check }) {
-  const folder = shortRunFolder();
+  const folder = runFolder(RUNS);
   const { context, page, errors } = await open(browser, "/?ui=next");
   const lastRun = page.locator("#overview-body .v-lr");
   try {

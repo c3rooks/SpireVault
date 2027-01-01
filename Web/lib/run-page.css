@@ -1,6 +1,6 @@
 /* run-page.css
    The parts of the run page both looks share (lib/run-page-view.js): the deck
-   in pickup order, the cards lost along the way, the panel over a card or a
+   in pickup order, the cards it lost on the way, the panel over a card or a
    floor, the older/newer arrows, the link strip. Each look only sets the
    colors and edges below. */
 
@@ -55,6 +55,45 @@ html[data-ui="next"] .v-lr .rp {
   --rp-focus: var(--v-title);
 }
 
+/* ---- The window ----------------------------------------------------------- */
+/* On a computer it is as tall as its run, and its top stays where it is: the
+   older and newer arrows do not move from one run to the next. */
+@media (min-width: 1000px) {
+  #run-detail-modal {
+    --rp-top: max(24px, (100dvh - 860px) / 2);
+    align-items: flex-start;
+    padding-block: var(--rp-top) 24px;
+  }
+  #run-detail-modal .modal-run-detail {
+    max-height: calc(100dvh - var(--rp-top) - 24px);
+  }
+}
+/* A laptop's window: less around it, so a whole run still fits. */
+@media (max-height: 860px) and (min-width: 1000px) {
+  #run-detail-modal {
+    --rp-top: 8px;
+    padding-bottom: 8px;
+  }
+  #run-detail-modal .modal-run-detail {
+    max-height: calc(100dvh - 16px);
+  }
+  /* What a short run's deck needs for its second row. No floor is taller than this
+     but one that hands over a whole deck. */
+  #run-detail-modal .rb-walk.is-short {
+    --rb-beside: 220px;
+  }
+  #run-detail-modal .rb-bar {
+    margin-bottom: 6px;
+  }
+  /* The classic look closes up as the new one does (styles/src/surfaces/runs.css). */
+  #run-detail-modal :is(.modal-head, .run-detail-hero, .run-detail-board, .run-detail-section) {
+    padding-block: 10px;
+  }
+  #run-detail-modal .run-detail-actions {
+    padding-block: 8px;
+  }
+}
+
 /* ---- The deck ------------------------------------------------------------ */
 .rp-switch {
   display: inline-flex;
@@ -93,12 +132,11 @@ html[data-ui="next"] .v-lr .rp {
   padding: 0;
   list-style: none;
 }
-/* A laptop's window: a whole deck still fits under the path. */
-@media (max-height: 860px) and (min-width: 1000px) {
-  .v-rd .rp-deck {
-    grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
-    gap: 8px;
-  }
+/* On a computer lib/run-page.js picks how many go in a row, so a whole deck
+   fits in the window. The gap is the one lib/run-page-fit.js counts with. */
+.rp-deck.is-fitted {
+  grid-template-columns: repeat(var(--rp-columns), minmax(0, 1fr));
+  gap: 10px 8px;
 }
 .rp-card {
   min-width: 0;
@@ -149,7 +187,7 @@ html[data-ui="next"] .rp-card-face img {
   height: auto;
   filter: none;
 }
-.rp-card-btn.is-peeking .rp-card-face {
+.is-peeking > .rp-card-face {
   transform: translateY(-4px);
 }
 .rp-card-blank {
@@ -198,11 +236,57 @@ html[data-ui="next"] .rp-card-face img {
   font-size: 0.875rem;
   font-weight: 800;
 }
-.rp-card.is-lost .rp-card-face img {
-  opacity: 0.62;
+
+/* ---- What the deck lost: each card with its words beside it --------------- */
+.rp-lost {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: 12px 14px;
+  margin: 0 0 0 -5px;
+  padding: 0;
+  list-style: none;
 }
-.rp-card.is-lost .is-peeking .rp-card-face img {
-  opacity: 1;
+/* The gaps are the ones lib/run-page-fit.js counts with. */
+.rp-lost.is-fitted {
+  grid-template-columns: repeat(var(--rp-columns), minmax(0, 1fr));
+  gap: 12px 20px;
+}
+.rp-lost li {
+  min-width: 0;
+}
+.rp-lost-btn {
+  display: grid;
+  grid-template-columns: var(--rp-lost-card, 64px) minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--rp-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rp-lost-btn:focus-visible {
+  outline: 3px solid var(--rp-focus);
+  outline-offset: 3px;
+}
+.rp-lost-say {
+  display: grid;
+  gap: 2px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.rp-lost-say b {
+  font-family: var(--rp-title-font);
+  font-size: 1.0625rem;
+  font-weight: 800;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
 }
 .rp-note {
   max-width: 62ch;
@@ -544,6 +628,7 @@ html[data-ui="next"] .rp-card-face img {
     grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
     gap: 14px 10px;
   }
+  .rp-lost-btn { gap: 10px; }
   .rp-switch,
   .rp-switch button {
     flex: 1 1 auto;
@@ -600,10 +685,10 @@ html[data-ui="next"] .rp-card-face img {
 
 @media (prefers-reduced-motion: reduce) {
   .rp-card-face { transition: none; }
-  .rp-card-btn.is-peeking .rp-card-face { transform: none; }
+  .is-peeking > .rp-card-face { transform: none; }
 }
 .prefer-reduced-motion .rp-card-face { transition: none; }
-.prefer-reduced-motion .rp-card-btn.is-peeking .rp-card-face { transform: none; }
+.prefer-reduced-motion .is-peeking > .rp-card-face { transform: none; }
 
 /* A button that says "Copied" for a moment keeps its width, so its shorter
    text sits in the middle (script.js flashCopied). */

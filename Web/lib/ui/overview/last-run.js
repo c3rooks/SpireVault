@@ -6,10 +6,10 @@
 // Styles: styles/src/surfaces/overview-last-run.css.
 
 import { gameKey } from "../../game.js?v=27";
-import { beltHtml, relicsHtml, vitalsHtml, walkHtml } from "../../run-board.js?v=16";
-import { floorHtml } from "../../run-floor.js?v=13";
-import { floorOf, pageEntry } from "../../run-page-model.js?v=26";
-import { cardFace, deckListHtml } from "../../run-page-view.js?v=29";
+import { beltHtml, relicsHtml, vitalsHtml, walkHtml } from "../../run-board.js?v=18";
+import { floorHtml } from "../../run-floor.js?v=16";
+import { floorOf, pageEntry } from "../../run-page-model.js?v=30";
+import { cardFace, deckListHtml } from "../../run-page-view.js?v=33";
 import { esc } from "../html.js?v=1";
 
 const CLIMBER_KEY = gameKey("vault.web.overview.lastrun.v1");
@@ -115,7 +115,7 @@ export function lastRunPeek(key) {
   return (kind === "high" ? glance.cards[Number(at)] : pageEntry(glance.page, own)) ?? null;
 }
 
-/** @param {import("./registry.js?v=36").OverviewContext} ctx */
+/** @param {import("./registry.js?v=38").OverviewContext} ctx */
 function model(ctx) {
   const at = currentView();
   const { climber, pool, index } = placeOf(ctx.byDateDesc, at);
@@ -169,7 +169,7 @@ function relicRow(relics, hasAll) {
   return `<div class="v-lr-relics"${hasAll ? " data-all" : ""}>${relicsHtml(relics, PEEK)}${more}</div>`;
 }
 
-/** The card alone: what there is to say about it is in its panel. @param {import("../../run-highlights.js?v=16").Highlight} item @param {number} i */
+/** The card alone: what there is to say about it is in its panel. @param {import("../../run-highlights.js?v=19").Highlight} item @param {number} i */
 function card(item, i) {
   const copies = item.count > 1 ? `<span class="rp-card-count" aria-hidden="true">×${item.count}</span>` : "";
   const says = [item.label, item.enchant ? `enchanted with ${item.enchant.label}` : "", item.sub, item.count > 1 && !/copies/.test(item.sub) ? `${item.count} copies` : ""].filter(Boolean).join(", ");

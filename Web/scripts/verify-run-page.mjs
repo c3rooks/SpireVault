@@ -12,9 +12,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), "..");
-const { pageEntry, runPage, nameFromId } = await import(join(WEB, "lib", "run-page-model.js"));
+const { pageEntry, runPage, nameFromId, picksOffPath, pileRows } = await import(join(WEB, "lib", "run-page-model.js"));
 const { logToLine } = await import(join(WEB, "lib", "run-log-line.js"));
 const View = await import(join(WEB, "lib", "run-page-view.js"));
+const { deckFit, lostFit } = await import(join(WEB, "lib", "run-page-fit.js"));
 const Floor = await import(join(WEB, "lib", "run-floor.js"));
 const { cardFaces, cardImg } = await import(join(WEB, "lib", "card-faces.js"));
 
@@ -203,15 +204,80 @@ await check("everything from a run is escaped on the page", () => {
   const bad = '<img src=x onerror="alert(1)">';
   const evil = { ...names, card: () => bad, cardArt: () => ({ src: '"><script>', large: null }), relic: () => ({ label: bad, src: bad }) };
   const page = runPage({ log: log([["bash", 0]], [["poke", 1, 2, "r"]], [{ h: [1, 2], g: 3, r: ["vajra"] }]) }, evil, [{ floor: 1, typeLabel: bad }]);
-  const html = [View.deckHtml(page, "order"), View.deckHtml(page, "piles"), View.lostHtml(page), View.peekHtml(page.deck[0]), Floor.floorHtml(page.floors[0]), View.shareHtml({ state: "ready", url: bad })].join("");
+  const html = [View.deckHtml(page, "order"), View.deckHtml(page, "piles"), View.deckListHtml(page, "lost"), View.peekHtml(page.deck[0]), Floor.floorHtml(page.floors[0]), View.shareHtml({ state: "ready", url: bad })].join("");
   assert.ok(!/<img src=x|<script>/.test(html), "raw markup got through");
 });
 
 await check("every card and floor can be reached and read without a mouse", () => {
   const page = runPage({ log: log([["bash+1", 0, 5]], [["poke", 1, 2, "r"]]) }, names);
-  const html = View.deckHtml(page, "order") + View.lostHtml(page);
+  const html = View.deckHtml(page, "order") + View.deckListHtml(page, "lost");
   assert.equal((html.match(/<button[^>]*data-peek=/g) ?? []).length, 2);
   assert.ok(html.includes('aria-label="Bash+, Starting deck · upgraded floor 5"'), html);
+});
+
+await check("lost copies that went the same way are one entry, in the order they left, with each floor said once", () => {
+  const lost = [["strike_ironclad", 0, 7, "r"], ["bash", 0, 18, "r"], ["defend_ironclad", 0, 18, "r"], ["defend_ironclad", 0, 18, "r"], ["strike_ironclad", 8, 18, "r"], ["defend_ironclad", 0, 34, "r"], ["defend_ironclad", 0, 36, "t", "delay"], ["taunt+1", 8, 20, "r"]];
+  const page = runPage({ log: log([["bash", 0]], lost) }, names);
+  assert.equal(page.lost.length, 8);
+  assert.deepEqual(page.lostStacks.map((c) => [c.label, c.count, c.leftOn, c.became]), [
+    ["Strike", 2, "Floors 7, 18", ""], ["Bash", 1, "Floor 18", ""], ["Defend", 3, "Floors 18, 34", ""], ["Taunt+", 1, "Floor 20", ""], ["Defend", 1, "Floor 36", "Became Delay"],
+  ]);
+  assert.deepEqual(page.lostStacks[1].aside, [{ label: "Picked up", value: "Starting deck" }], "pointing at it only adds where it came from");
+  assert.deepEqual(page.lostStacks[0].aside, [{ label: "1 copy", value: "Starting deck" }, { label: "1 copy", value: "Floor 8" }]);
+  assert.deepEqual(page.lostStacks[2].rows, [{ label: "Picked up", value: "Starting deck" }, { label: "Removed", value: "Floors 18, 34" }], "one line for where the copies came from, one for where they went");
+  assert.equal(pageEntry(page, "lost:3").label, "Taunt+");
+  assert.deepEqual(pileRows([{ rows: [], line: "" }, { rows: [{ label: "Picked up", value: "Floor 3" }], line: "Floor 3" }]), [{ label: "1 copy", value: "Floor 3" }], "a copy the save says nothing about does not hide the others");
+});
+
+await check("the lost cards have their own button, and only in a run that lost some", () => {
+  const some = runPage({ log: log([["bash", 0]], [["poke", 1, 2, "r"], ["poke", 1, 9, "r"]]) }, names);
+  const none = runPage({ log: log([["bash", 0]]) }, names);
+  assert.match(View.deckSwitchHtml(some, "order"), /data-rp-view="lost" aria-pressed="false">Lost<\/button>/);
+  assert.doesNotMatch(View.deckSwitchHtml(none, "order"), /lost/i);
+  assert.deepEqual(View.deckHead(some, "lost"), { title: "Lost", count: "2 cards" });
+  assert.deepEqual(View.deckHead(some, "piles"), { title: "Final deck", count: "1 card" });
+  const html = View.deckListHtml(some, "lost");
+  assert.match(html, /Poke ×2/);
+  assert.match(html, /Floors 2, 9/);
+  assert.equal((html.match(/data-peek="lost:/g) ?? []).length, 1);
+  assert.match(html, /aria-label="Poke, 2 copies, lost on floors 2, 9"/);
+});
+
+await check("the deck's cards are as large as they can be with the whole deck in view", () => {
+  const RATIO = 256 / 205;
+  for (const room of [90, 140, 184, 230, 300, 420]) {
+    for (const width of [960, 1068, 1074]) {
+      for (let count = 1; count <= 70; count += 1) {
+        const columns = deckFit({ count, width, room });
+        if (columns === null) continue;
+        const card = (width + 8) / columns - 8;
+        const rows = Math.ceil(count / columns);
+        assert.ok(card >= 54 && card <= 104.01, `${count} cards, ${room} px: a card is ${card}`);
+        assert.ok(rows * card * RATIO + (rows - 1) * 10 <= room + 0.01, `${count} cards do not fit ${room} px`);
+      }
+    }
+  }
+  assert.equal(deckFit({ count: 27, width: 1068, room: 240 }), 14, "two full rows");
+  assert.equal(deckFit({ count: 5, width: 1068, room: 240 }), 10, "a few cards are not blown up");
+  assert.equal(deckFit({ count: 51, width: 1068, room: 90 }), null, "too many for the place: the page scrolls, the cards stay readable");
+  assert.equal(deckFit({ count: 0, width: 1068, room: 240 }), null);
+});
+
+await check("lost cards shrink to fit, and never under the size that can be read", () => {
+  assert.deepEqual(lostFit({ count: 3, width: 1068, room: 184 }), { columns: 3, card: 134 });
+  assert.equal(lostFit({ count: 7, width: 1068, room: 299 }).columns, 4);
+  assert.ok(lostFit({ count: 7, width: 1068, room: 299 }).card >= 98);
+  const twelve = lostFit({ count: 12, width: 1068, room: 261 });
+  assert.ok(twelve.card >= 62 && 3 * Math.ceil(twelve.card * 256 / 205) + 24 <= 261, JSON.stringify(twelve));
+  assert.deepEqual(lostFit({ count: 20, width: 1068, room: 261 }), { columns: 4, card: 62 });
+});
+
+await check("the card picks are only listed when the path does not show their floor", () => {
+  const picks = [{ floor: 1, picked: "bash", offered: ["bash", "anger"] }, { floor: 2, picked: null, offered: ["anger"] }];
+  const both = runPage({ cardPicks: picks }, names, [{ floor: 1, typeLabel: "Monster" }, { floor: 2, typeLabel: "Monster" }]);
+  assert.deepEqual(both.floors.map((f) => told(f).cards), [["took Bash", "passed Anger"], ["passed Anger"]]);
+  assert.deepEqual(picksOffPath(both, picks), []);
+  assert.deepEqual(picksOffPath(runPage({ cardPicks: picks }, names), picks), picks);
 });
 
 if (!process.exitCode) console.log(`verify-run-page: all ${passed} checks passed`);

@@ -182,7 +182,7 @@
   <link id="vault-coop-play-css" rel="stylesheet" href="/lib/coop-play.css?v=11" />
   <!-- The run page's shared parts, written for both looks, so it stays out of
        the legacy layer (data-v-layered tells lib/ui/legacy-layer.js to leave it). -->
-  <link rel="stylesheet" href="/lib/run-page.css?v=29" data-v-layered="1" />
+  <link rel="stylesheet" href="/lib/run-page.css?v=33" data-v-layered="1" />
   <link rel="stylesheet" href="/lib/run-board.css?v=13" data-v-layered="1" />
   <link rel="stylesheet" href="/lib/run-floor.css?v=10" data-v-layered="1" />
   <!-- The two games' logos, for both looks too. -->
@@ -215,7 +215,7 @@
           '@import url("/styles.mobile.css?v=4") layer(legacy) (max-width: 880px);' +
           '@import url("/lib/coop-play.css?v=11") layer(legacy);' +
         '</style>' +
-        '<link rel="stylesheet" href="/styles.next.css?v=61">' +
+        '<link rel="stylesheet" href="/styles.next.css?v=65">' +
         // The header is drawn by lib/ui, which script.js only imports once it
         // has itself loaded and run, and whose stage code sits four imports
         // deep: on a phone network each level was another round trip before
@@ -223,10 +223,10 @@
         // flattens that to one. The tokens must match the imports exactly
         // (check-asset-versions fails the build when one file is referenced
         // at two tokens).
-        '<link rel="modulepreload" href="/script.js?v=306">' +
+        '<link rel="modulepreload" href="/script.js?v=307">' +
         '<link rel="modulepreload" href="/lib/stats-engine.js?v=36">' +
         '<link rel="modulepreload" href="/lib/history-store.js?v=35">' +
-        '<link rel="modulepreload" href="/lib/ui/index.js?v=57">' +
+        '<link rel="modulepreload" href="/lib/ui/index.js?v=60">' +
         '<link rel="modulepreload" href="/lib/ui/stage.js?v=34">' +
         '<link rel="modulepreload" href="/lib/ui/stage-scenes.js?v=2">' +
         '<link rel="modulepreload" href="/lib/ui/stage-life.js?v=2">' +
@@ -1208,10 +1208,10 @@
 
                 <h4 class="news-post-section">Every card, and the floor it came from</h4>
                 <p>
-                  <strong>Your deck in pickup order.</strong> A run page lays out every card in the order you picked it up, with the floor under it. <strong>Stacked</strong> puts the copies back together. Point at a card, or tap it on a phone, to see it large, with the floors where you picked it up, upgraded it or enchanted it.
+                  <strong>Your deck in pickup order.</strong> A run page lays out every card in the order you picked it up. <strong>Stacked</strong> puts the copies back together. Press a card to see it large, with the floors where you picked it up, upgraded it or enchanted it.
                 </p>
                 <p>
-                  <strong>Lost along the way.</strong> The cards you removed or transformed have their own row, with the floor each one left on.
+                  <strong>The cards you lost.</strong> The ones you removed or transformed have their own button, <strong>Lost</strong>, with the floor each one left on.
                 </p>
                 <p>
                   <strong>Every room opens.</strong> Pick a room on your path to see the fight and how many turns it took, your HP and gold, what you took and what you passed on.
@@ -2910,6 +2910,6 @@
   })();
   </script>
   <script src="/run-coach.js?v=5" defer></script>
-  <script src="/script.js?v=306" type="module"></script>
+  <script src="/script.js?v=307" type="module"></script>
 </body>
 </html>

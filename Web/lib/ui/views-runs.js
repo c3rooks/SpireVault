@@ -75,10 +75,8 @@ import { esc } from "./html.js?v=1";
  *   lastFightHtml?: string,   trusted, from lib/run-board.js: whoever stood in the last fight; "" for nobody
  *   boardHtml: string,   trusted, from lib/run-board.js (both looks share it): vitals, acts and relics in one glance
  *   deckHtml: string,    trusted, from lib/run-page-view.js (both looks share it)
- *   deckSwitchHtml: string,  trusted, likewise: pickup order or stacked
- *   deckCount: string,   "28 cards"
- *   lostHtml: string,    trusted, likewise; "" when no card left the deck
- *   lostCount: string,
+ *   deckSwitchHtml: string,  trusted, likewise: pickup order, stacked, or the cards it lost
+ *   deckHead: { title: string, count: string },  "Final deck", "28 cards"
  *   isShared: boolean,   someone else's run, opened from its link
  *   noteHtml: string,    trusted, the line above the buttons; "" until there is one
  *   picks: ReadonlyArray<{ floor: number, picked: string|null, skipped: ReadonlyArray<string> }>,
@@ -366,17 +364,17 @@ export function runsHtml(model) {
 // Run detail: a parchment page
 // ---------------------------------------------------------------------------
 
-/** @param {string} title @param {string} count @param {string} html trusted; "" draws nothing @param {string} [toolsHtml] trusted */
-function cardsSection(title, count, html, toolsHtml = "") {
-  if (!html) return "";
+/** The deck, and under the same heading what it lost: lib/run-page.js swaps the two. @param {RunDetailModel} model */
+function deckSection(model) {
+  if (!model.deckHtml) return "";
   return `
     <section class="v-rd-sec">
-      <header class="v-rd-sec-head"><h4>${title}</h4><span class="v-rd-count">${esc(count)}</span>${toolsHtml}</header>
-      ${html}
+      <header class="v-rd-sec-head"><h4 data-rp-deck-title>${esc(model.deckHead.title)}</h4><span class="v-rd-count" data-rp-deck-count>${esc(model.deckHead.count)}</span>${model.deckSwitchHtml}</header>
+      ${model.deckHtml}
     </section>`;
 }
 
-/** @param {RunDetailModel} model */
+/** Only for choices the path cannot show. @param {RunDetailModel} model */
 function picksSection(model) {
   if (!model.picks.length) return "";
   const rows = model.picks
@@ -420,8 +418,7 @@ export function runDetailHtml(model) {
         ${stamp(model.result, "v-rd-stamp")}
       </header>
       <div class="v-rd-board">${model.boardHtml}</div>
-      ${cardsSection("Final deck", model.deckCount, model.deckHtml, model.deckSwitchHtml)}
-      ${cardsSection("Lost along the way", model.lostCount, model.lostHtml)}
+      ${deckSection(model)}
       ${picksSection(model)}
       <footer class="v-rd-actions">
         ${model.isShared

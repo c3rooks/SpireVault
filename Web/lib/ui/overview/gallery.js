@@ -9,8 +9,8 @@
 import { esc } from "../html.js?v=1";
 import { IS_FIRST_GAME } from "../../game.js?v=27";
 import { sameArrangement } from "./layout.js?v=5";
-import { CATALOG, WIDGETS, cellHtml } from "./registry.js?v=36";
-import { miniature, templateLayout, usableTemplates } from "./templates.js?v=7";
+import { CATALOG, WIDGETS, cellHtml } from "./registry.js?v=38";
+import { miniature, templateLayout, usableTemplates } from "./templates.js?v=8";
 
 const CATEGORY_NAMES = Object.freeze({
   progress: "Progress",
