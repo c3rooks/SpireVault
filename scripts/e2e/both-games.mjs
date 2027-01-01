@@ -293,7 +293,7 @@ async function wholeRunOpens(page) {
 
 /** The last run's cards and relics. @param {string} name @param {import("playwright").Browser} browser @param {any} tools */
 async function lastRunPanel(name, browser, { open, check }) {
-  await check(`last run (${name}): a card is sharp, and the panel over it opens and closes`, async () => {
+  await check(`last run (${name}): a card is sharp, pointing at it adds where it came from, and a press shows it large`, async () => {
     const { page, close } = await openWithClimbs(open, browser, {});
     try {
       const anger = page.locator('[data-peek^="lr-high"]').filter({ has: page.locator('img[src*="anger"]') });
@@ -302,7 +302,12 @@ async function lastRunPanel(name, browser, { open, check }) {
       assert.ok(drawn.shown > 90 && drawn.file >= drawn.shown, JSON.stringify(drawn));
       assert.equal(drawn.title, 0, "the browser's own label is gone");
       await anger.hover();
+      await panelOpens(page, /^(?!Anger).*Picked up.*Floor 1/);
+      await anger.click();
       await panelOpens(page, /^Anger.*Picked up.*Floor 1/);
+      assert.equal(await page.locator("#ov-peek .rp-peek-art").count(), 1, "a press shows the card large");
+      await anger.click();
+      await panelCloses(page);
       await page.mouse.move(5, 5);
       await panelCloses(page);
       await page.locator('[data-peek^="lr-relic"]').first().hover();
@@ -332,6 +337,11 @@ async function lastRunPanel(name, browser, { open, check }) {
   await check(`last run (${name}, phone): a tap opens the panel and a second tap closes it`, async () => {
     const { page, close } = await openWithClimbs(open, browser, PHONE);
     try {
+      const card = page.locator('[data-peek^="lr-high"]').first();
+      await card.tap();
+      await page.locator("#ov-peek .rp-peek-art").waitFor({ timeout: 3_000 });
+      await card.tap();
+      await panelCloses(page);
       const relic = page.locator('[data-peek^="lr-relic"]').first();
       await relic.tap();
       await panelOpens(page, /^Burning Blood/);

@@ -1,12 +1,13 @@
 // card-peek.js
 // =========================================================================
 // The panel that opens over a card, a relic or a floor: on hover, on keyboard
-// focus, or on a tap (a second tap closes it). Anything with `data-peek` in
-// the area has one. Used by the run page and the Overview's widgets; what it
+// focus, or on a tap (a second tap closes it). Over a card, pointing only adds
+// what the card does not say; a press or a tap shows the card large, and the
+// next one puts it away. Anything with `data-peek` in the area has a panel. Used by the run page and the Overview's widgets; what it
 // says comes from run-page-view.js peekHtml, how it looks from run-page.css.
 // =========================================================================
 
-import { peekHtml } from "./run-page-view.js?v=27";
+import { peekHtml } from "./run-page-view.js?v=29";
 
 const HOVER_DELAY_MS = 70;
 const GAP = 12;
@@ -46,9 +47,9 @@ export function createPeek({ area, host, id, entryFor, isStrip = false }) {
   let anchor = null;
   /** Where the anchor stood when the panel opened. */
   let anchorTop = 0;
-  /** What the panel was open for when the current press began. */
+  /** What the next press closes: what was open when it began, but not a mouse's panel without the card in it. */
   let pressedOn = null;
-  let isTouch = false;
+  let isPressed = false;
   const panel = document.createElement("div");
   panel.className = "rp-peek";
   panel.id = id;
@@ -64,13 +65,16 @@ export function createPeek({ area, host, id, entryFor, isStrip = false }) {
     anchor = null;
   };
   const isDocked = () => matchMedia("(max-width: 720px)").matches;
-  const show = (/** @type {HTMLElement} */ el) => {
+  const show = (/** @type {HTMLElement} */ el, isPress = false) => {
     const entry = el.isConnected ? entryFor(el.dataset.peek ?? "") : null;
     if (!entry) return;
     if (anchor !== el) hide();
+    const html = peekHtml(entry, { isCardShown: !isPress && el.querySelector(".rp-card-face") !== null });
+    if (!html) return;
     anchor = el;
+    isPressed = isPress;
     anchorTop = el.getBoundingClientRect().top;
-    panel.innerHTML = peekHtml(entry);
+    panel.innerHTML = html;
     panel.hidden = false;
     panel.classList.toggle("is-docked", isDocked());
     if (isDocked()) panel.style.transform = "";
@@ -102,7 +106,7 @@ export function createPeek({ area, host, id, entryFor, isStrip = false }) {
   }, { passive: true, capture: true });
   // The page can draw the thing under the pointer again, and then it never says the pointer left.
   document.addEventListener("pointermove", () => { if (anchor && !anchor.isConnected) hide(); }, { passive: true });
-  document.addEventListener("pointerdown", (e) => { pressedOn = anchor; isTouch = e.pointerType !== "mouse"; }, { capture: true });
+  document.addEventListener("pointerdown", (e) => { pressedOn = isPressed || e.pointerType !== "mouse" ? anchor : null; }, { capture: true });
   document.addEventListener("click", (e) => {
     const el = target(e);
     if (!el || !area.contains(el)) {
@@ -111,8 +115,8 @@ export function createPeek({ area, host, id, entryFor, isStrip = false }) {
     }
     // A second tap closes it. A press can focus the button first, which
     // opens the panel, so what counts is what was open before the press.
-    if (e.detail > 0 && isTouch && pressedOn === el) hide();
-    else show(el);
+    if (e.detail > 0 && pressedOn === el) hide();
+    else show(el, true);
   });
   // Pressing the panel must not take focus from the card: that would hide it
   // mid-press, and the tap would land on what is behind it.

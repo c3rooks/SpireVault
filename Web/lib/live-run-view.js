@@ -20,17 +20,46 @@ const NODE_NAMES = Object.freeze({
   monster: "Enemy", elite: "Elite", rest: "Rest site", shop: "Merchant", chest: "Treasure", unknown: "Unknown", boss: "Boss", start: "Ancient",
 });
 
-/** Map geometry per orientation: across (desktop, start on the left) or up (phone, start at the bottom, like the game). */
+/**
+ * Map geometry per orientation: across (desktop, start on the left), up (phone,
+ * start at the bottom, like the game) or line (phone, an act that is one road).
+ * over, under: room for the pin and the boss above and below the outer lanes.
+ */
 const LAYOUT = Object.freeze({
-  across: { step: 58, lane: 50, pad: 46, icon: 36, boss: 72, start: 54 },
-  up: { step: 52, lane: 50, pad: 46, icon: 36, boss: 72, start: 54 },
+  across: { step: 58, lane: 50, pad: 46, over: 56, under: 46, icon: 36, boss: 72, start: 54 },
+  up: { step: 52, lane: 50, pad: 46, over: 46, under: 46, icon: 36, boss: 72, start: 54 },
+  line: { step: 52, lane: 46, pad: 36, over: 54, under: 38, icon: 36, boss: 64, start: 50 },
 });
+/** Rooms in a full act. A shorter one spreads over the same width, so its rooms are not blown up. */
+const FULL_ACT = 17;
+/** An act this narrow and this short fits across a phone. */
+const LINE = Object.freeze({ lanes: 2, rooms: 9 });
 
-function point(node, map, orientation) {
-  const g = LAYOUT[orientation];
-  if (orientation === "across") return { x: g.pad + node.row * g.step, y: g.pad + node.col * g.lane };
-  return { x: g.pad + node.col * g.lane, y: g.pad + (map.height - node.row) * g.step };
+/** The lanes of the map that have a room: a Blitz act uses one of its seven. @param {any} map */
+function lanesOf(map) {
+  const cols = map.nodes.map((n) => n.col);
+  const first = Math.min(...cols);
+  return { first, count: Math.max(...cols) - first + 1 };
 }
+
+/** @param {any} map @param {"across" | "up" | "line"} orientation */
+function boardOf(map, orientation) {
+  const g = LAYOUT[orientation];
+  const lanes = lanesOf(map);
+  const depth = (lanes.count - 1) * g.lane;
+  if (orientation === "up") {
+    // As wide as a full map, its roads in the middle.
+    const width = g.pad * 2 + (map.width - 1) * g.lane;
+    const left = (width - depth) / 2;
+    return { width, height: g.over + map.height * g.step + g.under, at: (n) => ({ x: left + (n.col - lanes.first) * g.lane, y: g.over + (map.height - n.row) * g.step }) };
+  }
+  const length = orientation === "across" ? Math.max(FULL_ACT, map.height) * g.step : map.height * g.step;
+  const step = length / Math.max(1, map.height);
+  return { width: g.pad * 2 + length, height: g.over + depth + g.under, at: (n) => ({ x: g.pad + n.row * step, y: g.over + (n.col - lanes.first) * g.lane }) };
+}
+
+/** How a phone draws it: one road goes across, anything wider goes up. @param {any} map @returns {"up" | "line"} */
+export const phoneOrientation = (map) => (lanesOf(map).count <= LINE.lanes && map.height <= LINE.rooms ? "line" : "up");
 
 /**
  * The act map as an SVG, drawn with the game's own pictures on parchment:
@@ -38,16 +67,14 @@ function point(node, map, orientation) {
  * round each room you entered, your climber's pin where you are, and the
  * rooms you can go to next.
  * @param {any} map the act map from mapModel() in lib/live-run-model.js
- * @param {"across" | "up"} orientation
+ * @param {"across" | "up" | "line"} orientation
  * @param {{ climber: string, ancient: string, bossSrc: string | null }} extras
  */
 export function mapSvg(map, orientation, extras = { climber: "", ancient: "", bossSrc: null }) {
   if (!map) return "";
   const g = LAYOUT[orientation];
-  const across = orientation === "across";
-  const width = across ? g.pad * 2 + map.height * g.step : g.pad * 2 + (map.width - 1) * g.lane;
-  const height = across ? g.pad * 2 + (map.width - 1) * g.lane : g.pad * 2 + map.height * g.step;
-  const at = new Map(map.nodes.map((n) => [n.id, { node: n, ...point(n, map, orientation) }]));
+  const { width, height, at: place } = boardOf(map, orientation);
+  const at = new Map(map.nodes.map((n) => [n.id, { node: n, ...place(n) }]));
   const edges = map.edges.map((e) => {
     const a = at.get(e.from);
     const b = at.get(e.to);
@@ -208,7 +235,7 @@ function mapHtml(model) {
       <header class="lr-sec-head"><h4 id="lr-map-h">Act ${model.actNumber}${model.actName ? ` · ${esc(model.actName)}` : ""}</h4>${boss}</header>
       <div class="lr-map" data-lr-map>
         ${mapSvg(model.map, "across", model.mapExtras)}
-        ${mapSvg(model.map, "up", model.mapExtras)}
+        ${mapSvg(model.map, phoneOrientation(model.map), model.mapExtras)}
       </div>
     </section>`;
 }

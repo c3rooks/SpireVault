@@ -27,6 +27,7 @@
 import { chromium } from "playwright";
 import { runBothGames } from "./e2e/both-games.mjs";
 import { runSampleRuns } from "./e2e/sample-runs.mjs";
+import { runShortRuns } from "./e2e/short-runs.mjs";
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -4216,6 +4217,7 @@ const GROUPS = Object.freeze({
   filters: runStatFilters,
   games: () => runBothGames({ open, check, base: BASE }),
   samples: (browser) => runSampleRuns(browser, { open, check }),
+  short: (browser) => runShortRuns(browser, { open, check }),
 });
 
 /** @returns {string[]} the group names to run */

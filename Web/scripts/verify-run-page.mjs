@@ -79,7 +79,7 @@ await check("a card says when it was picked up, upgraded and enchanted", () => {
     ["Picked up: Floor 7", "Upgraded: When you got it"],
     ["Picked up: Floor 3", "Upgraded: Floors 4 and 9"],
   ]);
-  assert.deepEqual(page.deck.map((c) => [c.label, c.tag]), [["Bash+", "Start"], ["Inflame", "Floor 12"], ["Poke+", "Floor 7"], ["Zap+2", "Floor 3"]]);
+  assert.deepEqual(page.deck.map((c) => c.label), ["Bash+", "Inflame", "Poke+", "Zap+2"]);
 });
 
 await check("what happened to a card reads in floor order", () => {

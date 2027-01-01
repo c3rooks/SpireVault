@@ -12,7 +12,7 @@ import { cardImg } from "./card-faces.js?v=20";
 const esc = (text) => String(text ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-/** @typedef {import("./run-page-model.js?v=24").CardEntry} CardEntry */
+/** @typedef {import("./run-page-model.js?v=26").CardEntry} CardEntry */
 /** @typedef {"order"|"piles"} DeckView */
 
 /** The card's picture with what was put on it: the enchantment's own icon where the game has it. @param {CardEntry} card */
@@ -31,14 +31,13 @@ function cardTile(card, peek, extra = "") {
       <button class="rp-card-btn" type="button" data-peek="${esc(peek)}" aria-label="${esc(spoken)}">
         <span class="rp-card-face">${cardFace(card)}</span>
         ${copies ? `<span class="rp-card-count" aria-hidden="true">×${copies}</span>` : ""}
-        ${card.tag ? `<span class="rp-card-tag" aria-hidden="true">${esc(card.tag)}</span>` : ""}
       </button>
     </li>`;
 }
 
 /**
  * The list alone, so the switch can swap it.
- * @param {import("./run-page-model.js?v=24").RunPage} page @param {DeckView} view @param {string} [peek] what the panels' keys start with
+ * @param {import("./run-page-model.js?v=26").RunPage} page @param {DeckView} view @param {string} [peek] what the panels' keys start with
  */
 export function deckListHtml(page, view, peek = "") {
   const cards = view === "piles" ? page.stacks : page.deck;
@@ -51,7 +50,7 @@ export function deckSwitchHtml(view) {
   return `<div class="rp rp-switch" role="group" aria-label="Show the deck">${tab("order", "Pickup order")}${tab("piles", "Stacked")}</div>`;
 }
 
-/** @param {import("./run-page-model.js?v=24").RunPage} page @param {DeckView} view */
+/** @param {import("./run-page-model.js?v=26").RunPage} page @param {DeckView} view */
 export function deckHtml(page, view) {
   if (!page.deck.length) return "";
   return `
@@ -61,27 +60,43 @@ export function deckHtml(page, view) {
     </div>`;
 }
 
-/** @param {import("./run-page-model.js?v=24").RunPage} page */
+/** @param {import("./run-page-model.js?v=26").RunPage} page */
 export function lostHtml(page) {
   if (!page.lost.length) return "";
   return `<div class="rp"><ul class="rp-deck rp-deck--lost">${page.lost.map((card, i) => cardTile(card, `lost:${i}`, " is-lost")).join("")}</ul></div>`;
 }
 
-/** @param {import("./run-page-model.js?v=24").RunPage} page */
+/** @param {import("./run-page-model.js?v=26").RunPage} page */
 export const deckCount = (page) => plural(page.deck.length, "card");
-/** @param {import("./run-page-model.js?v=24").RunPage} page */
+/** @param {import("./run-page-model.js?v=26").RunPage} page */
 export const lostCount = (page) => plural(page.lost.length, "card");
 
-/** @param {import("./run-page-model.js?v=24").Row} row */
+/** @param {import("./run-page-model.js?v=26").Row} row */
 function rowHtml(row) {
   const items = (row.items ?? []).filter((item) => item.src);
   const icons = items.length ? `<span class="rp-peek-icons">${items.map((item) => `<img src="${esc(item.src)}" alt="" width="26" height="26" decoding="async">`).join("")}</span>` : "";
   return `<div${row.tone ? ` data-tone="${row.tone}"` : ""}><dt>${esc(row.label)}</dt><dd>${icons}<span>${esc(row.value)}</span></dd></div>`;
 }
 
-/** What opens over a card, a relic or a floor. @param {any} entry a CardEntry, a FloorEntry, or { title, sub, icon, say } */
-export function peekHtml(entry) {
+/** Said over the group a floor's card stands in (run-floor.js), so not again over the card. */
+const SAID_ALREADY = new Set(["took", "passed", "upgraded", "removed"]);
+
+/** What there is to say of a card whose picture is under the pointer: never its name or the picture again. @param {any} card @returns {string} "" for nothing */
+function besideCardHtml(card) {
+  const sub = SAID_ALREADY.has(card.mark) ? "" : card.sub;
+  const rows = card.rows?.length ? `<dl>${card.rows.map(rowHtml).join("")}</dl>` : "";
+  return sub || rows ? `<div class="rp-peek-text is-beside-card">${sub ? `<p class="rp-peek-sub">${esc(sub)}</p>` : ""}${rows}</div>` : "";
+}
+
+/**
+ * What opens over a card, a relic or a floor.
+ * @param {any} entry a CardEntry, a FloorEntry, or { title, sub, icon, say }
+ * @param {{ isCardShown?: boolean }} [options] whether the card itself is in full view beside the panel
+ * @returns {string} "" when there is nothing to add
+ */
+export function peekHtml(entry, { isCardShown = false } = {}) {
   const isCard = typeof entry.label === "string";
+  if (isCard && isCardShown) return besideCardHtml(entry);
   const title = isCard ? entry.label : entry.title;
   const sub = entry.sub || (isCard && entry.count > 1 ? `${entry.count} copies` : "");
   const art = isCard && (entry.large || entry.src) ? `<img class="rp-peek-art" src="${esc(entry.large || entry.src)}" alt="" width="410" height="512" decoding="async">` : "";

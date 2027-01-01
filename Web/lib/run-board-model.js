@@ -6,7 +6,7 @@
 // Checked by Web/scripts/verify-run-highlights.mjs.
 // =========================================================================
 
-import { nameFromId } from "./run-page-model.js?v=24";
+import { nameFromId } from "./run-page-model.js?v=26";
 
 /** @typedef {"win"|"loss"|"abandon"} Result */
 /** @typedef {{ floor: number, src: string, label: string, end: ""|"loss"|"abandon" }} BoardRoom */
@@ -33,7 +33,7 @@ export function gameClock(seconds) {
  * The line along the top. A run read without its history has no HP and no gold to tell.
  * @param {any} run
  * @param {{ hp: number|null, maxHp: number|null, gold: number } | null} end how the climber stood at the end
- * @returns {import("./run-board.js?v=14").Vital[]}
+ * @returns {import("./run-board.js?v=16").Vital[]}
  */
 export function boardVitals(run, end) {
   return [

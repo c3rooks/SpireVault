@@ -31,11 +31,10 @@ function lastRunBox(edge) {
   };
 }
 
-/** The open panel over a card: how much wider it is than the card in it. */
+/** The open panel over a card. */
 function panelOverCard() {
-  const panel = document.querySelector("#run-detail-modal .rp-peek:not([hidden]), .rp-peek:not([hidden])");
-  const art = panel.querySelector(".rp-peek-art").getBoundingClientRect();
-  return { spare: panel.getBoundingClientRect().width - art.width, says: panel.innerText.replace(/\s+/g, " ").trim() };
+  const panel = document.querySelector(".rp-peek:not([hidden])");
+  return { hasCard: panel.querySelector(".rp-peek-art") !== null, says: panel.innerText.replace(/\s+/g, " ").trim() };
 }
 
 /** @param {import("playwright").Page} page @param {number} place 1 for the newest run */
@@ -95,15 +94,14 @@ export async function runSampleRuns(browser, { open, check }) {
     }
   });
 
-  await check("samples: the panel over a card is as wide as the card, and does not say its name twice", async () => {
+  await check("samples: the panel over a card adds to it, and neither draws it again nor repeats its name", async () => {
     const { context, page } = await open(browser, "/?ui=next");
     try {
       await openSample(page, REPORTED_RUN);
       await page.locator('#run-detail-body [data-peek="card:0"]').hover();
       await page.waitForSelector(".rp-peek:not([hidden])");
       const panel = await page.evaluate(panelOverCard);
-      assert.ok(panel.spare < 80, `${panel.spare} px of the panel are empty`);
-      assert.match(panel.says, /Picked up Starting deck/);
+      assert.deepEqual(panel, { hasCard: false, says: "Picked up Starting deck" });
     } finally {
       await context.close();
     }

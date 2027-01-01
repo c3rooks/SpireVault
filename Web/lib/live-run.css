@@ -344,7 +344,8 @@ html[data-ui="next"] .lr[data-char="fool"] { --lr-char: var(--v-char-fool); }
   box-shadow: inset 0 0 0 2px rgba(255, 248, 228, 0.35), inset 0 0 36px rgba(96, 62, 24, 0.32);
 }
 .lr-map-svg { display: block; width: 100%; height: auto; }
-.lr-map-up { display: none; }
+.lr-map-up,
+.lr-map-line { display: none; }
 
 .lr-edge {
   stroke: var(--lr-ink-color);
@@ -405,6 +406,8 @@ html[data-ui="next"] .lr[data-char="fool"] { --lr-char: var(--v-char-fool); }
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr);
   gap: 22px 28px;
 }
+/* No lines from your own runs yet: the deck and the relics share the whole row. */
+.lr-cols:not(:has(.lr-sec-lines)) { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
 
 .lr-lines { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .lr-lines li {
@@ -468,7 +471,7 @@ html[data-ui="next"] .lr[data-char="fool"] { --lr-char: var(--v-char-fool); }
 
 .lr-relics {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
   gap: 8px;
   margin: 0;
   padding: 0;
@@ -558,7 +561,7 @@ html[data-ui="next"] .lr[data-char="fool"] { --lr-char: var(--v-char-fool); }
   .lr-bar { grid-template-columns: minmax(0, 1fr) auto; }
   .lr-stats { grid-column: 1 / -1; justify-content: flex-start; order: 3; }
   .lr-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .lr-sec-deck { grid-column: 1 / -1; }
+  .lr-cols:has(.lr-sec-lines) .lr-sec-deck { grid-column: 1 / -1; }
   .lr-recap .lr-bar { grid-template-columns: minmax(0, 1fr) auto; }
   .lr-recap .lr-facts { grid-column: 1 / -1; justify-content: flex-start; order: 3; }
 }
@@ -572,10 +575,12 @@ html[data-ui="next"] .lr[data-char="fool"] { --lr-char: var(--v-char-fool); }
   .lr-toggle span { display: none; }
   .lr-toggle { padding: 0 14px; }
   .lr-body { padding: 14px 14px 18px 18px; }
-  .lr-cols { grid-template-columns: minmax(0, 1fr); }
+  .lr-cols,
+  .lr-cols:not(:has(.lr-sec-lines)) { grid-template-columns: minmax(0, 1fr); }
   .lr-map { max-height: 400px; overflow-x: hidden; overflow-y: auto; }
   .lr-map-across { display: none; }
   .lr-map-up { display: block; width: 100%; max-width: 360px; margin: 0 auto; }
+  .lr-map-line { display: block; }
   .lr-recap .lr-bar { grid-template-columns: minmax(0, 1fr); }
   .lr-actions { grid-column: 1 / -1; }
   .lr-actions .lr-btn { flex: 1; justify-content: center; }

@@ -12,9 +12,9 @@
 // =========================================================================
 
 import { cardFacts } from "./card-facts.js?v=11";
-import { pileRows } from "./run-page-model.js?v=24";
+import { pileRows } from "./run-page-model.js?v=26";
 
-/** @typedef {import("./run-page-model.js?v=24").CardEntry} CardEntry */
+/** @typedef {import("./run-page-model.js?v=26").CardEntry} CardEntry */
 /** @typedef {{ kind: string, points: number, say: string }} Reason */
 /** @typedef {{ best: CardEntry, copies: CardEntry[], order: number, reasons: Reason[] }} Pile */
 
@@ -94,7 +94,7 @@ function shown({ best, copies, reasons }, rank) {
 }
 
 /**
- * @param {import("./run-page-model.js?v=24").RunPage} page
+ * @param {import("./run-page-model.js?v=26").RunPage} page
  * @param {1|2} game which game the run is from
  * @param {number} limit
  * @returns {Highlight[]} at most `limit`, in pickup order

@@ -12,9 +12,9 @@
 // =========================================================================
 
 /**
- * @typedef {import("./run-page-model.js?v=24").Names} Names
- * @typedef {import("./run-page-model.js?v=24").Row} Row
- * @typedef {import("./run-page-model.js?v=24").CardEntry} CardEntry
+ * @typedef {import("./run-page-model.js?v=26").Names} Names
+ * @typedef {import("./run-page-model.js?v=26").Row} Row
+ * @typedef {import("./run-page-model.js?v=26").CardEntry} CardEntry
  * @typedef {import("./run-log.js?v=24").FloorLog} FloorLog
  * @typedef {{ id: string, label: string, src: string|null, width: number, height: number }} Foe
  * @typedef {{ floor: number, typeLabel: string, type?: string, room?: string, src?: string }} FloorNode

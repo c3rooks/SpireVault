@@ -154,6 +154,31 @@ await check("a card's mark shows on its tile, a highlight says why it is there, 
   assert.equal(pageEntry(page, "nothing:1") ?? null, null);
 });
 
+await check("nothing is written under a deck card, and the panel over one never draws it again or says twice what its group says", () => {
+  const page = pageOf([["squeeze", 6], ["squeeze", 0]]);
+  assert.equal(View.deckListHtml(page, "order", "lr-").replace(/<[^>]+>/g, " ").trim(), "");
+  const [picked] = page.deck;
+  assert.match(View.peekHtml(picked), /class="rp-peek-art"|rp-peek-art/, "on a phone the card is too small to read, so the panel draws it");
+  const beside = View.peekHtml(picked, { isCardShown: true });
+  assert.ok(!beside.includes("<img") && !beside.includes(picked.label), beside);
+  assert.match(beside, /Picked up/);
+  const offered = { ...picked, rows: [], sub: "Passed", mark: "passed" };
+  assert.equal(View.peekHtml(offered, { isCardShown: true }), "", "the group it stands in says it was passed");
+});
+
+await check("the cards of a floor stand in groups, and each group is named once", () => {
+  const card = (/** @type {string} */ mark) => ({ label: "Zap", src: "/c/zap.webp", large: "/c/zap.webp", rows: [], mark, count: 1, sub: mark });
+  const floorOf = (/** @type {string[]} */ marks) => ({
+    floor: 2, room: "Merchant", name: "Merchant", kind: "shop", icon: "/i.webp", foes: [],
+    facts: { turns: 0, hp: 10, maxHp: 80, lost: 0, healed: 0, gold: 99, goldUp: 0, goldDown: 0 }, cards: marks.map(card), items: [], rows: [],
+  });
+  const marks = [...Array(3).fill("took"), "removed", ...Array(4).fill("passed")];
+  const html = boardHtml({ game: 2, vitals: [], belt: null, acts: boardActs(threeActs(["vantom_boss"]), { game: 2, actNames: [], result: "loss", roomArt }), relics: [], floors: [floorOf(marks)] }, { peek: "lr-" });
+  const labels = [...html.matchAll(/<p class="rf-mark"[^>]*>([^<]+)</g)].map(([, label]) => label);
+  assert.deepEqual(labels, ["Took", "Removed", "Passed"]);
+  assert.equal((html.match(/rp-card-face/g) ?? []).length, marks.length, "every card is there");
+});
+
 await check("the board is icons with spoken names: no legend, no counts, no floor numbers on show", () => {
   const acts = boardActs(threeActs(["vantom_boss"]), { game: 2, actNames: [], result: "loss", roomArt });
   const html = boardHtml({ game: 2, vitals: [{ kind: "heart", label: "HP", value: "0/72" }], belt: [{ title: "Fire <Potion>", icon: "/p/f.webp" }, null], acts, relics: [{ title: "Anchor", icon: "/r/a.webp" }], floors: [] }, { peek: "" });
@@ -191,7 +216,7 @@ await check("beside the run's name stands whoever the last fight was against, an
   const floor = (n, foes) => ({ floor: n, room: "Boss", name: "Queen", kind: "boss", icon: "/i.webp", foes, facts: { turns: 1, hp: 1, maxHp: 80, lost: 0, healed: 0, gold: 0, goldUp: 0, goldDown: 0 }, cards: [], items: [], rows: [] });
   const queen = { id: "queen", label: "Queen", src: "/f/queen.webp", width: 200, height: 320 };
   const html = lastFightHtml({ floors: [floor(1, []), floor(2, [queen])] });
-  assert.match(html, /^<div class="rf-last" data-kind="boss"><div class="rf-scene" data-foes="1"><img src="\/f\/queen\.webp" alt="Queen"/);
+  assert.match(html, /^<div class="rf-last" data-kind="boss"><div class="rf-scene" data-foes="1"><div class="rf-foes"><img src="\/f\/queen\.webp" alt="Queen"/);
   assert.equal(lastFightHtml({ floors: [floor(1, [queen]), floor(2, [])] }), "", "the run ended in a room without a fight");
   assert.equal(lastFightHtml({ floors: [floor(1, [{ ...queen, src: null }])] }), "");
   assert.equal(lastFightHtml({ floors: [] }), "");

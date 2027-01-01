@@ -28,7 +28,7 @@ import * as CharInfoTwo from "/lib/character-info.js?v=3";
 import * as RelicInfoTwo from "/lib/relic-info.js?v=4";
 import * as OverlayEngine from "/lib/overlay-engine.js?v=1";
 import * as SyncBridge from "/lib/sync-bridge.js?v=18";
-import * as LiveRun from "/lib/live-run.js?v=4";
+import * as LiveRun from "/lib/live-run.js?v=6";
 import * as CloudWire from "/lib/cloud-run-wire.js?v=26";
 import * as RoomIconsTwo from "/lib/run-history-icons.js?v=11";
 import * as InfoOne from "/lib/sts1-info.js?v=13";
@@ -38,16 +38,16 @@ import * as FoesOne from "/lib/sts1-foes.js?v=8";
 import * as FirstEmpty from "/lib/sts1-empty.js?v=13";
 import { bannerClimber, climberButtonsHtml, pickBannerClimber } from "/lib/sts1-climber.js?v=26";
 import * as RunLinks from "/lib/run-links.js?v=24";
-import * as RunPageModel from "/lib/run-page-model.js?v=24";
+import * as RunPageModel from "/lib/run-page-model.js?v=26";
 import { cardFaces } from "/lib/card-faces.js?v=20";
-import * as RunPageView from "/lib/run-page-view.js?v=27";
-import * as RunBoardModel from "/lib/run-board-model.js?v=14";
-import * as RunBoard from "/lib/run-board.js?v=14";
-import { kindOf, runHighlights } from "/lib/run-highlights.js?v=14";
+import * as RunPageView from "/lib/run-page-view.js?v=29";
+import * as RunBoardModel from "/lib/run-board-model.js?v=16";
+import * as RunBoard from "/lib/run-board.js?v=16";
+import { kindOf, runHighlights } from "/lib/run-highlights.js?v=16";
 import { enchantment } from "/lib/enchantments.js?v=11";
 import { winStreakBoard, streakBoardHtml } from "/lib/win-streaks.js?v=23";
-import { createRunPage, savedDeckView } from "/lib/run-page.js?v=26";
-import { createRunSharing } from "/lib/run-share.js?v=26";
+import { createRunPage, savedDeckView } from "/lib/run-page.js?v=28";
+import { createRunSharing } from "/lib/run-share.js?v=28";
 
 // The words and room icons of the game on this page (lib/game.js).
 const AscInfo = IS_FIRST_GAME ? InfoOne : AscInfoTwo;
@@ -127,7 +127,7 @@ const STS2_APP_ID = "2868840";
  * on an old client — instruct hard refresh. If it DOES match, the
  * bug is real and we can stop chasing cache ghosts.
  */
-const VAULT_BUILD = "v304-all-in-one";
+const VAULT_BUILD = "v305-floors-fit";
 
 /** True on wrangler pages dev / local loopback — not production hostnames. */
 function isLocalDevHost() {
@@ -1368,6 +1368,12 @@ function characterFaceSrc(name) {
  *  Other bosses use a single stable filename because their art is fixed. */
 const ARCHITECT_ASSET_BASENAME = "architect-crystal-v4";
 
+/** A potion's picture. Its file may keep an underscore its id has lost ("potion_shapedrock"). @param {string} slug the id in lower case, without underscores */
+function potionImageSrc(slug) {
+  const file = assetManifest.potions.has(slug) ? slug : [...assetManifest.potions].find((name) => name.replace(/_/g, "") === slug);
+  return file ? `${ASSET_BASE}/potions/${file}.webp` : null;
+}
+
 function bossImageSrc(slug) {
   const s = String(slug || "").trim().toLowerCase();
   if (!s) return null;
@@ -1554,7 +1560,7 @@ let otherGameRuns = Object.freeze([]);
  *  below happens once per tab session, never in a loop. */
 const UI_RETRY_KEY = "vault.web.ui.retry";
 const uiReady = IS_UI_NEXT
-  ? import("/lib/ui/index.js?v=55")
+  ? import("/lib/ui/index.js?v=57")
       .then((mod) => {
         mod.bootUI({
           stageTabs: STAGE_TABS,
@@ -10237,7 +10243,7 @@ function startLiveRun() {
     potion: (id) => {
       const core = String(id || "").replace(/^POTION\./i, "");
       const slug = core.toLowerCase().replace(/_/g, "");
-      return { label: words(core), src: assetManifest.potions.has(slug) ? `${ASSET_BASE}/potions/${slug}.webp` : null };
+      return { label: words(core), src: potionImageSrc(slug) };
     },
     boss: (slug) => ({ label: bossLabel(slug), src: bossImageSrc(slug) }),
     killerName: bossLabel,
@@ -16053,7 +16059,7 @@ const RUN_PAGE_NAMES = Object.freeze({
   enchant: (id) => enchantment(id),
   potion: (id) => {
     const slug = String(id).replace(/_/g, "");
-    return { label: RunPageModel.nameFromId(id), src: assetManifest.potions.has(slug) ? `${ASSET_BASE}/potions/${slug}.webp` : null };
+    return { label: RunPageModel.nameFromId(id), src: potionImageSrc(slug) };
   },
   foe: (id) => Foes.foe(id) ?? { id, label: RunPageModel.nameFromId(id), src: null, width: 0, height: 0 },
   foesIn: (fight) => Foes.foesIn(fight),
@@ -16668,7 +16674,7 @@ const runFileName = (r) => (r.sourceFile && r.sourceFile !== "drop.run" ? String
 
 /**
  * @param {any} r
- * @param {import("/lib/run-page-model.js?v=24").RunPage} page
+ * @param {import("/lib/run-page-model.js?v=26").RunPage} page
  * @param {{ isShared: boolean }} options someone else's run, opened from its link
  */
 function renderRunDetail(r, page, options) {
@@ -16773,7 +16779,7 @@ function renderRunDetail(r, page, options) {
 const NEXT_PICKS_MAX = 60;
 const NEXT_BASIC_CARDS = new Set(["strike", "defend"]);
 
-/** The run in one glance, as the game's own Run History lays it out: both looks and the Last run widget. @param {any} run @param {import("/lib/run-page-model.js?v=24").RunPage} page */
+/** The run in one glance, as the game's own Run History lays it out: both looks and the Last run widget. @param {any} run @param {import("/lib/run-page-model.js?v=26").RunPage} page */
 function runBoard(run, page) {
   return {
     game: GAME,

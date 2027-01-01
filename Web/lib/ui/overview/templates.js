@@ -5,7 +5,7 @@
 // Checked by tests/overview/templates.test.mjs.
 
 import { COLUMNS, columnPlan, createLayout } from "./layout.js?v=5";
-import { DEFAULT_ENTRIES } from "./registry.js?v=34";
+import { DEFAULT_ENTRIES } from "./registry.js?v=36";
 
 /** A template that would leave fewer widgets than this is not offered. */
 const MIN_WIDGETS = 3;

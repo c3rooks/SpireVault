@@ -286,10 +286,10 @@ html[data-ui="next"] .v-w:has(.rb-walk[data-open]) {
     --rb-icon: min(38px, var(--rb-cell) - 8px);
   }
   /* The floor opens over what is under the path, and nothing makes room for it. */
-  .rb-walk:not(.is-short) {
+  .rb-walk {
     position: relative;
   }
-  .rb-walk:not(.is-short) .rb-panel {
+  .rb-panel {
     position: absolute;
     top: calc(100% + 10px);
     left: 0;
@@ -298,7 +298,7 @@ html[data-ui="next"] .v-w:has(.rb-walk[data-open]) {
     max-width: 100%;
     transform: translateX(var(--rb-x, 0));
   }
-  .rb-walk:not(.is-short) .rb-panel[data-side="over"] {
+  .rb-panel[data-side="over"] {
     top: auto;
     bottom: calc(100% + 10px);
   }
@@ -309,29 +309,56 @@ html[data-ui="next"] .v-w:has(.rb-walk[data-open]) {
   .rb-walk[data-open="look"] .rb-panel {
     pointer-events: none;
   }
+  .rb-panel > .rf {
+    border: var(--rb-over-edge);
+    background: var(--rb-over);
+    box-shadow: var(--rb-over-shadow);
+  }
+}
+@container rb (720px <= width < 1040px) {
+  .rb-room[aria-pressed="true"]:not(.is-open)::before {
+    content: none;
+  }
+}
+@container rb (width >= 1040px) {
   .rb-walk:not(.is-short) .rb-room[aria-pressed="true"]:not(.is-open)::before {
     content: none;
   }
-  .rb-walk:not(.is-short) .rf {
-    --rb-sheet: var(--rb-over);
-    --rb-sheet-edge: var(--rb-over-edge);
-    --rb-sheet-shadow: var(--rb-over-shadow);
-  }
-  /* One short act: the floor stands beside it. */
+  /* Short acts leave half the page free: the floor stands there, beside them. */
   .rb-walk.is-short {
     grid-template-columns: auto minmax(0, 1fr);
     gap: 24px;
     align-items: center;
     --rb-cell: 48px;
-    --rb-beside: 200px;
+    --rb-beside: 228px;
   }
   /* Its place keeps one height whatever the floor holds, so no room moves out from
-     under the pointer and no card moves at all. A taller floor lies over the deck. */
+     under the pointer and no card moves at all. A whole deck handed over at once
+     is taller, and lies over the cards. */
   .rb-walk.is-short .rb-panel {
     position: relative;
+    top: auto;
+    bottom: auto;
     z-index: 2;
+    display: block;
+    width: auto;
+    max-width: none;
     height: var(--rb-beside);
+    transform: none;
     container: rb-beside / inline-size;
+  }
+  .rb-walk.is-short .rb-panel > .rf {
+    border: var(--rb-sheet-edge);
+    background: var(--rb-sheet);
+    box-shadow: var(--rb-sheet-shadow);
+  }
+}
+
+/* Just enough room beside the path: the rooms close up and the cards get what that frees. */
+@container rb (1040px <= width < 1100px) {
+  .rb-walk.is-short {
+    gap: 20px;
+    --rb-cell: 42px;
   }
 }
 

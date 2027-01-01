@@ -6,18 +6,18 @@
 // Arrange state lives on `.v-ov[data-arrange]`, never on <html>: a root class
 // or attribute change makes lib/ui/stage.js re-fit every header.
 
-import { CATALOG, cellHtml } from "./registry.js?v=34";
-import { loadLayout, saveLayout } from "./store.js?v=34";
-import { createPeek } from "../../card-peek.js?v=23";
+import { CATALOG, cellHtml } from "./registry.js?v=36";
+import { loadLayout, saveLayout } from "./store.js?v=36";
+import { createPeek } from "../../card-peek.js?v=25";
 import { createWalk } from "../../run-walk.js?v=8";
-import { handleLastRunPress, lastRunFloor, lastRunPeek } from "./last-run.js?v=31";
+import { handleLastRunPress, lastRunFloor, lastRunPeek } from "./last-run.js?v=33";
 import { pickPeek } from "./widgets-showcase.js?v=25";
 import { peekEntry } from "./peek-book.js?v=5";
 import { initRunsPeek } from "./runs-peek.js?v=5";
 import { configure } from "./layout.js?v=5";
 
-export { WIDGETS, CATALOG, DEFAULT_ENTRIES, defaultLayout, renderOverview, cellHtml } from "./registry.js?v=34";
-export { loadLayout, saveLayout, STORAGE_KEY } from "./store.js?v=34";
+export { WIDGETS, CATALOG, DEFAULT_ENTRIES, defaultLayout, renderOverview, cellHtml } from "./registry.js?v=36";
+export { loadLayout, saveLayout, STORAGE_KEY } from "./store.js?v=36";
 
 /**
  * @typedef {Object} OverviewDeps  what script.js lends the editor
@@ -146,7 +146,7 @@ export async function openArrange(options = {}) {
   const lent = deps;
   arranging = true;
   try {
-    const editor = await import("./edit.js?v=35");
+    const editor = await import("./edit.js?v=37");
     editor.enterArrange({
       ...lent,
       pickKey: options.pickKey,

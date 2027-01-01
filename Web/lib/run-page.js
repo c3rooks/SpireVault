@@ -6,10 +6,10 @@
 // of the page is drawn by script.js.
 // =========================================================================
 
-import { createPeek } from "./card-peek.js?v=23";
-import { floorHtml } from "./run-floor.js?v=11";
-import { floorOf, pageEntry } from "./run-page-model.js?v=24";
-import { deckListHtml, navHtml } from "./run-page-view.js?v=27";
+import { createPeek } from "./card-peek.js?v=25";
+import { floorHtml } from "./run-floor.js?v=13";
+import { floorOf, pageEntry } from "./run-page-model.js?v=26";
+import { deckListHtml, navHtml } from "./run-page-view.js?v=29";
 import { createWalk } from "./run-walk.js?v=8";
 
 const DECK_VIEW_KEY = "vault.web.runpage.deck.v1";
@@ -28,7 +28,7 @@ function saveDeckView(view) {
  * @param {{ modal: HTMLElement, body: HTMLElement, nav: HTMLElement|null, onStep: (direction: "older"|"newer") => void }} options
  */
 export function createRunPage({ modal, body, nav, onStep }) {
-  /** @type {import("./run-page-model.js?v=24").RunPage|null} */
+  /** @type {import("./run-page-model.js?v=26").RunPage|null} */
   let page = null;
   const peek = createPeek({ area: body, host: modal, id: "rp-peek", entryFor: (key) => (page ? pageEntry(page, key) : null) });
   createWalk({
@@ -69,7 +69,7 @@ export function createRunPage({ modal, body, nav, onStep }) {
 
   return {
     /** After the page's HTML is in place. */
-    show(/** @type {import("./run-page-model.js?v=24").RunPage|null} */ next, /** @type {{ index: number, total: number }} */ where) {
+    show(/** @type {import("./run-page-model.js?v=26").RunPage|null} */ next, /** @type {{ index: number, total: number }} */ where) {
       peek.hide();
       page = next;
       if (!nav) return;

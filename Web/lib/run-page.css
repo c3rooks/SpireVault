@@ -87,7 +87,9 @@ html[data-ui="next"] .v-lr .rp {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(82px, 1fr));
   gap: 12px 8px;
-  margin: 0;
+  /* A card's file has clear edges (5.4% on its left, 6.6% on its right): the row
+     reaches out by them, so the cards line up with what stands over them. */
+  margin: 0 -6px 0 -5px;
   padding: 0;
   list-style: none;
 }
@@ -163,14 +165,6 @@ html[data-ui="next"] .rp-card-face img {
   line-height: 1.2;
   text-align: center;
   overflow-wrap: anywhere;
-}
-.rp-card-tag {
-  color: var(--rp-text-2);
-  font-size: 0.75rem;
-  font-weight: 700;
-  line-height: 1.2;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
 }
 .rp-card.is-pile .rp-card-face::before,
 .rp-card.is-pile .rp-card-face::after {
@@ -303,6 +297,28 @@ html[data-ui="next"] .rp-card-face img {
 }
 .rp-peek:has(.rp-peek-art):not(.is-docked) dd {
   text-align: right;
+}
+/* Over a card in full view: a line or two, no larger than what they say. */
+.rp-peek:has(.is-beside-card) {
+  padding: 8px 12px;
+  border-radius: 10px;
+}
+.rp-peek-text.is-beside-card {
+  min-width: 0;
+}
+.is-beside-card :is(.rp-peek-sub, dl) {
+  margin: 0;
+}
+.is-beside-card .rp-peek-sub + dl {
+  margin-top: 4px;
+}
+.rp-peek .is-beside-card dl {
+  gap: 2px;
+}
+.rp-peek .is-beside-card dl > div {
+  grid-template-columns: auto auto;
+  justify-content: space-between;
+  gap: 14px;
 }
 .rp-peek-title {
   margin: 0;
@@ -517,6 +533,8 @@ html[data-ui="next"] .rp-card-face img {
 }
 
 @media (hover: hover) {
+  /* A press shows the card large. */
+  [data-peek]:has(.rp-card-face) { cursor: zoom-in; }
   .rp-nav button:not(:disabled):hover,
   .rp-btn:not(.rp-btn--main):hover { filter: brightness(1.08); }
 }

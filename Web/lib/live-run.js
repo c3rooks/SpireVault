@@ -10,9 +10,9 @@ import {
   sanitizeLiveSave, mapModel, historyLines, rankText, localPlayerIndex, withPlayerIds,
   actName, bossSlug, ancientSlug, clock, agoText, PAUSED_AFTER_MS,
 } from "/lib/live-run-model.js?v=2";
-import { stripHtml, recapHtml } from "/lib/live-run-view.js?v=2";
+import { stripHtml, recapHtml } from "/lib/live-run-view.js?v=4";
 
-const STYLESHEET = "/lib/live-run.css?v=2";
+const STYLESHEET = "/lib/live-run.css?v=4";
 const STORAGE_OPEN = "vault.live.open.v1";
 /** "0" when the player turned the run-in-progress strip off in Settings. */
 const STORAGE_ENABLED = "vault.live.enabled.v1";

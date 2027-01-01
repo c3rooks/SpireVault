@@ -18,6 +18,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), "..");
 const Model = await import(pathToFileURL(join(WEB, "lib", "live-run-model.js")).href);
+const View = await import(pathToFileURL(join(WEB, "lib", "live-run-view.js")).href);
 const extensionLive = join(WEB, "..", "Extension", "lib", "live.js");
 const Ext = existsSync(extensionLive) ? await import(pathToFileURL(extensionLive).href) : null;
 
@@ -108,6 +109,39 @@ check("every room on the top row leads to the boss", () => {
   const map = Model.mapModel(Model.sanitizeLiveSave(save()));
   const toBoss = map.edges.filter((e) => e.to === "1,3").map((e) => e.from).sort();
   assert.deepEqual(toBoss, ["0,2", "2,2"]);
+});
+
+/** An act as the game saves it, seven lanes wide, with rooms on the given lanes. @param {number[]} lanes @param {number} rows */
+function act(lanes, rows) {
+  const points = Array.from({ length: rows - 1 }, (_, i) => lanes.map((col) => point(col, i + 1, "monster", i + 2 < rows ? [[col, i + 2]] : []))).flat();
+  return Model.mapModel({ current_act_index: 0, visited_map_coords: [{ col: 3, row: 0 }], acts: [{ id: "ACT.X", saved_map: { width: 7, height: rows, start: point(3, 0, "ancient", lanes.map((col) => [col, 1])), points, boss: point(3, rows, "boss") } }] });
+}
+const sizeOf = (/** @type {string} */ svg) => /** @type {[number, number]} */ (svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/).slice(1).map(Number));
+
+check("the map is as tall as its roads: one road is a strip, a full act is not", () => {
+  const [blitzWide, blitzTall] = sizeOf(View.mapSvg(act([3], 7), "across"));
+  const [fullWide, fullTall] = sizeOf(View.mapSvg(act([0, 1, 2, 3, 4, 5, 6], 17), "across"));
+  assert.equal(blitzWide, fullWide, "a short act is drawn at the size of a full one, not blown up");
+  assert.ok(blitzTall <= 110, `one road is ${blitzTall} tall`);
+  assert.ok(fullTall >= 390, `seven lanes are ${fullTall} tall`);
+});
+
+check("every picture on the map is inside it, pin and boss too", () => {
+  for (const [lanes, rows] of [[[3], 7], [[2, 3], 8], [[0, 3, 6], 17], [[0, 1], 16], [[5, 6], 12]]) {
+    const map = act(lanes, rows);
+    for (const orientation of ["across", View.phoneOrientation(map)]) {
+      const svg = View.mapSvg(map, orientation, { climber: "ironclad", ancient: "neow", bossSrc: "/b.webp" });
+      const [wide, tall] = sizeOf(svg);
+      for (const [, x, y, w, h] of svg.matchAll(/<image[^>]* x="([-\d.]+)" y="([-\d.]+)" width="([\d.]+)" height="([\d.]+)"/g)) {
+        assert.ok(Number(x) >= 0 && Number(y) >= 3 && Number(x) + Number(w) <= wide && Number(y) + Number(h) <= tall, `${orientation}, lanes ${lanes}: a picture at ${x}, ${y} leaves ${wide} x ${tall}`);
+      }
+    }
+  }
+});
+
+check("a phone draws one road across and a wide act upwards", () => {
+  assert.equal(View.phoneOrientation(act([3], 7)), "line");
+  assert.equal(View.phoneOrientation(act([0, 3, 6], 17)), "up");
 });
 
 check("a save with no map draws no map", () => {

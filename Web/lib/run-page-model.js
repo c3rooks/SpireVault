@@ -11,21 +11,21 @@
 // Checked by Web/scripts/verify-run-page.mjs.
 // =========================================================================
 
-import { floorEntry } from "./run-floor-model.js?v=8";
+import { floorEntry } from "./run-floor-model.js?v=10";
 import { readRunLog } from "./run-log.js?v=24";
 import { historyFromLine } from "./run-log-line.js?v=7";
 
 /**
  * @typedef {{ label: string, src: string|null }} Named
- * @typedef {import("./run-floor-model.js?v=8").Foe} Foe
- * @typedef {import("./run-floor-model.js?v=8").FloorEntry} FloorEntry
- * @typedef {import("./run-floor-model.js?v=8").FloorNode} FloorNode
+ * @typedef {import("./run-floor-model.js?v=10").Foe} Foe
+ * @typedef {import("./run-floor-model.js?v=10").FloorEntry} FloorEntry
+ * @typedef {import("./run-floor-model.js?v=10").FloorNode} FloorNode
  * @typedef {{ card(id: string): string, cardArt(id: string, build: number): { src: string|null, large: string|null },
  *             isBasic(id: string): boolean, relic(id: string): Named & { sub?: string, say?: string }, potion(id: string): Named,
  *             enchant(id: string): Named|null, foe(id: string): Foe, foesIn(fight: string): readonly string[] }} Names
  * @typedef {{ label: string, value: string, items?: Named[], tone?: "good"|"bad" }} Row
  * @typedef {{ label: string, src: string|null, large: string|null, id: string, level: number, build: number, isUpgraded: boolean, isBasic: boolean, key: string,
- *             enchant: Named|null, tag: string, rows: Row[], line: string, count?: number, sub?: string }} CardEntry
+ *             enchant: Named|null, rows: Row[], line: string, count?: number, sub?: string }} CardEntry
  * @typedef {{ title: string, icon: string|null, sub: string, say: string, rows: Row[] }} ItemEntry
  * @typedef {{ hasHistory: boolean, deck: CardEntry[], stacks: CardEntry[], lost: CardEntry[], floors: FloorEntry[],
  *             relics: ItemEntry[], belt: Array<ItemEntry|null>|null, actNames: string[],
@@ -117,7 +117,7 @@ function lostRows(card, names) {
 /** @param {string} text "bash+1" @param {Names} names @returns {CardEntry} */
 function cardFromText(text, names) {
   const [id, level] = text.split("+");
-  return { ...face({ id, level: level === undefined ? 0 : Number(level) || 1 }, names), tag: "", rows: [], line: "" };
+  return { ...face({ id, level: level === undefined ? 0 : Number(level) || 1 }, names), rows: [], line: "" };
 }
 
 /** A deck read without a history: only the choices say when a card was taken. @param {any} run @param {Names} names @returns {CardEntry[]} */
@@ -130,7 +130,7 @@ function plainDeck(run, names) {
     const level = saved.includes("+") ? Number(saved.split("+")[1]) || 1 : 0;
     const floors = [...new Set(picks.filter((p) => p?.picked && base(p.picked) === id && Number.isFinite(p.floor)).map((p) => p.floor))];
     const rows = floors.length > 0 ? [{ label: "Chosen", value: onFloors(floors) }] : [];
-    return { ...face({ id, level }, names), tag: "", rows, line: lineOf(rows) };
+    return { ...face({ id, level }, names), rows, line: lineOf(rows) };
   });
 }
 
@@ -151,7 +151,7 @@ function stacked(deck) {
     .sort((a, b) => Number(a.copies[0].isBasic) - Number(b.copies[0].isBasic) || a.order - b.order)
     .map(({ copies }) => (copies.length === 1
       ? { ...copies[0], count: 1 }
-      : { ...copies[0], enchant: copies.find((copy) => copy.enchant)?.enchant ?? null, count: copies.length, tag: "", rows: pileRows(copies), line: "" }));
+      : { ...copies[0], enchant: copies.find((copy) => copy.enchant)?.enchant ?? null, count: copies.length, rows: pileRows(copies), line: "" }));
 }
 
 /** Each relic, with the floor it came from where one floor says so. @param {any} run @param {import("./run-log.js?v=24").FloorLog[]} floors @param {Names} names @returns {ItemEntry[]} */
@@ -204,12 +204,12 @@ export function runPage(run, names, nodes = []) {
   const deck = history
     ? history.deck.map((card) => {
       const rows = deckRows(card, names);
-      return { ...face(card, names), tag: card.isStarter ? "Start" : card.floor === null ? "" : `Floor ${card.floor}`, rows, line: lineOf(rows) };
+      return { ...face(card, names), rows, line: lineOf(rows) };
     })
     : plainDeck(run, names);
   const lost = (history?.lost ?? []).map((card) => {
     const rows = lostRows(card, names);
-    return { ...face(card, names), tag: `Lost floor ${card.lostOn}`, rows, line: lineOf(rows) };
+    return { ...face(card, names), rows, line: lineOf(rows) };
   });
   const picks = Array.isArray(run?.cardPicks) ? run.cardPicks : [];
   const logs = history?.floors ?? [];

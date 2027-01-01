@@ -6,9 +6,16 @@
 :is(.rf, .rf-last) {
   --rf-ground: #4b3a7c;
 }
+/* The picture, the words and the cards: three places in one grid. The picture's
+   place has a least width of its own, so a long row of cards never squeezes it. */
 .rf {
-  display: flex;
-  align-items: stretch;
+  --rf-scene: 200px;
+  --rf-foe: 160px;
+  --rf-tall: 150px;
+  --rf-card: 86px;
+  --rf-between: 4px;
+  display: grid;
+  grid-template: "scene text" 1fr / minmax(150px, var(--rf-scene)) 1fr;
   min-height: 164px;
   overflow: hidden;
   border: var(--rb-sheet-edge);
@@ -17,6 +24,9 @@
   box-shadow: var(--rb-sheet-shadow);
   color: var(--rb-text);
 }
+.rf[data-foes="1"] { --rf-scene: 260px; }
+.rf[data-foes="2"] { --rf-scene: 340px; }
+.rf:is([data-foes="3"], [data-foes="4"], [data-foes="5"]) { --rf-scene: 490px; }
 /* Each kind of room has its own light. */
 :is(.rf, .rf-last)[data-kind="elite"] { --rf-ground: #8c2f45; }
 :is(.rf, .rf-last)[data-kind="boss"] { --rf-ground: #a03a26; }
@@ -28,37 +38,45 @@
 
 /* ---- Who stood there --------------------------------------------------------------- */
 .rf-scene {
-  --rf-foe: 160px;
+  display: grid;
+  grid-area: scene;
+  place-items: center;
+  padding: 12px 14px 16px;
+  border-right: var(--rb-sheet-edge);
+  background: radial-gradient(80% 90% at 50% 50%, rgb(255 255 255 / 0.2), transparent 100%), var(--rf-ground);
+}
+/* They stand together in the middle of their place, on one shadow. */
+.rf-foes {
   position: relative;
   display: flex;
-  flex: 1 1 212px;
-  max-width: 400px;
   align-items: flex-end;
   justify-content: center;
-  padding: 10px 8px 12px;
-  border-right: var(--rb-sheet-edge);
-  background:
-    radial-gradient(56% 15% at 50% calc(100% - 16px), rgb(0 0 0 / 0.42) 0 60%, transparent 100%),
-    radial-gradient(80% 70% at 50% 40%, rgb(255 255 255 / 0.22), transparent 100%),
-    var(--rf-ground);
+  width: 100%;
+}
+.rf-foes::before {
+  content: "";
+  position: absolute;
+  inset: auto 2% -9px;
+  height: 22px;
+  background: radial-gradient(50% 50% at 50% 50%, rgb(0 0 0 / 0.42) 0 45%, transparent 100%);
 }
 /* Equal shares of the ground, each within its file's 320 px on a 2x screen. */
-.rf-scene img {
+.rf-foes img {
+  position: relative;
   display: block;
   flex: 1 1 0;
   width: 0;
   min-width: 0;
   max-width: var(--rf-foe);
-  height: 140px;
+  height: auto;
+  max-height: var(--rf-tall);
   object-fit: contain;
   object-position: 50% 100%;
 }
-.rf-scene[data-foes] img + img {
+.rf-foes img + img {
   margin-left: -8px;
 }
 .rf-scene .rf-icon {
-  flex: none;
-  align-self: center;
   width: 96px;
   height: 96px;
   object-fit: contain;
@@ -72,18 +90,19 @@
 /* ---- How it went --------------------------------------------------------------------- */
 .rf-text {
   display: flex;
-  flex: 2 1 236px;
   flex-direction: column;
+  grid-area: text;
   justify-content: center;
   gap: 8px;
-  min-width: 0;
+  min-width: 236px;
   padding: 14px 18px;
 }
 .rf-where,
 .rf-name,
 .rf-facts,
 .rf-facts dd,
-.rf-cards,
+.rf-group ul,
+.rf-mark,
 .rf-items {
   margin: 0;
   padding: 0;
@@ -102,7 +121,7 @@
   content: "· ";
 }
 .rf-name {
-  margin-top: -6px;
+  margin-top: 2px;
   color: var(--rb-text);
   font-family: var(--rb-title-font);
   font-size: 1.375rem;
@@ -110,11 +129,16 @@
   line-height: 1.12;
   text-wrap: balance;
 }
-.rf-facts {
+/* HP on a line of its own, then the rest: one run of facts, relics and potions. */
+.rf-more {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 18px;
+  min-width: 0;
+}
+.rf-facts {
+  display: contents;
   font-size: 0.875rem;
   font-weight: 600;
   line-height: 1.2;
@@ -136,7 +160,7 @@
 }
 .rf-facts [data-tone="good"] { color: var(--rb-good); }
 .rf-facts [data-tone="bad"] { color: var(--rb-bad); }
-.rf-facts > .rf-health {
+.rf-more .rf-health {
   flex: 1 0 100%;
   min-width: 0;
 }
@@ -161,8 +185,10 @@
 /* ---- What it gave ----------------------------------------------------------------------- */
 .rf-items {
   display: flex;
+  flex: 1 0 100%;
   flex-wrap: wrap;
   gap: 4px 14px;
+  min-width: 0;
 }
 .rf-items button {
   display: flex;
@@ -196,20 +222,45 @@
 .rf-items li:is([data-mark="left"], [data-mark="lost"]) img {
   opacity: 0.55;
 }
+/* One row of equal columns for every group, a narrow one between two groups. */
 .rf-cards {
-  display: flex;
-  flex: 0 1 auto;
-  flex-wrap: wrap;
-  align-content: center;
-  gap: 8px;
-  max-width: 100%;
-  padding: 12px 14px 10px 0;
-}
-.rf-cards button {
-  position: relative;
   display: grid;
-  gap: 3px;
-  width: 86px;
+  grid-area: cards;
+  grid-template-columns: var(--columns);
+  align-content: center;
+  justify-content: start;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px 16px 12px 0;
+}
+.rf-group {
+  grid-column: var(--at) / span var(--n);
+  min-width: 0;
+}
+.rf-group ul {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: 6px;
+}
+/* What became of them, said once over the group: in line with the cards' own edge,
+   which starts 5.4% into the file. */
+.rf-mark {
+  overflow: visible;
+  margin: 0 0 5px 5px;
+  color: var(--rb-text-2);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.rf-group:not([data-mark="passed"], [data-mark="removed"]) .rf-mark {
+  color: var(--rb-text);
+  font-weight: 800;
+}
+.rf-group button {
+  position: relative;
+  display: block;
+  width: 100%;
   margin: 0;
   padding: 0;
   border: 0;
@@ -219,125 +270,170 @@
   font: inherit;
   cursor: pointer;
 }
-.rf-cards.is-many button {
-  width: 70px;
-}
-.rf-mark {
-  font-size: 0.75rem;
-  font-weight: 700;
-  line-height: 1.2;
-  text-align: center;
-}
-.rf-cards li:not([data-mark="passed"], [data-mark="removed"]) .rf-mark {
-  color: var(--rb-text);
-  font-weight: 800;
-}
-.rf-cards li:is([data-mark="passed"], [data-mark="removed"]) .rp-card-face {
+.rf-group:is([data-mark="passed"], [data-mark="removed"]) .rp-card-face {
   opacity: 0.55;
 }
-.rf-cards button:is(:hover, .is-peeking) .rp-card-face {
+.rf-group button:is(:hover, .is-peeking) .rp-card-face {
   opacity: 1;
 }
-:is(.rf-cards, .rf-items) button:focus-visible {
+:is(.rf-group, .rf-items) button:focus-visible {
   outline: 3px solid var(--rb-focus);
   outline-offset: 2px;
 }
+/* A whole deck handed over at once: several rows of small ones. */
+.rf.is-pile .rf-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+.rf.is-pile .rf-group ul {
+  display: flex;
+  flex-wrap: wrap;
+}
+.rf.is-pile li {
+  width: 56px;
+}
 
-/* ---- Over the page: low and wide, so little of the deck is covered ----------------------- */
+/* ---- Wide: the words stand between the picture and the cards ------------------------------- */
 @container rb (width >= 720px) {
-  /* A width, not a flex-basis: the panel is as wide as its content, and a basis isn't counted. */
-  .rb-walk:not(.is-short) .rf-scene {
-    flex: 0 1 auto;
-    min-width: 0;
-    width: 210px;
+  /* Over the page the panel is only as wide as it needs to be: little of the deck is covered. */
+  .rf {
+    --rf-tall: 140px;
   }
-  .rb-walk:not(.is-short) .rf-scene[data-foes="2"] {
-    width: 290px;
-  }
-  .rb-walk:not(.is-short) .rf-scene:is([data-foes="3"], [data-foes="4"], [data-foes="5"]) {
-    width: 370px;
-  }
-  /* Short of room, the picture gives way before the words do. */
-  .rb-walk:not(.is-short) .rf-text {
-    flex: 1 1 auto;
+  .rf[data-foes="1"] { --rf-scene: 210px; }
+  .rf[data-foes="2"] { --rf-scene: 290px; }
+  .rf:is([data-foes="3"], [data-foes="4"], [data-foes="5"]) { --rf-scene: 380px; }
+  .rf-text {
     min-width: 262px;
   }
-  .rb-walk:not(.is-short) .rf-cards {
-    flex-wrap: nowrap;
-    flex-shrink: 0;
+  /* Beside cards, or when there are several, relics and potions are icons on one
+     line; passing over one says its name. */
+  .rf-items.is-brief {
+    flex: 0 1 auto;
+    gap: 2px 6px;
   }
-  /* A shop has seven: one row of them. */
-  .rb-walk:not(.is-short) .rf-cards.is-many {
+  .rf-items.is-brief button {
+    min-height: 28px;
+  }
+  .rf-items.is-brief img {
+    width: 28px;
+    height: 28px;
+  }
+  .rf-items.is-brief :is(button:has(img) .rf-item-name, [data-mark="used"] + [data-mark="used"] small, [data-mark="left"] + [data-mark="left"] small, [data-mark="lost"] + [data-mark="lost"] small) {
+    display: none;
+  }
+  .rf.is-few {
+    grid-template: "scene text cards" 1fr / minmax(150px, var(--rf-scene)) 1fr max-content;
+  }
+}
+
+/* ---- Many cards: the words in a line along the top, the cards in a row under them ----------
+   Whoever stood there is small beside the name, and the cards get the whole width. */
+@container rb (width >= 720px) {
+  .rf.is-wide {
+    --rf-card: minmax(0, 82px);
+    --rf-tall: 46px;
+    grid-template: "scene text" auto "cards cards" auto / auto 1fr;
+  }
+  .rf.is-wide .rf-scene {
+    align-self: end;
+    width: max-content;
+    min-width: 50px;
+    height: 50px;
+    margin: 12px 0 8px 16px;
+    padding: 2px 6px;
+    border: 0;
+    border-radius: 10px;
+  }
+  .rf.is-wide .rf-scene .rf-icon {
+    width: 36px;
+    height: 36px;
+  }
+  .rf.is-wide .rf-foes::before {
+    bottom: -3px;
+    height: 8px;
+  }
+  .rf.is-wide .rf-foes img {
+    flex: none;
+    width: auto;
+    max-width: 64px;
+    height: 42px;
+  }
+  .rf.is-wide .rf-text {
     display: grid;
-    grid-template-columns: repeat(7, 62px);
-    gap: 6px;
+    grid-template-columns: fit-content(230px) minmax(196px, 1fr);
+    align-self: end;
+    align-items: center;
+    gap: 0 20px;
+    padding: 12px 16px 8px 13px;
   }
-  .rb-walk:not(.is-short) .rf-cards.is-many button {
-    width: 62px;
+  .rf.is-wide .rf-more {
+    gap: 2px 14px;
+  }
+  .rf.is-wide .rf-cards {
+    align-self: start;
+    padding: 0 16px 12px 11px;
   }
 }
 
 /* ---- Beside a short path (its place is as tall as --rb-beside, lib/run-board.css) -------- */
 @container rb-beside (width > 0px) {
   .rf {
+    --rf-tall: 150px;
     min-height: var(--rb-beside);
   }
-  .rf-scene {
-    flex: 1 1 210px;
-    min-width: 0;
+  .rf.is-wide {
+    --rf-tall: 46px;
   }
-  .rf-text {
-    flex: 1 1 240px;
-    min-width: 240px;
-  }
-  .rf-cards {
-    flex: none;
-    flex-wrap: nowrap;
+  .rf[data-foes="1"] { --rf-scene: 260px; }
+  .rf[data-foes="2"] { --rf-scene: 340px; }
+  .rf:is([data-foes="3"], [data-foes="4"], [data-foes="5"]) { --rf-scene: 490px; }
+}
+@container rb-beside (width >= 900px) {
+  .rf.is-few {
+    --rf-card: 104px;
   }
 }
-/* Eight rooms an act leave less: the enemy keeps its height, the cards go under the words. */
-@container rb-beside (width < 700px) {
-  .rf {
+/* Less room: the cards go under the words, and the words keep close. */
+@container rb-beside (width < 900px) {
+  .rf.is-few {
+    --rf-card: 76px;
+    grid-template: "scene text" auto "scene cards" auto / minmax(150px, var(--rf-scene)) minmax(376px, 1fr);
+  }
+  .rf.is-few .rf-text {
     display: grid;
-    grid-template-columns: 196px minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
-  }
-  .rf-scene {
-    grid-row: 1 / -1;
-  }
-  .rf-text {
-    grid-column: 2;
-    gap: 7px;
+    grid-template-columns: fit-content(230px) minmax(196px, 1fr);
+    align-self: end;
+    align-items: center;
+    gap: 0 20px;
+    padding: 12px 16px 8px 13px;
     min-width: 0;
-    padding: 12px 16px 8px;
   }
-  .rf:not(:has(.rf-cards)) .rf-text {
-    grid-row: 1 / -1;
+  .rf.is-few .rf-name {
+    font-size: 1.125rem;
   }
-  .rf-cards {
-    grid-column: 2;
-    align-content: start;
-    padding: 0 16px 10px;
+  .rf.is-few .rf-more {
+    gap: 2px 14px;
   }
-  .rf-cards button {
-    width: 64px;
+  .rf.is-few .rf-cards {
+    align-self: start;
+    padding: 0 16px 12px 8px;
   }
-  /* A shop or a gift of many: all in one row. The picture was only the room's icon. */
-  .rf:has(.is-many) {
-    grid-template-columns: minmax(0, 1fr);
+}
+@container rb-beside (width < 640px) {
+  .rf {
+    --rf-scene: 200px;
   }
-  .rf:has(.is-many) .rf-scene {
-    display: none;
+  .rf.is-few {
+    --rf-card: 62px;
+    grid-template-columns: minmax(150px, 1fr) minmax(300px, auto);
   }
-  .rf:has(.is-many) :is(.rf-text, .rf-cards) {
-    grid-column: 1;
+  .rf.is-few .rf-text {
+    display: flex;
+    gap: 3px;
   }
-  .rf-cards.is-many {
-    flex-wrap: wrap;
-    gap: 5px;
-  }
-  .rf-cards.is-many button {
-    width: 60px;
+  .rf.is-few .rf-name {
+    margin: 0;
   }
 }
 
@@ -349,18 +445,27 @@
   box-shadow: var(--v-shadow-sm);
 }
 .rf-last .rf-scene {
-  --rf-foe: 150px;
-  gap: 4px;
   min-width: 190px;
   max-width: 320px;
   height: 80px;
   padding: 5px 14px 6px;
   border: 0;
 }
-.rf-last .rf-scene img {
+.rf-last .rf-foes {
+  gap: 4px;
+  height: 100%;
+  min-height: 0;
+}
+.rf-last .rf-foes::before {
+  bottom: -5px;
+  height: 14px;
+}
+.rf-last .rf-foes img {
   flex: 0 1 auto;
   width: auto;
+  max-width: 150px;
   height: 100%;
+  max-height: 100%;
 }
 @media (max-width: 900px) {
   /* The floor under the path shows them, larger. */
@@ -371,54 +476,63 @@
 
 /* ---- Narrow ------------------------------------------------------------------------------ */
 @container rb (width < 720px) {
-  .rf {
-    flex-wrap: wrap;
-  }
-  .rf-scene {
-    flex: 0 0 40%;
-    min-width: 0;
-    min-height: 124px;
-  }
-  .rf-scene img {
-    height: 112px;
+  .rf,
+  .rf[data-foes] {
+    --rf-tall: 116px;
+    grid-template: "scene text" auto "cards cards" auto / 40% 1fr;
   }
   .rf-scene .rf-icon {
     width: 72px;
     height: 72px;
   }
   .rf-text {
-    flex: 1 1 0;
+    min-width: 0;
     padding: 12px 14px;
   }
   .rf-cards {
-    flex: 1 0 100%;
-    padding: 10px 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    padding: 10px 12px 12px;
     border-top: var(--rb-sheet-edge);
   }
+  .rf-group ul {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .rf-group li {
+    width: 86px;
+  }
+  .rf.is-wide .rf-group li {
+    width: 70px;
+  }
 }
-/* On a phone they stand across the top, as large as on a desktop. */
+/* On a phone they stand across the top, as large as on a desktop; a room nobody
+   stood in needs no more than its icon beside its name. */
 @container rb (width < 520px) {
-  .rf {
-    flex-direction: column;
-    flex-wrap: nowrap;
+  .rf,
+  .rf[data-foes] {
+    grid-template: "scene" auto "text" auto "cards" auto / minmax(0, 1fr);
   }
   .rf-scene {
-    flex: 0 0 136px;
-    min-height: 0;
-    max-width: none;
-    padding-block: 8px 10px;
+    min-height: 136px;
     border-right: 0;
     border-bottom: var(--rb-sheet-edge);
   }
-  .rf-scene img {
-    height: 116px;
-  }
   .rf-text {
-    flex: none;
     padding: 10px 12px 12px;
   }
-  .rf-cards {
-    flex: none;
-    justify-content: center;
+  .rf[data-foes="0"] {
+    grid-template: "scene text" auto "cards cards" auto / 84px minmax(0, 1fr);
+  }
+  .rf[data-foes="0"] .rf-scene {
+    min-height: 0;
+    padding: 10px;
+    border-right: var(--rb-sheet-edge);
+    border-bottom: 0;
+  }
+  .rf[data-foes="0"] .rf-scene .rf-icon {
+    width: 56px;
+    height: 56px;
   }
 }
