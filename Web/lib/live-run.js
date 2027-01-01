@@ -10,9 +10,9 @@ import {
   sanitizeLiveSave, mapModel, historyLines, rankText, localPlayerIndex, withPlayerIds,
   actName, bossSlug, ancientSlug, clock, agoText, PAUSED_AFTER_MS,
 } from "/lib/live-run-model.js?v=2";
-import { stripHtml, recapHtml } from "/lib/live-run-view.js?v=4";
+import { stripHtml, recapHtml, bossArt } from "/lib/live-run-view.js?v=5";
 
-const STYLESHEET = "/lib/live-run.css?v=4";
+const STYLESHEET = "/lib/live-run.css?v=5";
 const STORAGE_OPEN = "vault.live.open.v1";
 /** "0" when the player turned the run-in-progress strip off in Settings. */
 const STORAGE_ENABLED = "vault.live.enabled.v1";
@@ -21,7 +21,7 @@ const TICK_MS = 5_000;
 /** @type {null | {
  *   parse: (raw: any, ownerIds: string[]) => any, runs: () => any[], steamId: () => string, isLadder: (run: any) => boolean,
  *   deck: (deckAtEnd: string[]) => any[], relic: (id: string) => { label: string, src: string | null },
- *   potion: (id: string) => { label: string, src: string | null }, boss: (slug: string) => { label: string, src: string | null },
+ *   potion: (id: string) => { label: string, src: string | null }, bossName: (slug: string) => string,
  *   killerName: (id: string) => string, portrait: (character: string) => string, charName: (character: string) => string,
  *   ascText: (run: any) => string, fate: (run: any) => string, playTime: (seconds: number) => string,
  *   openRun: (run: any) => void, share: (run: any) => void, onAppear: () => void,
@@ -61,6 +61,7 @@ function liveModel(now) {
   const actIndex = Number.isInteger(raw.current_act_index) ? raw.current_act_index : 0;
   const act = raw.acts?.[actIndex];
   const bossId = act?.rooms?.boss_id;
+  const boss = bossId ? { label: deps.bossName(bossSlug(bossId)), src: bossArt(bossSlug(bossId)) } : null;
   const character = run.character || "";
   const charName = deps.charName(character);
   const potions = (Array.isArray(player.potions) ? player.potions : [])
@@ -95,12 +96,12 @@ function liveModel(now) {
     deckCount: (run.deckAtEnd || []).length,
     clock: clock(raw.run_time),
     agoText: agoText(now - savedAt),
-    boss: bossId ? deps.boss(bossSlug(bossId)) : null,
+    boss,
     map: mapModel(raw),
     mapExtras: {
       climber: String(character || "").toLowerCase(),
       ancient: ancientSlug(act?.rooms?.ancient_id),
-      bossSrc: bossId ? deps.boss(bossSlug(bossId)).src : null,
+      bossSrc: boss?.src ?? null,
     },
     party,
     lines: historyLines(deps.runs(), {

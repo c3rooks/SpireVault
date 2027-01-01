@@ -5,6 +5,7 @@
  *   · nothing the game does not show reaches the page, and the page cleans
  *     exactly what the extension cleans (Extension/lib/live.js)
  *   · the act map: rooms, paths, the trail walked, where you are, what is next
+ *   · every boss has its drawing, and the map stands evenly on its parchment
  *   · the "From your runs" lines appear only with real numbers behind them
  *   · the small words: names, clocks, ages, ranks
  *
@@ -12,13 +13,14 @@
  */
 
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), "..");
 const Model = await import(pathToFileURL(join(WEB, "lib", "live-run-model.js")).href);
 const View = await import(pathToFileURL(join(WEB, "lib", "live-run-view.js")).href);
+const { RUN_HISTORY_ART } = await import(pathToFileURL(join(WEB, "lib", "run-history-icons.js")).href);
 const extensionLive = join(WEB, "..", "Extension", "lib", "live.js");
 const Ext = existsSync(extensionLive) ? await import(pathToFileURL(extensionLive).href) : null;
 
@@ -134,6 +136,76 @@ check("every picture on the map is inside it, pin and boss too", () => {
       const [wide, tall] = sizeOf(svg);
       for (const [, x, y, w, h] of svg.matchAll(/<image[^>]* x="([-\d.]+)" y="([-\d.]+)" width="([\d.]+)" height="([\d.]+)"/g)) {
         assert.ok(Number(x) >= 0 && Number(y) >= 3 && Number(x) + Number(w) <= wide && Number(y) + Number(h) <= tall, `${orientation}, lanes ${lanes}: a picture at ${x}, ${y} leaves ${wide} x ${tall}`);
+      }
+    }
+  }
+});
+
+/** Every boss of the second game (GENERATED from it, with the run history's icons). */
+const GAME_BOSSES = Object.keys(RUN_HISTORY_ART.bosses).map((key) => Model.bossSlug(key));
+
+check("every boss has its drawing, and one this app does not know has none", () => {
+  assert.ok(GAME_BOSSES.length >= 13, `the game's list has ${GAME_BOSSES.length} bosses`);
+  for (const slug of GAME_BOSSES) {
+    const src = View.bossArt(slug);
+    assert.ok(src, `${slug} has no drawing`);
+    const file = readFileSync(new URL(`..${src}`, import.meta.url));
+    assert.equal(file.subarray(8, 12).toString(), "WEBP", `${src} is not a picture`);
+  }
+  assert.equal(View.bossArt("a_boss_from_next_year"), null);
+});
+
+/** Where each room's picture stands, in map units. @param {string} svg */
+const placesOf = (svg) => [...svg.matchAll(/data-kind="(\w+)".*?<image[^>]* x="([-\d.]+)" y="([-\d.]+)" width="([\d.]+)" height="([\d.]+)"/g)]
+  .map(([, kind, x, y, w, h]) => ({ kind, x: Number(x) + Number(w) / 2, y: Number(y) + Number(h) / 2, size: Number(w) }));
+
+check("the ancient and the boss stand as far from their edges, and the road runs through the middle", () => {
+  for (const [lanes, rows] of [[[3], 7], [[2, 3], 8], [[0, 3, 6], 17]]) {
+    const map = act(lanes, rows);
+    for (const orientation of ["across", View.phoneOrientation(map)]) {
+      const svg = View.mapSvg(map, orientation, { climber: "ironclad", ancient: "neow", bossSrc: "/b.webp" });
+      const [wide, tall] = sizeOf(svg);
+      const places = placesOf(svg);
+      const start = places.find((p) => p.kind === "start");
+      const boss = places.find((p) => p.kind === "boss");
+      const isUp = orientation === "up";
+      const before = isUp ? tall - start.y - start.size / 2 : start.x - start.size / 2;
+      const after = isUp ? boss.y - boss.size / 2 : wide - boss.x - boss.size / 2;
+      assert.ok(Math.abs(before - after) < 0.1, `${orientation}, lanes ${lanes}: ${before} by the ancient, ${after} by the boss`);
+      if (isUp) continue;
+      const lanesAt = places.map((p) => p.y);
+      assert.ok(Math.abs(Math.min(...lanesAt) - (tall - Math.max(...lanesAt))) < 0.1, `${orientation}, lanes ${lanes}: as much parchment over the roads as under them`);
+    }
+  }
+});
+
+check("no dots run through a picture", () => {
+  for (const [lanes, rows] of [[[3], 7], [[0, 3, 6], 17]]) {
+    const map = act(lanes, rows);
+    for (const orientation of ["across", View.phoneOrientation(map)]) {
+      const svg = View.mapSvg(map, orientation, { climber: "ironclad", ancient: "neow", bossSrc: "/b.webp" });
+      const big = placesOf(svg).filter((p) => p.kind === "start" || p.kind === "boss");
+      for (const [, x1, y1, x2, y2] of svg.matchAll(/<line[^>]* x1="([-\d.]+)" y1="([-\d.]+)" x2="([-\d.]+)" y2="([-\d.]+)"/g)) {
+        for (const [x, y] of [[x1, y1], [x2, y2]]) for (const p of big) {
+          assert.ok(Math.hypot(Number(x) - p.x, Number(y) - p.y) > p.size / 2, `${orientation}, lanes ${lanes}: a dot inside the ${p.kind}`);
+        }
+      }
+    }
+  }
+});
+
+check("your pin stands over the ancient and the boss, never on them, and stays on the parchment", () => {
+  for (const [lanes, rows] of [[[3], 7], [[0, 3, 6], 17]]) {
+    for (const kind of ["start", "boss"]) {
+      const map = act(lanes, rows);
+      const standing = { ...map, nodes: map.nodes.map((n) => ({ ...n, current: n.kind === kind })) };
+      for (const orientation of ["across", View.phoneOrientation(map)]) {
+        const svg = View.mapSvg(standing, orientation, { climber: "ironclad", ancient: "neow", bossSrc: "/b.webp" });
+        const spot = placesOf(svg).find((p) => p.kind === kind);
+        const pin = /class="lr-pin".*?<image[^>]* y="([-\d.]+)" width="[\d.]+" height="([\d.]+)"/s.exec(svg);
+        assert.ok(pin, `${orientation}, at the ${kind}: a pin`);
+        assert.ok(Number(pin[1]) >= 3, `${orientation}, at the ${kind}: the pin leaves the map`);
+        assert.ok(Number(pin[1]) + Number(pin[2]) <= spot.y - spot.size * 0.469, `${orientation}, at the ${kind}: the pin covers the drawing`);
       }
     }
   }

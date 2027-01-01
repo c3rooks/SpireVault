@@ -8,8 +8,8 @@
  *   ancients          the act's start node (Neow, Darv, ...)       278 px (208 when that is all there is), white
  *   markers           each climber's "you are here" pin             49 x 64 px
  *
- * Boss pictures are not here: the game keeps those in a GPU format, and the
- * app already ships the same boss art (Web/assets/sts2/bosses/).
+ * Boss pictures are not here: the game keeps those in a GPU format
+ * (scripts/build-boss-map-art.mjs writes them next to these).
  *
  *   node scripts/build-map-icons.mjs
  *   node scripts/build-map-icons.mjs "/path/to/Slay the Spire 2.pck"

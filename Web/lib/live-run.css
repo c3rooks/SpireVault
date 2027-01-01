@@ -224,7 +224,8 @@ html[data-ui="next"] .lr[data-char="fool"] { --lr-char: var(--v-char-fool); }
   align-items: center;
   gap: 8px;
   margin: 0;
-  min-height: 30px;
+  /* A potion's height, so every label stands on one line. */
+  min-height: 32px;
   color: var(--lr-text-2);
   font-size: 14px;
   font-variant-numeric: tabular-nums;
@@ -347,6 +348,7 @@ html[data-ui="next"] .lr[data-char="fool"] { --lr-char: var(--v-char-fool); }
 .lr-map-up,
 .lr-map-line { display: none; }
 
+/* The dots' spacing is also DOTS in lib/live-run-view.js, which ends each path on a whole dot. */
 .lr-edge {
   stroke: var(--lr-ink-color);
   stroke-opacity: 0.5;
@@ -373,8 +375,6 @@ html[data-ui="next"] .lr[data-char="fool"] { --lr-char: var(--v-char-fool); }
 @keyframes lr-bob { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.14); } }
 .lr-circle { opacity: 0.9; }
 .lr-start { fill: var(--lr-ink-color); }
-/* On the group around the boss, never on an .lr-tint image: a CSS filter there replaces its ink filter. */
-.lr-boss-art { filter: drop-shadow(0 3px 0 rgba(61, 42, 28, 0.35)); }
 .lr-pin { animation: lr-pin 1.8s ease-in-out infinite; }
 @keyframes lr-pin { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
 
@@ -390,7 +390,6 @@ html[data-ui="next"] .lr[data-char="fool"] { --lr-char: var(--v-char-fool); }
   width: 44px;
   height: 44px;
   object-fit: contain;
-  filter: drop-shadow(2px 2px 0 var(--lr-ink));
 }
 .lr-boss span { display: grid; line-height: 1.15; }
 .lr-boss small {

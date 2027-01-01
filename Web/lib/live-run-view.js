@@ -2,13 +2,19 @@
 // and the run-over recap. HTML strings only; every name and number from the
 // save passes through esc(). Styles: lib/live-run.css (both looks).
 
-/** The game's own map pictures (scripts/build-map-icons.mjs). */
+/** The game's own map pictures (scripts/build-map-icons.mjs, and build-boss-map-art.mjs for the bosses). */
 const MAP_ART = "/assets/sts2/map-game";
 const ART_VERSION = "v1";
 const ROOM_ART = new Set(["monster", "elite", "rest", "shop", "chest", "unknown"]);
 const ANCIENTS = new Set(["neow", "darv", "nonupeipe", "orobas", "pael", "tanx", "tezcatara", "vakuu", "zlatir"]);
 const CLIMBERS = new Set(["ironclad", "silent", "defect", "regent", "necrobinder", "fool"]);
+const BOSSES = new Set([
+  "aeonglass", "ceremonial_beast", "doormaker", "kaiser_crab", "knowledge_demon", "lagavulin_matriarch", "queen",
+  "soul_fysh", "test_subject", "the_insatiable", "the_kin", "vantom", "waterfall_giant",
+]);
 const art = (name) => `${MAP_ART}/${name}-${ART_VERSION}.webp`;
+/** The boss's drawing on the game's map, or null for one newer than this app. @param {string} slug "the_kin" */
+export const bossArt = (slug) => (BOSSES.has(slug) ? art(`boss-${slug}`) : null);
 
 export function esc(value) {
   return String(value ?? "")
@@ -23,13 +29,23 @@ const NODE_NAMES = Object.freeze({
 /**
  * Map geometry per orientation: across (desktop, start on the left), up (phone,
  * start at the bottom, like the game) or line (phone, an act that is one road).
- * over, under: room for the pin and the boss above and below the outer lanes.
+ * gap: bare parchment between one row's pictures and the next, the same all the
+ * way from the ancient to the boss. edge: the least of it round the outside.
+ * room: the inked middle of a room's picture, which is drawn icon wide.
  */
 const LAYOUT = Object.freeze({
-  across: { step: 58, lane: 50, pad: 46, over: 56, under: 46, icon: 36, boss: 72, start: 54 },
-  up: { step: 52, lane: 50, pad: 46, over: 46, under: 46, icon: 36, boss: 72, start: 54 },
-  line: { step: 52, lane: 46, pad: 36, over: 54, under: 38, icon: 36, boss: 64, start: 50 },
+  across: { gap: 36, lane: 50, edge: 14, icon: 36, room: 22, boss: 72, start: 54 },
+  up: { gap: 30, lane: 50, edge: 14, icon: 36, room: 22, boss: 72, start: 54 },
+  line: { gap: 30, lane: 46, edge: 10, icon: 36, room: 22, boss: 64, start: 50 },
 });
+/** Your pin: the game's 49 x 64 picture, never drawn larger than that at 2x. lift: how far it bobs. */
+const PIN = Object.freeze({ width: 19, height: 25, lift: 3 });
+/** From one dot of a path to the next: the stroke-dasharray of .lr-edge in lib/live-run.css. */
+const DOTS = Object.freeze({ ahead: 8.1, walked: 6.6 });
+/** Between a picture and the first dot. */
+const DOT_ROOM = 4;
+/** The circle round a room you entered: how large its picture is drawn, and how much of that is ring. */
+const RING = Object.freeze({ scale: 1.65, ink: 0.62 });
 /** Rooms in a full act. A shorter one spreads over the same width, so its rooms are not blown up. */
 const FULL_ACT = 17;
 /** An act this narrow and this short fits across a phone. */
@@ -42,20 +58,57 @@ function lanesOf(map) {
   return { first, count: Math.max(...cols) - first + 1 };
 }
 
-/** @param {any} map @param {"across" | "up" | "line"} orientation */
+/** From the middle of a room to the tip of the pin over it: clear of the ancient's or the boss's ink. @param {string} kind @param {any} g */
+const pinOffset = (kind, g) => (kind === "boss" || kind === "start" ? g[kind] * 0.47 : g.icon / 2);
+
+/**
+ * Where everything stands. Along the road each picture is the same distance
+ * from the next, whatever its size; across it, the lanes are in the middle.
+ * @param {any} map @param {"across" | "up" | "line"} orientation
+ */
 function boardOf(map, orientation) {
   const g = LAYOUT[orientation];
   const lanes = lanesOf(map);
   const depth = (lanes.count - 1) * g.lane;
+  const longFor = (rows, gap) => g.start + (rows - 1) * g.room + rows * gap + g.boss;
+  const rows = Math.max(1, map.height);
+  const full = longFor(Math.max(FULL_ACT, rows), g.gap);
+  const gap = orientation === "across" ? (full - longFor(rows, 0)) / rows : g.gap;
+  const long = g.edge * 2 + longFor(rows, gap);
+  const along = (n) => {
+    if (n.kind === "start") return g.edge + g.start / 2;
+    if (n.kind === "boss") return long - g.edge - g.boss / 2;
+    return g.edge + g.start + gap + g.room / 2 + (n.row - 1) * (g.room + gap);
+  };
+  const here = map.nodes.find((n) => n.current);
+  const pinRoom = pinOffset(here?.kind ?? "", g) + PIN.height + PIN.lift + 1;
   if (orientation === "up") {
-    // As wide as a full map, its roads in the middle.
-    const width = g.pad * 2 + (map.width - 1) * g.lane;
-    const left = (width - depth) / 2;
-    return { width, height: g.over + map.height * g.step + g.under, at: (n) => ({ x: left + (n.col - lanes.first) * g.lane, y: g.over + (map.height - n.row) * g.step }) };
+    // As wide as a full map, its roads in the middle. A pin on the boss needs room over it.
+    const width = (g.edge + g.icon / 2) * 2 + (map.width - 1) * g.lane;
+    const top = here?.kind === "boss" ? Math.max(0, pinRoom - g.edge - g.boss / 2) : 0;
+    return { width, height: long + top, at: (n) => ({ x: (width - depth) / 2 + (n.col - lanes.first) * g.lane, y: top + long - along(n) }) };
   }
-  const length = orientation === "across" ? Math.max(FULL_ACT, map.height) * g.step : map.height * g.step;
-  const step = length / Math.max(1, map.height);
-  return { width: g.pad * 2 + length, height: g.over + depth + g.under, at: (n) => ({ x: g.pad + n.row * step, y: g.over + (n.col - lanes.first) * g.lane }) };
+  const side = Math.max(g.edge + g.boss / 2, pinRoom);
+  return { width: long, height: side * 2 + depth, at: (n) => ({ x: along(n), y: side + (n.col - lanes.first) * g.lane }) };
+}
+
+/**
+ * The dotted path between two rooms. It stops short of both pictures, as far
+ * from one as from the other, so no dots run through a drawing.
+ * @param {{ x: number, y: number, node: any }} a @param {{ x: number, y: number, node: any }} b @param {any} g @param {boolean} isWalked
+ */
+function pathLine(a, b, g, isWalked) {
+  const size = ({ kind, visited }) => (kind === "start" || kind === "boss" ? g[kind] : visited ? g.icon * RING.scale * RING.ink : g.room);
+  const reach = ({ node }) => size(node) / 2 + DOT_ROOM;
+  const length = Math.hypot(b.x - a.x, b.y - a.y);
+  const bare = length - reach(a) - reach(b);
+  const dots = isWalked ? DOTS.walked : DOTS.ahead;
+  const drawn = Math.max(0, Math.floor(bare / dots)) * dots + 0.1;
+  const from = (reach(a) + (bare - drawn) / 2) / length;
+  const to = from + drawn / length;
+  const point = (share) => [a.x + (b.x - a.x) * share, a.y + (b.y - a.y) * share].map((value) => Number(value.toFixed(2)));
+  const [[x1, y1], [x2, y2]] = [point(from), point(to)];
+  return `<line class="lr-edge${isWalked ? " is-walked" : ""}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
 }
 
 /** How a phone draws it: one road goes across, anything wider goes up. @param {any} map @returns {"up" | "line"} */
@@ -79,7 +132,7 @@ export function mapSvg(map, orientation, extras = { climber: "", ancient: "", bo
     const a = at.get(e.from);
     const b = at.get(e.to);
     if (!a || !b) return "";
-    return `<line class="lr-edge${e.walked ? " is-walked" : ""}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`;
+    return pathLine(a, b, g, e.walked);
   }).join("");
   // White game pictures (the visited circle, the ancient) are inked on the page, as the game tints them.
   const tint = `url(#lr-ink-${orientation})`;
@@ -90,7 +143,7 @@ export function mapSvg(map, orientation, extras = { climber: "", ancient: "", bo
     const label = `${NODE_NAMES[n.kind] || "Room"}${n.current ? ", you are here" : n.next ? ", you can go here next" : n.visited ? ", visited" : ""}`;
     let mark;
     if (n.kind === "boss") {
-      mark = extras.bossSrc ? `<g class="lr-boss-art">${img(extras.bossSrc, p.x, p.y, g.boss, g.boss, "lr-tint")}</g>` : img(art("elite"), p.x, p.y, g.icon * 1.4, g.icon * 1.4);
+      mark = extras.bossSrc ? img(extras.bossSrc, p.x, p.y, g.boss, g.boss, "lr-tint") : img(art("elite"), p.x, p.y, g.icon * 1.4, g.icon * 1.4);
     } else if (n.kind === "start") {
       mark = ANCIENTS.has(extras.ancient)
         ? img(art(`ancient-${extras.ancient}`), p.x, p.y, g.start, g.start, "lr-tint")
@@ -98,19 +151,16 @@ export function mapSvg(map, orientation, extras = { climber: "", ancient: "", bo
     } else {
       mark = img(art(ROOM_ART.has(n.kind) ? n.kind : "unknown"), p.x, p.y, g.icon, g.icon, "lr-room");
     }
-    const ring = n.visited && n.kind !== "start" && n.kind !== "boss" ? img(art("circle"), p.x, p.y, g.icon * 1.65, g.icon * 1.65, "lr-tint lr-circle") : "";
+    const ring = n.visited && n.kind !== "start" && n.kind !== "boss" ? img(art("circle"), p.x, p.y, g.icon * RING.scale, g.icon * RING.scale, "lr-tint lr-circle") : "";
     return `<g class="lr-node ${state}" data-kind="${n.kind}"><title>${esc(label)}</title><g class="lr-mark">${mark}</g>${ring}</g>`;
   }).join("");
   const here = map.nodes.find((n) => n.current);
   let pin = "";
   if (here) {
     const p = at.get(here.id);
-    // The pin is the game's 49 x 64 picture: never drawn larger than that at 2x.
-    const w = 19;
-    const h = 25;
     const pinArt = CLIMBERS.has(extras.climber) ? art(`marker-${extras.climber}`) : null;
     pin = pinArt
-      ? `<g class="lr-pin" aria-hidden="true">${img(pinArt, p.x, p.y - g.icon / 2 - h / 2 - 2, w, h)}</g>`
+      ? `<g class="lr-pin" aria-hidden="true">${img(pinArt, p.x, p.y - pinOffset(here.kind, g) - PIN.height / 2, PIN.width, PIN.height)}</g>`
       : "";
   }
   return `

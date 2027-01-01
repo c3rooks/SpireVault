@@ -28,7 +28,7 @@ import * as CharInfoTwo from "/lib/character-info.js?v=3";
 import * as RelicInfoTwo from "/lib/relic-info.js?v=4";
 import * as OverlayEngine from "/lib/overlay-engine.js?v=1";
 import * as SyncBridge from "/lib/sync-bridge.js?v=18";
-import * as LiveRun from "/lib/live-run.js?v=6";
+import * as LiveRun from "/lib/live-run.js?v=7";
 import * as CloudWire from "/lib/cloud-run-wire.js?v=26";
 import * as RoomIconsTwo from "/lib/run-history-icons.js?v=11";
 import * as InfoOne from "/lib/sts1-info.js?v=13";
@@ -127,7 +127,7 @@ const STS2_APP_ID = "2868840";
  * on an old client — instruct hard refresh. If it DOES match, the
  * bug is real and we can stop chasing cache ghosts.
  */
-const VAULT_BUILD = "v305-floors-fit";
+const VAULT_BUILD = "v306-boss-drawings";
 
 /** True on wrangler pages dev / local loopback — not production hostnames. */
 function isLocalDevHost() {
@@ -10245,7 +10245,7 @@ function startLiveRun() {
       const slug = core.toLowerCase().replace(/_/g, "");
       return { label: words(core), src: potionImageSrc(slug) };
     },
-    boss: (slug) => ({ label: bossLabel(slug), src: bossImageSrc(slug) }),
+    bossName: bossLabel,
     killerName: bossLabel,
     portrait: (character) => {
       const key = String(character || "").toLowerCase();
