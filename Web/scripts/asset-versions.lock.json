@@ -104,12 +104,12 @@
     "sha256": "c9ad891c7d22d4754a3ce8d6797e43b4116ed11b3c441ab4d132caadc1132b91"
   },
   "/lib/live-run-view.js": {
-    "v": "4",
-    "sha256": "c9c49fdf8adfba7faa1e6106526d00836fc02c35f05cacce661ffdee246ca7a3"
+    "v": "5",
+    "sha256": "27c561e0ef9d2f7243374368440d5966a41bbb36e1f0cf3d5dbd527ec2eee61e"
   },
   "/lib/live-run.js": {
-    "v": "6",
-    "sha256": "be9d5f488516c02543b7de998f72ec28bfe024e1a6ff7122282b775b28fc4d4b"
+    "v": "7",
+    "sha256": "3bc29bcc1fc22ea1fe0e549befbb58d3677213b6537ebeb2c19fcfb41202c0fa"
   },
   "/lib/native-app.js": {
     "v": "1",
@@ -516,8 +516,8 @@
     "sha256": "1f019e18a550964764d321df1b3df1cb52eb8954eb353c08fe096dcb4a37d177"
   },
   "/script.js": {
-    "v": "305",
-    "sha256": "7efe923da08adfdaf8fd2dc4c89877bfff081e0c767d114c1bfd6eba9e5ceb18"
+    "v": "306",
+    "sha256": "79b051dd0568e5be953db9393a6cc8a3ada707a323b64ea210b667307942cdc3"
   },
   "/styles.css": {
     "v": "194",
