@@ -575,6 +575,8 @@ html[data-ui="next"] .rp-card-face img {
   }
   .rp-peek-art { width: 128px; }
   .rp-peek-text { flex: 1 1 auto; min-width: 0; }
+  /* Beside its card, not up in the corner of an empty column. */
+  .rp-peek.is-docked .rp-peek-art ~ .rp-peek-text { align-self: center; }
   .rp-peek dl > div { grid-template-columns: 76px minmax(0, 1fr); }
 }
 
